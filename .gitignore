@@ -22,3 +22,8 @@ server/node_modules/
 .venv/
 *.pyc
 *.log
+
+.secrets/
+
+
+.wrangler/
