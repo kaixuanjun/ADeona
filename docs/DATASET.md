@@ -1,6 +1,6 @@
-# ADeona 数据集说明（v5.0 已发布 / v5.1.0 候选验证）
+# ADeona 数据集说明（v5.1.0 已手动发布：ADeona v1.3.0 / v1.3.1）
 
-> v5.1.0 发布（2026-12-22，ADeona v1.3.0，手动发布）：在三类反馈（漏拦 / 误拦 / 准确）管线上加入微信误拦难例与反馈 fixture 做 warm-start 微调，并做了 5 个分层重复/学习率实验（A–E）；lead 选定 Pareto 最佳候选 E 位于 `ml/artifacts/v5.1_candidate/`，已集成到 App 并发布 `model-v5.1.0`。locked600 自动门禁仍未通过（R .7857 / AUC .9711），阈值/门禁未修改，trade-off 与发布记录见 `docs/MODEL_CARD.md` §10 与本文 §11.10。
+> v5.1.0 发布（2026-12-22，ADeona v1.3.0 首发、v1.3.1 沿用，手动发布）：在三类反馈（漏拦 / 误拦 / 准确）管线上加入微信误拦难例与反馈 fixture 做 warm-start 微调，并做了 5 个分层重复/学习率实验（A–E）；lead 选定 Pareto 最佳候选 E 位于 `ml/artifacts/v5.1_candidate/`，已集成到 App 并发布 `model-v5.1.0`。locked600 自动门禁仍未通过（R .7857 / AUC .9711），阈值/门禁未修改，trade-off 与发布记录见 `docs/MODEL_CARD.md` §10 与本文 §11.10。
 
 > 版本说明：v5.0 发布定稿 = 候选 **F** 的权重 + 默认阈值 **0.75**（2026-12-22 lead 在 QA 复核后定稿；权重冻结、不再训练）。发布产物在 `ml/artifacts/v5_candidate_final/`，三资产 SHA256 见 `docs/MODEL_CARD.md` §1，`app/src/main/assets/ai/` 三资产与其逐字节一致；最终 APK 已由 lead 构建，assets 不再改动。阈值 0.75 的唯一选择依据是 val（合成+公开 val，4,000 行）F1：0.969514@0.75 vs 0.965047@0.79；锁定 600、公开 holdout、手写 275 未参与阈值选择。`ml/common.py` 的 `DEFAULT_THRESHOLD = 0.75`。v5 的冻结评测集（手写 275、锁定 600、公开 holdout 478、生成 test 4,000）与 v4.1 基准对比见 `docs/MODEL_CARD.md`。**初始 stretch 门禁未全部达到（@0.75：curated275 R 0.946903 / FPR 0.012346 / AUC 0.995029 全部通过；old269 R 0.944954 / FPR 0.0125 通过但 AUC 0.994782<0.995；locked600 R 0.755102<0.90、AUC 0.964677<0.995、关键正常类 chat FPR 0.0517 / courier FPR 0.03125 超 0.03）如实记录，未改测试集、未改数字、未在 locked/holdout 上拟合阈值。** 旧默认 0.79 下的指标保留在 `docs/MODEL_CARD.md` §5 对照表。
 
@@ -222,7 +222,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 ## 11. 用户反馈数据与定时重训流水线（task-11，v5.0.0 之后；task-18 扩展为三类反馈）
 
-本节描述 v5.0.0 发布后新增的“用户一键反馈 → 加密上传 → GitHub Actions 定时重训 → 门禁 → 发布”闭环。**当前状态：代码/工作流已落盘并通过本地 smoke（合成加密反馈包）；GitHub Actions 已真实运行过 KV 拉取与“样本不足跳过重训”分支（不 ack、不发布）。自动门禁尚未产出可发布版本；App 内置模型 v5.1.0 E 为 2026-12-22 lead 手动发布（v1.3.0，见 §11.10 与 `docs/MODEL_CARD.md` §10），自动门禁口径未改动。** task-18 起反馈行支持三类（漏拦 / 误拦 / 准确），并新增微信误拦难例回归集与 v5.1.0 候选。
+本节描述 v5.0.0 发布后新增的“用户一键反馈 → 加密上传 → GitHub Actions 定时重训 → 门禁 → 发布”闭环。**当前状态：代码/工作流已落盘并通过本地 smoke（合成加密反馈包）；GitHub Actions 已真实运行过 KV 拉取与“样本不足跳过重训”分支（不 ack、不发布）。自动门禁尚未产出可发布版本；App 内置模型 v5.1.0 E 为 2026-12-22 lead 手动发布（v1.3.0 首发、v1.3.1 沿用，见 §11.10 与 `docs/MODEL_CARD.md` §10），自动门禁口径未改动。** task-18 起反馈行支持三类（漏拦 / 误拦 / 准确），并新增微信误拦难例回归集与 v5.1.0 候选。
 
 ### 11.1 数据来源与隐私承诺
 
@@ -287,7 +287,7 @@ $env:FEEDBACK_AES_KEY = '<base64 32B>'
 
   另检查量化算子为空、opset ≤ 17、输入输出类型/形状、三件套 ≤ 4 MB。阈值固定沿用基线 0.75，**不**在锁定/holdout 上重新选阈值。
 - 产物：`ml/artifacts/release_candidate/{ad_classifier.onnx, vocab.json, model_meta.json, metrics.json, gate_report.json}`；task-18 起同一流程另写 `threshold_scan.json`（0.40–0.95 步长 0.01，全部 56 点的各数据集指标与门禁布尔，**仅信息性、不用于选阈值**）与 `reported_fp_report.json`（`ml/locked_eval/reported_fp_*.jsonl` 回归集：每条 `baselineProb`/`candidateProb`/`baselineBlocked`/`candidateBlocked`/`fixed`/`regressed`，以及 originals/variants/byGroup 汇总）。工作目录 `ml/artifacts/release_work/`（`best_model.pt`、`train_history.json`、`export_info.json`）。`model_meta.json` 沿用基线结构（`name` 沿用基线值、`quantization:"fp32"`、`threshold` 沿用基线 0.75，更新 version/modelSha256/sizeBytes/metrics）。
-- 已知门禁现状：v5.0.0 基线 F @0.75 在锁定集为 R .7551 / FPR .0288 / AUC .9647，**R 与 AUC 未达标**。因此目前真实触发流水线会落入“门禁失败”分支（开/更新 issue、不发布），符合保护设计；要真正发布新模型，需要先提升锁定集泛化（补反馈数据/改模型）或由 lead 调整门禁口径。**v5.1.0 最终 E（task-20，合成反馈 fixture + 难例）在锁定集为 R .7857 / FPR .0173 / AUC .9711，R 与 AUC 仍未达自动门禁，因此自动流水线不会发布它；lead 在 v1.3.0 中手动发布 E，门禁与阈值未改动**（见 §11.10 与 `docs/MODEL_CARD.md` §10）。
+- 已知门禁现状：v5.0.0 基线 F @0.75 在锁定集为 R .7551 / FPR .0288 / AUC .9647，**R 与 AUC 未达标**。因此目前真实触发流水线会落入“门禁失败”分支（开/更新 issue、不发布），符合保护设计；要真正发布新模型，需要先提升锁定集泛化（补反馈数据/改模型）或由 lead 调整门禁口径。**v5.1.0 最终 E（task-20，合成反馈 fixture + 难例）在锁定集为 R .7857 / FPR .0173 / AUC .9711，R 与 AUC 仍未达自动门禁，因此自动流水线不会发布它；lead 在 v1.3.0 中手动发布 E（v1.3.1 沿用），门禁与阈值未改动**（见 §11.10 与 `docs/MODEL_CARD.md` §10）。
 
 ### 11.5 发布：`ml/prepare_release.py`（别名 `ml/publish_model.py`）
 
@@ -350,7 +350,7 @@ $env:FEEDBACK_AES_KEY = '<base64 32B>'
 | 真实加密反馈 → 发布新模型 | **尚未发生**（见 §11.4 门禁现状） |
 | v5.1.0（task-18 / task-20：三类反馈 + 微信误拦难例 + 分层重复实验 A–E） | 选定 Pareto 最佳 E，**lead 手动发布随 v1.3.0**；locked600 自动门禁仍未过，见 §11.10 与 MODEL_CARD §10 |
 
-### 11.10 v5.1.0 候选迭代（task-18 / task-20；E 后续由 lead 手动发布）
+### 11.10 v5.1.0 候选迭代（task-18 / task-20；E 已由 lead 在 v1.3.0 手动发布，v1.3.1 沿用）
 
 **背景与复现**：用户报告微信正常消息「我去牛逼」「你是独立使用dpsk做的吗」被误拦截。用当前 App 资产 v5.0.0（FP32 ONNX，`Scorer` batch=1，阈值 0.75）复现：原句 **p_ad = 0.118436 / 0.082788**，都远低于 0.75，当前权重本身不会拦截；标点/标题变体中最高约 0.166（如「微信 你是独立使用dpsk做的吗」），也低于 0.75。用户设备上实际发生拦截的可能因素（更低阈值 0.50–0.60、本地旧模型、系统通知组合标题+正文后的文本差异等）未在真机核实，这里只如实记录，不编造原因。
 
@@ -413,4 +413,4 @@ cd ml
 
 E 的 100 条变体均值 .1450→.0943，2 条原句均值 .1006→.0502；colloquial 组 4/30→3/30，其余组前后均为 0。E 具体行：`FP-VAR-074` “好家伙，这都能行” .7856→.5759（fixed）；仍被拦：`FP-VAR-090` “哈哈哈哈哈你太逗了” .8918→.8847、`FP-VAR-096` “加油加油，看好你” .8518→.8078、`FP-VAR-098` “干得漂亮！继续冲” .9459→.9327。
 
-**结论与建议**：五个候选的严格门禁均在 locked600 失败，按自动门禁标准**不建议自动发布**，候选阶段 App 内置资产保持 v5.0.0；**lead 随后在 v1.3.0 手动发布 Pareto 最佳 E（门禁/阈值未改动，风险见 `docs/MODEL_CARD.md` §10）**。按 task-20 Pareto 目标最佳为 **E**：curated/old 召回不降反升（约 +0.9pp）、locked600 R +.0306 / AUC +.0064 / FPR −.0124、publicEn 持平（AUC +.0013）；但 generatedTest 召回 −.0026（在 0.3pp 容差内）、generatedTest FPR .0037→.0141 上升（未满足“generated FPR 不上升”的目标，仍过 ≤.03 门禁），误拦回归仅 4→3（fixed 1、regressed 0）。A 误拦改善最大（4→2）且 generated 指标优于 E，但 curated/old 召回下降约 2.7pp；D 保持 curated/old 持平但 generated 召回 −.0047 超出容差。因此没有候选同时满足全部目标与严格门禁，E 仅为 Pareto 最佳。后续方向：积累真实三类反馈与更多自然口吻软广/英文广告样本，提升锁定集鲁棒性后再评估；不针对 locked600 拟合。候选训练阶段未修改任何锁定/评估集标签、阈值，也未改写 `app/**`、`server/**`、GitHub workflow 或 Release；随后的 v1.3.0 手动发布仅把 E 三资产与 `update/model.json` 集成并发布 `model-v5.1.0`。`smoke_feedback_pipeline.py` 23 项 PASS（39.0 s），临时脚本 `ml/_tmp_guardcheck.py`、`ml/_tmp_repro.py` 已删除。
+**结论与建议**：五个候选的严格门禁均在 locked600 失败，按自动门禁标准**不建议自动发布**，候选阶段 App 内置资产保持 v5.0.0；**lead 随后在 v1.3.0 手动发布 Pareto 最佳 E（门禁/阈值未改动，风险见 `docs/MODEL_CARD.md` §10）**。按 task-20 Pareto 目标最佳为 **E**：curated/old 召回不降反升（约 +0.9pp）、locked600 R +.0306 / AUC +.0064 / FPR −.0124、publicEn 持平（AUC +.0013）；但 generatedTest 召回 −.0026（在 0.3pp 容差内）、generatedTest FPR .0037→.0141 上升（未满足“generated FPR 不上升”的目标，仍过 ≤.03 门禁），误拦回归仅 4→3（fixed 1、regressed 0）。A 误拦改善最大（4→2）且 generated 指标优于 E，但 curated/old 召回下降约 2.7pp；D 保持 curated/old 持平但 generated 召回 −.0047 超出容差。因此没有候选同时满足全部目标与严格门禁，E 仅为 Pareto 最佳。后续方向：积累真实三类反馈与更多自然口吻软广/英文广告样本，提升锁定集鲁棒性后再评估；不针对 locked600 拟合。候选训练阶段未修改任何锁定/评估集标签、阈值，也未改写 `app/**`、`server/**`、GitHub workflow 或 Release；随后的 v1.3.0 手动发布仅把 E 三资产与 `update/model.json` 集成并发布 `model-v5.1.0`；v1.3.1（code 7）不改变模型与训练数据，仅把 App 更新清单源切换到 Pages 无缓存代理。`smoke_feedback_pipeline.py` 23 项 PASS（39.0 s），临时脚本 `ml/_tmp_guardcheck.py`、`ml/_tmp_repro.py` 已删除。

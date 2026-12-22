@@ -1,10 +1,10 @@
 # ADeona 端侧广告分类模型卡（v5.1.0 手动发布版 / v5.0.0 基线）
 
-> **当前发布版本（2026-12-22，ADeona v1.3.0）**：v5.1.0，权重为 Pareto 候选 E，已集成到 `app/src/main/assets/ai/` 并写入 `update/model.json`（GitHub Release `model-v5.1.0`）。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未通过（locked600 R .7857 < .85、AUC .9711 < .99），阈值/门禁口径未修改；generatedTest FPR 由 .0037 升至 .0141（仍 ≤ .03）。详细证据、风险与发布记录见 §9、§10。
+> **当前发布版本（2026-12-22，ADeona v1.3.1；模型随 v1.3.0 首次发布）**：v5.1.0，权重为 Pareto 候选 E，已集成到 `app/src/main/assets/ai/` 并写入 `update/model.json`（GitHub Release `model-v5.1.0`）。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未通过（locked600 R .7857 < .85、AUC .9711 < .99），阈值/门禁口径未修改；generatedTest FPR 由 .0037 升至 .0141（仍 ≤ .03）。详细证据、风险与发布记录见 §9、§10。
 
-> v5.1.0 候选（2026-12-22，task-18 / task-20）：三类反馈管线 + 微信误拦难例 warm-start 微调，并做了 5 个分层重复/学习率实验（A–E）；最佳 Pareto 候选 E 位于 `ml/artifacts/v5.1_candidate/`。AI 团队依据自动门禁建议不自动发布，lead 最终决定在 v1.3.0 中手动发布 E。见 §9、§10。
+> v5.1.0 候选（2026-12-22，task-18 / task-20）：三类反馈管线 + 微信误拦难例 warm-start 微调，并做了 5 个分层重复/学习率实验（A–E）；最佳 Pareto 候选 E 位于 `ml/artifacts/v5.1_candidate/`。AI 团队依据自动门禁建议不自动发布，lead 最终决定在 v1.3.0 中手动发布 E；v1.3.1 不改变模型，仅把更新清单源切到 Pages 无缓存代理。见 §9、§10。
 
-> 以下 §1–§8 的 v5.0.0（F @0.75）三资产哈希、指标与验收记录**保留为历史基线**；v1.3.0 起 App 内置资产与更新清单已切换为 §10 的 v5.1.0 E。
+> 以下 §1–§8 的 v5.0.0（F @0.75）三资产哈希、指标与验收记录**保留为历史基线**；v1.3.0 起 App 内置资产与更新清单已切换为 §10 的 v5.1.0 E（当前客户端 v1.3.1 沿用）。
 
 > 历史状态：**v5.0.0 发布定稿（2026-12-22 lead 决策 + QA 复核；权重候选 F 冻结，不再训练）**。权重与结构未变，发布默认阈值由 0.79 调整为 **0.75**：唯一选择依据是 val（合成 + 公开 val，4,000 行）上的 F1——0.75 时 val F1 **0.969514**（R 0.951576 / FPR 0.013805）高于 0.79 的 0.965047（R 0.93970 / FPR 0.00939）；锁定 600、公开 holdout、手写 275 均**未**参与阈值选择，阈值也未在 locked/holdout 上拟合。`ml/common.py` 的 `DEFAULT_THRESHOLD` 已改为 0.75。发布产物在 `ml/artifacts/v5_candidate_final/`，由 lead 用 `evaluate_v5.py --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias` 生成；`app/src/main/assets/ai/` 三资产与 `v5_candidate_final` 逐字节一致（见 §1，最终 APK 已由 lead 构建，assets 不再改动）；最终独立验收以 QA 报告为准。
 >
@@ -381,7 +381,7 @@ E 的具体行（perRow）：`FP-VAR-074` “好家伙，这都能行” .7856�
 
 **结论与建议**：五个候选的严格门禁均在 **locked600** 失败（R/AUC 未达 .85/.99；interface/assets/其余三组 PASS），因此按自动门禁标准 **全部不建议自动发布**；候选阶段 App 内置资产保持 v5.0.0。按 task-20 的 Pareto 目标，最佳候选为 **E**（已写入 `ml/artifacts/v5.1_candidate/`）：相对基线 curated/old 召回不降反升（+0.9pp 左右）、locked600 R +.0306 / AUC +.0064 / FPR −.0124、publicEn 持平（AUC +.0013），但 generatedTest 召回 −.0026（在 0.3pp 容差内）、**generatedTest FPR .0037→.0141 上升（未满足“generated FPR 不上升”的目标，仍过 ≤.03 门禁）**，误拦回归仅 4→3（fixed 1、regressed 0，改善幅度小）。A 的误拦改善最大（4→2）且 generated 指标优于 E，但 curated/old 召回下降约 2.7pp（明显回退）；D 保持 curated/old 持平，但 generated 召回 −.0047 超出 0.3pp 容差。因此没有任何候选同时满足 task-20 全部目标与严格门禁，E 仅为 Pareto 最佳，维持“不自动发布”的建议；**lead 随后决定在 v1.3.0 中手动发布 E，门禁与阈值未改动**。后续方向：积累真实三类反馈与更多自然口吻软广/英文广告样本，提升锁定集鲁棒性后再评估；不针对 locked600 拟合。本轮未修改任何锁定/评估集标签、阈值或 `app/**`。验证：`smoke_feedback_pipeline.py` 23 项 PASS（39.0 s），临时脚本 `ml/_tmp_guardcheck.py`、`ml/_tmp_repro.py` 已删除。
 
-## 10. v5.1.0 手动发布记录（ADeona v1.3.0，2026-12-22）
+## 10. v5.1.0 手动发布记录（ADeona v1.3.0 / v1.3.1，2026-12-22）
 
 - **决策**：lead 综合用户报告的正常口语误拦与“继续训练提升准确性”要求，决定发布 Pareto 最佳候选 E。**没有修改自动门禁口径、阈值或评估集**；AI 团队按自动门禁给出的“不自动发布”建议保留在 §9，发布事实与风险在此单列，避免混淆自动发布与手动发布。
 - **发布理由**：相对 v5.0.0 @0.75，E 的 curated275 召回 .9469→.9558、old269 召回 .9450→.9541、locked600 召回 .7551→.7857 / FPR .0297→.0173 / AUC .9647→.9711、publicEn 召回持平 .9070（AUC .9944→.9957），val FPR .0138→.0072；`reported_fp` 回归集被拦 4→3（fixed 1，regressed 0），两条用户原句 p_ad 分别 .1184→.0601、.0828→.0403。
@@ -394,5 +394,6 @@ E 的具体行（perRow）：`FP-VAR-074` “好家伙，这都能行” .7856�
 | `vocab.json` | 14,457 | `193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75` |
 | `model_meta.json` | 709 | `41e7cf2465d6cdacf928048d46b75b1c8a716d94a64a9ede3159e21db28bf14b` |
 
-- **集成**：上述三资产已写入 `app/src/main/assets/ai/`（逐字节与 E 一致），`update/model.json` 版本 5.1.0、`publishedAt` `2026-12-22T13:33:00Z`，URL 指向 `https://github.com/kaixuanjun/ADeona/releases/download/model-v5.1.0/<file>`。ADeona v1.3.0（versionCode 6）本地签名 release 构建为 63,848,429 B，SHA-256 `723624194518f55ddf51e1a95dbcc7b506ccfeb580c8670ae95780ce6338a6a9`（release 证书 24a492b3…9fa7f）。GitHub Actions 重新构建的正式发布产物与 QA 最终验收结果见 `docs/QA_REPORT.md` §20 与 GitHub Release `client-v1.3.0`；CI 与本地构建的 APK 哈希会因构建环境不同而不同，以 `update/client.json` 为准。
+- **集成**：上述三资产已写入 `app/src/main/assets/ai/`（逐字节与 E 一致），`update/model.json` 版本 5.1.0、`publishedAt` `2026-12-22T13:33:00Z`，URL 指向 `https://github.com/kaixuanjun/ADeona/releases/download/model-v5.1.0/<file>`。ADeona v1.3.0（versionCode 6）本地签名 release 构建为 63,848,429 B，SHA-256 `723624194518f55ddf51e1a95dbcc7b506ccfeb580c8670ae95780ce6338a6a9`（release 证书 24a492b3…9fa7f），功能验收见 `docs/QA_REPORT.md` §20；CI 正式产物 `client-v1.3.0 / ADeona-v1.3.0.apk` SHA-256 `9bca9f02a6c4eca358f8d1aca9f40240000df7031fe2af86bab9a497a7d442e5`。
+- **v1.3.1（versionCode 7，当前分发版本）**：模型与业务逻辑不变，仅修复更新清单分发：App 默认 `UPDATE_BASE_URL` 从 jsDelivr（`@main` 分支缓存长期返回旧 model/client）改为 Pages 无缓存代理 `https://adeona-feedback.pages.dev/update/`（Worker 白名单转发 config/model/client，`Cache-Control: no-store`）。本地签名 release 63,848,429 B，SHA-256 `f6547e00d8e98cb70d529de6e6c9904a328844101d5e1701047621bf7554d45a`；GitHub Actions `release-client.yml` run `51078711657` 产物为 `client-v1.3.1 / ADeona-v1.3.1.apk`，SHA-256 `eb7679e2fb3541ca15e12dc9a9d46400c0dd4ae615ff79004786a15da32fd804`（`update/client.json` 提交 `c423874`）。QA 聚焦验收与线上更新源验证见 `docs/QA_REPORT.md` §21。CI 与本地构建的 APK 哈希会因构建环境不同而不同，以 `update/client.json` 为准。
 - **后续**：继续积累真实三类反馈（漏拦/误拦/准确）并补自然口吻口语负样本与锁定集泛化；只有自动门禁全过时流水线才会自动发布，手动发布不改变该保护。重训说明与三类反馈验证见 §9、`docs/DATASET.md` §11.10。

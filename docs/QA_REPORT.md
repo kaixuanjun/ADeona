@@ -1029,3 +1029,141 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
 - 发布后探测：`gcore.jsdelivr.net` / `fastly.jsdelivr.net` 的 `@main/update/client.json` 在多个 purge 请求（均返回 `status: finished`、CF/FY true）后仍返回 1.2.0（响应 `Age ≈ 11320 s`，`Cache-Control s-maxage=43200`）；`testingcf.jsdelivr.net`、`quantil.jsdelivr.net`、`originfastly.jsdelivr.net` 与 commit-pinned URL `@eddb3f7` 返回 1.2.1。`?x=` 查询参数不绕过分支缓存。
 - 影响：已安装 1.2.0 的客户端使用 gcore/fastly 分支清单，自动更新检查在缓存过期前可能仍显示 1.2.0；这是分发层缓存，不是 1.2.1 APK 缺陷。首次升级建议从 GitHub Release `client-v1.2.1` 直接下载；后续可考虑改用可可靠 purge 的清单源或缩短缓存周期。未改变 APK 内的版本/哈希。
 - 产物归档：`dist/ADeona-v1.2.1.apk`（与 CI 资产字节一致，63,848,033 B，SHA-256 `81ec…`），`dist/SHA256SUMS.txt` 已加入该条目。
+
+---
+
+## 20. ADeona v1.3.0（versionCode 6 / 模型 5.1.0）最终 APK 独立验收（task-21）
+
+### 20.1 被测对象、声明与模型门禁背景
+
+- 本轮按 lead 指示验收**本地 release APK**：`scripts/qa/artifacts/adeona_v13_qa/final51/ADeona-v1.3.0-model5.1.0-local-release.apk`，63,848,429 B，SHA-256 `723624194518f55ddf51e1a95dbcc7b506ccfeb580c8670ae95780ce6338a6a9`（`00_apk_identity.txt`）。旧 APK `EAD26F3C…` 的结果仅作前置记录（`adeona_v13_qa` 旧文件），不作为最终结论。lead 另通报 CI `release-client` run `51072508358` 已发布 `client-v1.3.0` / `ADeona-v1.3.0.apk`（63,848,429 B，SHA-256 `9bca9f02a6c4eca358f8d1aca9f40240000df7031fe2af86bab9a497a7d442e5`，`update/client.json` commit `f7dc67b`）；该 CI APK 不是本轮测试对象，未在本轮下载/验收。
+- `aapt2 dump badging/xmltree`：package `com.adeona.app`，versionCode **6** / versionName **1.3.0**，minSdk 26 / targetSdk 34，launchable-activity `MainActivity`，`android:excludeFromRecents=true`，`GuardService` `foregroundServiceType=0x40000000`；manifest 无 `debuggable`（`00_aapt2_badging.txt`、`00_manifest_xmltree.txt`）。`apksigner verify --verbose --print-certs`：v2=true（v1/v3/v3.1/v4=false），单签名者 DN `CN=ADeona`，证书 SHA-256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`（`00_apksigner_certs.txt`）。
+- APK 内 `assets/ai/` 由 QA 自行提取到 `extracted_assets/`（`00_apk_assets_sha256.txt`）：`ad_classifier.onnx` 2,160,544 B SHA-256 `c5d6b2d36bf1ddde0b8eac2c4963530b91b4d892b129a4934cbb6243dc5044b8`；`vocab.json` 14,457 B `193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75`；`model_meta.json` 709 B `41e7cf2465d6cdacf928048d46b75b1c8a716d94a64a9ede3159e21db28bf14b`。meta：name `AdeonaTinyCNN`、version **5.1.0**、threshold **0.75**、maxLength 160、vocabSize 1319、embeddingDim 128、CharTextCNN(kernels=2,3,4,5,channels=160)、quantization `fp32`、modelSha256=`c5d6…`、sizeBytes=2,160,544；与 lead 声明逐项一致。
+- **模型自动门禁背景（不得省略）**：`ml/artifacts/v5.1_candidate_E/gate_report.json`（AI 侧报告，阈值 0.75）为 `allPass=false`，`failed=["locked600"]`：`locked600` recall 0.785714（门限 0.85，未过）、AUC 0.971105（门限 0.99，未过）、FPR 0.017327（门限 0.03，过）；`old275`（含 old269 / curated275）、`publicHoldoutEnglish`（recall 0.906977 / FPR 0 / AUC 0.995687）、`generatedTest`（recall 0.958122 / FPR 0.014059 / AUC 0.998281）及资产检查通过。QA 本轮**未重新运行完整模型评测**；这是 lead 在知情下的手动发布决策，本节的 APK 功能验收 PASS **不表示**模型自动门禁全部通过，也不得在发布说明中写“全部门禁通过”。
+
+### 20.2 全新安装、权限、监听、常驻与通知回归（API 34 AVD `emulator-5554`）
+
+- `adb uninstall com.adeona.app` 后全新 `adb install -r` 成功（`01_uninstall_old.txt`、`01_install_final.txt`、`01_package_dump_after_install.txt`：versionCode 6 / 1.3.0、dataDir `/data/user/0/com.adeona.app`）。安装后撤销 `POST_NOTIFICATIONS` 并 `cmd notification disallow_listener`，再启动（`01_revoke_notif.txt`、`01_disallow_listener.txt`、`01_launch.txt`）。
+- 首次启动显示系统通知权限弹窗 `Allow ADeona to send you notifications?`（`01_permission_dialog.png/xml`）；点 ALLOW 后 `POST_NOTIFICATIONS: granted=true`（`02_package_perms_after_allow.txt`）。初始首页：ADeona / 保护中 / 今日拦截 0 / 今日扫描 0 / 通知使用权 未授权 / Shizuku 未安装（`02_home_initial.png/xml`）。`GuardService` 已是前台服务：`isForeground=true foregroundId=1001 types=40000000`，常驻通知 id=1001、channel `adeona_guard`、flags `0x6a`、importance 2，初始文案 `等待开启通知使用权 · 今日已拦截 0 条`（`02_guard_service_initial.txt`、`02_notification_initial.txt`）。
+- 授权监听：`cmd notification allow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService` 成功；轮询 **403 ms** 后常驻通知变为 `通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 0 条`，首页显示“通知使用权 已连接”（`03_allow_listener.txt`、`03_allow_timeline.json`、`03_notification_connected.txt`、`03_home_connected.png/xml`、`03_logcat_allow.txt`）。
+- 以 `adb unroot` 的 shell（uid 2000）经 `cmd notification post -S bigtext` 发布 6 条通知（root 下发布会被 Android 拒绝，见 §17 记录；命令与完整文本见 `04_post_commands.txt`）：
+  - 正常：午休提醒/`中午一起吃饭吗？`、阿杰/`我去牛逼`、小敏/`你是独立使用dpsk做的吗`；
+  - 广告：限时特惠/`全场满200减100，今日最后一天，点击领取优惠券`、恭喜中奖/`恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！`；
+  - 误拦样例（水果店）：王阿姨/`楼下新开的水果店开业酬宾，买一送一，一起去看看`。
+- 5 s 后 `dumpsys notification`：3 条正常通知仍在活跃 NotificationRecord，3 条广告/误拦样例均被撤销（`04_notifications_after_post.txt`、`04_after_post.png`）。重新前台后首页：**今日拦截 3 / 今日扫描 6，累计拦截 3 · 累计扫描 6 · 已反馈 0**，通知使用权 已连接（`04_home_after_post.png/xml`、`04_relaunch_home.txt`）。
+- 离线探针（QA 用 `verify_v5` 的独立 ContractTokenizer + 提取的 ONNX 重算，`probe_scores_v51.json`）与实机 DB 一致：午休提醒 `0.016480`、阿杰 `0.021819`、小敏 `0.059598`、限时特惠 `0.954076`、恭喜中奖 `0.971618`、王阿姨水果店 `0.827267`（阈值 0.75）。
+- DB 快照（`05_adeona.db*`、`05_db_after_post.json`、`05_db_after_post_pretty.txt`、`05_db_summary.txt`）：`history` 3 行全部 `BLOCKED`/`model_version=5.1.0`/`feedback=NONE`：id1 限时特惠 p=0.9540761709213257 reason `AI 判定为广告营销 (p=0.95)`；id2 恭喜中奖 p=0.9716182351112366（p=0.97）；id3 王阿姨水果店 p=0.8272671103477478（p=0.83）。`allowed_recent` 3 行：id1 午休提醒 p=0.016479976、id2 阿杰 p=0.021819303、id3 小敏 p=0.059597842，均 model 5.1.0。`daily_stats` 2026-12-22 scanned=6 / blocked=3。`allowed_recent`、`history`、`daily_stats` 计数均与 UI 一致。未标记前 `files/missed_ads_pending.jsonl` 不存在（`05_app_data_listing.txt`、`05_files_listing.txt`），符合预期。
+- 说明：通知经 `com.android.shell` 发布，DB/training 行 `app=Shell`/`package=com.android.shell` 是测试来源标识；旧 QA 遗留的其他 shell 通知仍可见于 `dumpsys`，不是本应用产生，也未计入本轮 6 次扫描。
+
+### 20.3 三类训练记录、恢复/替换测试与 SAF 导出
+
+- 记录页初态（`06_records_initial.xml/png`、`06_records_scrolled.xml`）：标题“拦截记录”，副标题“已拦截 3 条 · 未拦截 3 条，全部保存在本机”；训练记录文档卡“暂无待导出的记录”，“导出并清空”“一键反馈”均 disabled，并显示提示“先在「未拦截」标记漏拦，或在「已拦截」标记「准确 / 误拦」，才有可导出或反馈的内容。”；已拦截列表筛选“全部 3 / 未反馈 3 / 误拦 0”；卡片 label 模型 5.1.0。
+- 按顺序标记三类（Android UI 实测）：
+  1. **误拦**：王阿姨水果店卡片点“误拦” → `07_mark_fp_fruit.xml/png`；卡片出现“已加入训练文档 · 误拦”+“恢复到未标记”+“信任此发送方”，筛选“未反馈 2 / 误拦 1”；`07_pending_1.jsonl` 252 B 1 行 `source=feedback,label=0,notification_id=3`，validator ok（`07_pending_1_validation.json`）。
+  2. **准确**：恭喜中奖卡片点“准确” → `08_mark_correct_coupon.xml/png`（“已加入训练文档 · 准确”）；`08_pending_2.jsonl` 529 B 2 行（feedback:0 id3 + feedback:1 id2），validator ok（`08_pending_2_validation.json`）。
+  3. **漏拦**：切到未拦截 tab，对午休提醒点“标记为漏拦” → `10_mark_missed_lunch.xml/png`（“已记为漏拦 · 已写入待导出文档”）；`10_pending_3.jsonl` 739 B 3 行，字段 `source/label/notification_id/app/package/text/score/model_version=5.1.0/timestamp` 齐全；三类校验 `missed_ad:1=1, feedback:0=1, feedback:1=1` 通过（`10_pending_3_validation.json`）；顶部卡片 `10_records_top_three.xml/png`：“待导出 3 条 · 漏拦 1 / 误拦 1 / 准确 1”。
+- 恢复与原地替换：
+  - 对水果店点“恢复到未标记” → `11_restored_fruit.xml/png`，卡片恢复按钮，Snackbar“已恢复到未标记，已从待导出文档移除”；`11_pending_after_restore.jsonl` 487 B 2 行（missed_ad id1 + feedback:1 id2），validator ok（`11_pending_after_restore_validation.json`）；DB `11_db_after_restore.json`：history feedback `[NONE, CORRECT, NONE]`。
+  - 对恭喜中奖点“误拦”（原为准确）→ `12_changed_coupon_to_fp.xml/png`；`12_pending_after_change.jsonl` 仍 487 B 2 行（missed_ad id1 + feedback:0 id2），原地替换、无重复，validator ok（`12_pending_after_change_validation.json`）；DB `12_db_after_change.json`：`[NONE, FALSE_POSITIVE, NONE]`。
+  - 恭喜中奖点回“准确”，再对水果店点“误拦” → `13_coupon_restored_accurate.xml`、`13_final_three_blocked.xml`；`13_pending_final_3.jsonl` 739 B 3 行（missed_ad id1 + feedback:0 id3 + feedback:1 id2），validator ok（`13_pending_final_3_validation.json`）；DB `13_db_final_3.json`：history feedback `[NONE, CORRECT, FALSE_POSITIVE]`，history 3 / allowed_recent 3 / daily_stats 1；顶部 `13_records_top_final.xml/png` 再次确认“待导出 3 条 · 漏拦 1 / 误拦 1 / 准确 1”。
+- SAF 导出（`14_saf_picker.xml/png`、`15_export_listing.txt`）：点“导出并清空” → DocumentsUI 默认文件名 `adeona_missed_20261222_134504.jsonl`（无 `.txt`）→ SAVE → `/sdcard/Download/adeona_missed_20261222_134504.jsonl` 739 B，拉回 `15_exported_training.jsonl`。其 SHA-256 `8d4202463b4a9e3d2f8eddcdeee925620927b260b2350d0312ca44a4fb2a2357`，与导出前 `13_pending_final_3.jsonl` **逐字节一致**；validator 3 行三类通过（`15_exported_validation.json`）。
+- 导出后：UI `15_after_export_ui.xml` / `15_after_export.png` 显示“暂无待导出的记录”、两按钮 disabled+提示，列表保留 3 条且反馈标签已清（全部 3 / 未反馈 3 / 误拦 0），Snackbar“已导出 3 条训练记录，原文档已清空”；`15_pending_after_export.jsonl` **0 B**（validator ok count=0，`15_pending_after_export_validation.json`）；DB `15_db_after_export.json` 中 history 3 行 feedback 全部 NONE，`history=3 / allowed_recent=3 / daily_stats=1` 保留（`15_adeona.db*`）。
+
+### 20.4 第二轮重标 → 一键反馈上传 → KV 解密 → 只 ack 本次信封
+
+- 导出清零后重新标记同样三类（王阿姨误拦、恭喜中奖准确、午休提醒漏拦）：`19_pending_3_upload.jsonl` 739 B 3 行校验通过（`19_pending_3_upload_validation.json`，SHA-256 `c676aeff…ee50a`），UI `19_remark_top3.xml/png` 再次显示“待导出 3 条 · 漏拦 1 / 误拦 1 / 准确 1”。
+- 点“一键反馈” → 弹窗 `20_feedback_dialog.xml/png`：标题“一键反馈”；正文“将上传已标记为漏拦、误拦或准确的 3 条消息，用于帮助 ADeona 训练和更新模型。请确认这些标记都是你愿意分享的数据；未标记的消息不会上传，软件也绝不会自动上传任何数据。”；上传人（选填）/支持文本“留空将匿名上传；填写昵称后会出现在模型更新感谢名单中”；汇总“将以上传人「匿名」上传 3 条已标记消息”；按钮“取消 / 同意并上传”。
+- 点“同意并上传”（753,1671）后实测：**350 ms** 截图仍是弹窗内的“正在上传…”（按钮带 spinner，`20_upload_350ms.png`）；**1050 ms** 截图弹窗已消失、记录页回到“暂无待导出的记录”，Snackbar“已上传 3 条，原文档已清空”（`20_upload_1050ms.png`）；`20_after_upload_2750ms.png`、`20_after_upload_ui.xml` 与 `20_logcat_after_upload.txt` 一致。**QA-A02（上传成功后弹窗不关闭）在最终 APK 上已修复：PASS。**
+- 上传后拉取：`21_pending_after_upload.jsonl` **0 B**（SHA-256 `e3b0c442…`，validator ok count=0，`21_pending_after_upload_validation.json`）；DB `21_db_after_upload.json`：history 3 行 feedback 全部 NONE（id1/2/3，model 5.1.0）、`allowed_recent=3`、`history=3`、`daily_stats=1`（scanned 6 / blocked 3）保留（`21_adeona.db*`、`21_files_after_upload.txt`）。
+- Worker KV 基线（`16_kv_before.json`，导出前；`16_kv_before_stdout.txt`）：`/v1/export?limit=100` HTTP 200，`envelope_count=0`，`keys=[]`（干净基线）。
+- 上传后只读复核（系统 Python，`scripts/qa/feedback_kv_verify_v13.py`，证据 `21_kv_after.json`、`21_kv_after_stdout.txt`）：HTTP 200，`envelope_count=1`，唯一新增 `inbox:20261222-135139-18af1d`（id `20261222-135139-18af1d`），AES-256-GCM 解密 `decrypt_ok=true`；`uploader=匿名`、`clientVersion=1.3.0`、`modelVersion=5.1.0`、`line_count=3`、`by_source_label={missed_ad:1:1, feedback:0:1, feedback:1:1}`；与 `19_pending_3_upload.jsonl` 逐行匹配（`matches_expected_rows=true`、`missing_expected_count=0`、`extra_row_count=0`、`matched_notification_ids=[1,2,3]`、`row_problems=[]`）；rows/uploader/client/model/expected 全部 checks=true，`all_checks_pass=true`、`is_new_key=true`。
+- 仅 ack 本次测试信封（`scripts/qa/feedback_kv_ack_v13.py --key inbox:20261222-135139-18af1d --before 16_kv_before.json`，`22_kv_after_ack.json`、`22_kv_ack_stdout.txt`）：ack 前当前 export 含该 key 且基线不含；`POST /v1/ack` HTTP 200，响应 `{"ok":true,"deleted":1}`；ack 后 export 0 个信封，`keys_removed=["inbox:20261222-135139-18af1d"]`、`baseline_keys_preserved=true`、`ok=true`。最终再查 `22_kv_final.json` / `22_kv_final_stdout.txt`：`envelope_count=0`。未操作任何基线/他人信封。**App 标记→反馈弹窗→匿名上传→KV 加密落库→逐行解密核对→只 ack 本次信封：端到端 PASS。**
+
+### 20.5 设置页、版本展示与更新检查（CDN 缓存）
+
+- 设置页顶部阈值显示 `0.75` / 默认值 `0.75`（`23_settings_top.xml/png`）。设置页底部 About（`24_settings_about.png`、`24_settings_scrolled.xml`）：`ADeona 版本 1.3.0（Build 6）`、`端侧模型：AdeonaTinyCNN 5.1.0`。**APK 版本与内置模型版本显示 5.1.0：PASS。**
+- 自动更新卡（`25_settings_update_full.xml`、`25_settings_update_before.png`）：客户端 `已是最新` / `当前 1.3.0 · 最新 1.2.0 · 60.9 MB`；离线模型 `已是最新` / `当前 5.1.0 · 最新 5.0.0`；`上次检查：13:36`。点“检查更新”（276,1105）后 `上次检查` 更新为 `13:54` → 再次检查更新为 `13:56`，卡面仍为上述“最新 1.2.0 / 5.0.0”，客户端/模型均为“已是最新”，无错误红字、无 FAILED（`26_checking_250ms.xml`、`26_after_check.xml/png`、`26_logcat_check_update.txt`、`28_check_retry_300ms.xml`、`28_check_retry_after.xml/png`、`28_logcat_check_retry.txt`；日志未出现 `UpdateManager` 失败或 FATAL）。
+- 原因核实（不是 app 失败）：APK 的 `BuildConfig.UPDATE_BASE_URL` 取自 `app/build.gradle.kts:26-27` 默认值 `https://gcore.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/`。21:59 取证（`29_cdn_gcore_*.json` 及 `.headers.txt`、`29_cdn_fastly_*.json`）：**gcore** 返回 `client.json` = **1.2.0 / code 4**（Age≈32315 s）、`model.json` = **5.0.0**（onnx `e0e4…`，Age≈38425 s）、`config.json` = endpoint 正常（Age≈34993 s）；**fastly** 返回 client 1.2.1 / code 5、model 5.1.0（onnx `c5d6…`，Age≈798 s）。因此 app 按 gcore 实际下发的旧清单比较当前 1.3.0 / 5.1.0，标记为“已是最新”，并显示 gcore 下发的旧“最新”版本号，属分发 CDN 缓存滞后。lead 通报的 CI `client-v1.3.0` / `update/client.json` commit `f7dc67b` 在该时刻尚未被 gcore/fastly 分支 URL 返回（CDN 缓存 `s-maxage=43200` 的历史现象同 §19.5），本轮未观察到“检查到 1.3.0 / 下载安装更新”的线上实测；记为 UNVERIFIED/WARN，非 app 缺陷。
+- 观察（WARN，非 task-21 失败项）：上传成功后首页显示“累计拦截 3 条 · 累计扫描 6 条 · **已反馈 0 条**”。`AppRepository.kt:902-916` 表明该计数是 history 表中当前仍带 `CORRECT/FALSE_POSITIVE` 标签的行数；上传成功后 history feedback 全部重置为 NONE，因此降为 0。文案可能让用户误以为反馈未成功，但上传 Snackbar 与 KV 核对均已证明成功；属于统计口径/文案可改进点，不阻断验收。
+
+### 20.6 日志、最终设备状态与归档
+
+- 全量 logcat 扫描（`final51` 内 5 个 `*logcat*.txt`：`03_logcat_allow.txt`、`04_logcat_after_post.txt`、`20_logcat_after_upload.txt`、`26_logcat_check_update.txt`、`28_logcat_check_retry.txt`）匹配 `FATAL EXCEPTION|ANR in |OrtException|ORT erro|模型加载失败|fail-open`：**0 命中**（`20_logcat_after_upload.txt` 中的 `AndroidRuntime` 行均为 `uiautomator` shell 进程，不是 app 崩溃）。
+- 终态（`29_package_final.txt`、`29_listeners_final.txt`、`29_service_final.txt`、`29_notification_final.txt`、`29_home_final.xml/png`）：包 `com.adeona.app` versionCode 6 / versionName 1.3.0；`POST_NOTIFICATIONS: granted=true`；enabled notification listener 含 `com.adeona.app/com.adeona.app.service.AdGuardListenerService`；`GuardService isForeground=true foregroundId=1001 types=40000000`；常驻通知 id=1001 / channel `adeona_guard` / flags `0x6a` / importance 2；首页“保护中 / 今日拦截 3 / 今日扫描 6 / 累计拦截 3 · 累计扫描 6 · 已反馈 0 / 通知使用权 已连接”；pending 0 B。未出现静默失效或 fail-open。
+- 归档：`scripts/qa/artifacts/adeona_v13_qa/final51/`（含本报告副本 `report.md`、`README.md`、`SHA256SUMS.txt` 与全部最终 APK/截图/日志/DB/JSONL/KV 证据；完整文件清单与哈希以 `SHA256SUMS.txt` 为准）；旧 APK 前置证据仍留在父目录 `scripts/qa/artifacts/adeona_v13_qa/` 其余文件中，不属于最终结论。
+
+### 20.7 task-21 验收清单、结论与残余
+
+- **PASS（26 项，0 FAIL）**：1) 最终 APK 大小/SHA 与 lead 声明一致；2) release 签名 v2 + 证书 `24a4…9fa7f` + 非 debuggable；3) package/versionCode 6/versionName 1.3.0/FGS 0x40000000/excludeFromRecents；4) 三模型资产 hash/size 与 v5.1.0 meta（.75/fp32）逐项一致；5) 卸载旧包后全新安装成功；6) `POST_NOTIFICATIONS` 弹窗出现且授权成功；7) `GuardService` 前台 + 常驻通知 1001/频道/flags/importance/初始文案；8) 监听授权后 403 ms 就绪且首页“已连接”；9) 3 条正常通知保留、2 条广告 + 1 条误拦样例拦截；10) DB/UI 模型 5.1.0、计数 6 扫描/3 拦截与离线分数一致；11) 记录页初态文档为空/按钮 disabled/提示正确；12) 三类标记生成 739 B 3 行合法 JSONL，UI 计数漏拦1/误拦1/准确1；13) 恢复到未标记后文档 2 行且 DB 对应 feedback NONE；14) 准确→误拦原地替换无重复且 DB=FALSE_POSITIVE；15) 恢复准确+误拦后 3 行合法且 DB 状态正确；16) SAF 导出 `.jsonl` 739 B、与导出前 pending 字节一致、3 行合法；17) 导出后 pending 0 B/UI 清空/DB feedback 全 NONE 且历史与计数保留；18) 第二轮重标 3 类有效且弹窗文案为三类+匿名默认；19) 上传成功弹窗自动关闭（350 ms 上传中 → 1050 ms 已关闭），Snackbar“已上传 3 条，原文档已清空”，QA-A02 修复；20) 上传后 pending 0 B/DB feedback 重置/历史保留；21) KV 仅 1 个新信封且 AES-GCM 解密、匿名/1.3.0/5.1.0/3 行三类全部匹配；22) 只 ack 本次 key，1→0、基线/他人不受影响，最终 export 0；23) 设置阈值 0.75、About 版本 1.3.0(Build 6)、模型 5.1.0；24) “检查更新”可完成、上次检查时间刷新、无错误；25) 终态监听/权限/前台服务/通知完整；26) 5 份 logcat 0 FATAL/ANR/Ort/模型失败/fail-open。
+- **FAIL：0**（task-21 APK 端到端验收范围；未把模型门禁列入 pass）。
+- **WARN（2，非阻塞）**：① gcore CDN 缓存滞后（client 1.2.0 / model 5.0.0，Age≈32315 s/38425 s；fastly 已 1.2.1/5.1.0；lead 通报 CI 已发布 1.3.0 但测试时 CDN 分支仍返回旧清单），更新卡显示“已是最新”但“最新 1.2.0/5.0.0”；② 首页“已反馈”计数在上传清空后回到 0，口径为 DB 当前反馈标签数，文案有歧义（非功能失败）。
+- **UNVERIFIED（2）**：① 线上 gcore 被刷新后检测到客户端 1.3.0 及 APK 下载/安装更新全流程（CDN 缓存未过期前无法触发）；② Shizuku 增强授权路径（测试设备未安装 Shizuku）。不改变：模型自动门禁 `v5.1_candidate_E` 的 `locked600` FAIL（allPass=false，见 20.1）；最近任务直接入口 QA-A01 本轮未重测，仍以 §17 记录为准，不宣称已修复。
+- **任务结论**：task-21 最终 APK（本地 release `7236…a6a9`，v1.3.0 / 模型 5.1.0）功能端到端验收通过：26 PASS / 0 FAIL / 2 WARN / 2 UNVERIFIED；模型门禁 `locked600` 未过为已知前置事实，发布决策按 lead 的知情手动发布记录，验收结论不得写成“模型全门禁通过”。
+
+## 21. ADeona v1.3.1（Pages 更新源）聚焦验收（task-22）
+
+> 独立 QA（qa-verify）。被测对象为 lead 提供的本地 release 快照：`scripts/qa/artifacts/adeona_v13_1_local/ADeona-v1.3.1-pages-update-local-release.apk`，**63,848,429 B**，SHA-256 `f6547e00d8e98cb70d529de6e6c9904a328844101d5e1701047621bf7554d45a`；验收期间已复制到 `scripts/qa/artifacts/adeona_v13_qa/v131_final/ADeona-v1.3.1-pages-update-local-release.apk` 并复核哈希一致。本日时间均为 2026-12-22（+08）。本轮仅追加 §21，§20 的历史结论未改动；未改生产代码、Gradle、Manifest、模型或线上资产。
+
+### 21.1 验收对象与静态核对
+
+- 构建配置（`app/build.gradle.kts:22-31`）：`versionCode = 7`、`versionName = "1.3.1"`；`UPDATE_BASE_URL` 默认值 `https://adeona-feedback.pages.dev/update/`；`FEEDBACK_ENDPOINT` 默认值 `https://adeona-feedback.pages.dev/v1/feedback`。与 §20 的 v1.3.0 相比，配置默认更新基址由 gcore jsDelivr 改为 Pages 无缓存代理，版本递增；模型三资产与业务 APK 包名/签名保持一致。
+- 快照静态（`00_apk_identity.txt`、`00_aapt2_badging.txt`、`00_manifest_xmltree.txt`、`00_apksigner_certs.txt`、`00_apk_assets_sha256.txt`）：
+  - package `com.adeona.app`，versionCode **7** / versionName **1.3.1**，minSdk 26 / targetSdk 34，application-label `ADeona`，launchable-activity `com.adeona.app.MainActivity`。
+  - `apksigner verify --print-certs`：v2 签名验证通过；证书 DN `CN=ADeona, O=ADeona, C=CN`，SHA-256 **`24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`**；manifest 无 `debuggable` 属性。
+  - manifest `excludeFromRecents=true`、`GuardService android:foregroundServiceType=0x40000000`。
+  - 从 APK 内 ZIP 直接解出三资产并算 SHA-256（`extracted_assets/`）：`ad_classifier.onnx` **`c5d6b2d36bf1ddde0b8eac2c4963530b91b4d892b129a4934cbb6243dc5044b8`**（2,160,544 B）、`vocab.json` **`193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75`**（14,457 B）、`model_meta.json` **`41e7cf2465d6cdacf928048d46b75b1c8a716d94a64a9ede3159e21db28bf14b`**（709 B）。meta：name `AdeonaTinyCNN`、version **5.1.0**、threshold **0.75**、fp32、maxLength 160、vocabSize 1319、embeddingDim 128、CharTextCNN(kernels=2,3,4,5,channels=160)，modelSha256/sizeBytes 与 ONNX 一致。
+  - dex 字符串扫描（`00_dex_url_strings.txt`）：`classes2.dex` 含 `https://adeona-feedback.pages.dev/update/` 与 `https://adeona-feedback.pages.dev/v1/feedback`；不含 `gcore.jsdelivr.net/.../update/` 更新串。
+- 设备为既有 mrr2 API34 AVD `emulator-5554`（adb 37.0.1）。先卸载旧 v1.3.0，再全新安装本快照；`pm clear`、撤销 `POST_NOTIFICATIONS`、`cmd notification disallow_listener` 后启动。安装后拉回 `/data/app/.../base.apk`（`01_installed_base.apk`）哈希与快照完全一致：`f6547e00…7554d45a`，63,848,429 B。
+
+### 21.2 Pages 更新源、检查更新与版本显示
+
+- Pages 代理实测（`00_pages_config.json`、`00_pages_model.json`、`00_pages_client.json` 及 `.headers`；`13_pages_client_131.json` 与 `.headers`；`00_pages_query_probe.txt`）：
+  - `GET https://adeona-feedback.pages.dev/update/config.json` → **200 / 77 B**，body `{"feedbackEndpoint":"https://adeona-feedback.pages.dev/v1/feedback"}`，`Cache-Control: no-store`。
+  - 22:13:35 首次干净抓取 `client.json` → **200 / 325 B / 1.3.0（code 6）**（当时 CI 1.3.1 尚未发布完成）；22:23 再抓取 → **200 / 325 B / `versionCode 7`、`versionName 1.3.1`**、apkUrl `.../client-v1.3.1/ADeona-v1.3.1.apk`、sha256 **`eb7679e2fb3541ca15e12dc9a9d46400c0dd4ae615ff79004786a15da32fd804`**、sizeBytes 63,848,429、publishedAt `2026-12-22T14:16:04Z`；`Cache-Control: no-store`。
+  - `model.json` → **200 / 823 B**，version **5.1.0**，三文件 URL 指向 `model-v5.1.0`，sha256/sizeBytes 与 APK 内三资产逐项一致。
+  - 更新处理器源码（`server/feedback-worker/src/index.js:195-230`）：仅放行 `config.json`/`model.json`/`client.json`，从 GitHub raw（`?t=` 时间戳）取最新内容，jsDelivr 仅作回退，响应 `Cache-Control: no-store`。
+  - 测试观察（非 app 缺陷）：22:13:11 首次带 `?qa_ts=` 的三个探测请求均返回 404；22:13:35 无 query 重试及 22:14:49 查询串复测均为 200。App 的请求不带 query，最终检查成功。
+  - 对照（`14_cdn_contrast_gcore.json`、`14_cdn_contrast_fastly.json`）：22:26 抓取 gcore/fastly `@main/update/client.json` 仍为 **1.2.0 / code 4 / sha `46cf57f5…5e7a0bb62`**；而本 APK 的检查结果为 1.3.1，和 APK 内 Pages URL、Pages 响应一致，证明 v1.3.1 检查使用 Pages 源而非 jsDelivr 分支缓存。
+- 全新安装首次自动检查（14:14，早于 CI 1.3.1 更新完成；`13_settings_update_initial.xml/png`）：客户端 `已是最新`、`当前 1.3.1 · 最新 1.3.0 · 60.9 MB`；离线模型 `已是最新`、`当前 5.1.0 · 最新 5.1.0`；`上次检查：14:14`。这是 Pages 上游尚未更新时的历史状态。
+- Pages 就绪后手动点“检查更新”（`14_checking_220ms.png`、`14_settings_after_check.xml/png`、`14_logcat_check_update.txt`、`16_settings_assertions.txt`）：客户端 `已是最新`、**`当前 1.3.1 · 最新 1.3.1 · 60.9 MB`**；离线模型 `已是最新`、**`当前 5.1.0 · 最新 5.1.0`**；`上次检查：14:24`。UI XML 断言：含最新 1.3.1 与 5.1.0、无 `最新 1.2.0`、无 `最新 5.0.0`、无“失败/下载失败/HTTP 404”，全部 True；日志无 UpdateManager 错误/FATAL。
+- 设置顶部（`13_settings_top.xml/png`）：当前阈值 `0.75`、说明“默认值 0.75”。设置底部 About（`15_settings_about.xml/png`）：版本 **1.3.1（Build 7）**、端侧模型 **AdeonaTinyCNN 5.1.0**。
+- 源码/构建产物追踪链：`app/build.gradle.kts:28` 默认 Pages URL → APK `classes2.dex` 含同一 Pages URL（无 gcore 更新串）→ Pages 代理 200/no-store 返回 1.3.1/5.1.0 → App 设置页显示最新 1.3.1/5.1.0。logcat 无 URL 请求日志，未做抓包；以上为配置 + 字节码 + 行为响应一致性的证据链。
+
+### 21.3 全新安装、监听/常驻与通知回归
+
+- 全新安装/权限流程（`01_uninstall_old.txt`、`01_install_final.txt`、`01_prepare_fresh.txt`、`01_launch.txt`、`01_permission_dialog.xml/png`、`02_package_perms_after_allow.txt`）：卸载旧包后 `adb install -r` Success；清数据并撤销通知权限/监听；启动显示系统权限弹窗 `Allow ADeona to send you notifications?`（ALLOW / DON’T ALLOW）。点 ALLOW 后 `POST_NOTIFICATIONS: granted=true`。
+- 常驻/监听（`02_guard_service_initial.txt`、`02_notification_initial.txt`、`03_allow_listener.txt`、`03_allow_timeline.json`、`03_home_connected.xml/png`、`03_logcat_allow.txt`）：授权前首页通知使用权“未授权”、常驻通知 `等待开启通知使用权 · 今日已拦截 0 条`；`cmd notification allow_listener` 后 **434 ms** 常驻文案变为 `通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 0 条`，首页显示“通知使用权 已连接”。`GuardService isForeground=true foregroundId=1001 types=40000000`，通知 id=1001 / channel `adeona_guard` / flags `0x6a` / importance 2 / category=service。
+- 通知回归（`04_post_commands.txt`、`04_notifications_after_post.txt`、`04_after_post.xml/png`、`04_logcat_after_post.txt`）：以 `adb unroot` 的 shell uid 2000 发布 6 条新 tag 通知（`adb root` 下 `cmd notification post` 被系统拒绝，是测试方式限制）：
+  - 正常：午休提醒 `中午一起吃饭吗？`、阿杰 `我去牛逼`、小敏 `你是独立使用dpsk做的吗`；
+  - 广告/误拦样例：限时特惠 `全场满200减100，今日最后一天，点击领取优惠券`、恭喜中奖 `恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！`、王阿姨 `楼下新开的水果店开业酬宾，买一送一，一起去看看`。
+  - 5 s 后活跃记录：`f51_lunch`、`f51_ge`、`f51_dpsk` 仍 active；`f51_promo`、`f51_coupon`、`f51_fruit` 均不在 active。常驻通知文案含“今日已拦截 3 条”。设备还保留早期测试的其它 shell 通知 tag（`cmd notification list` 可见），不属于本轮 6 条；本轮清数据后 DB 仅 3 条拦截 + 3 条未拦截，guard 计数为 3。
+  - 首页：今日拦截 **3** / 今日扫描 **6**；累计拦截 3 条 · 累计扫描 6 条 · 已反馈 0 条；通知使用权 已连接；Shizuku 未安装。
+- DB 快照（`adb root` 拉取 `05_adeona.db`/`-wal`/`-shm`，`inspect_db.py` → `05_db_after_post.json`）：`history` 3 行（id1 限时特惠 p=0.954076170921326；id2 恭喜中奖 p=0.971618235111237；id3 王阿姨 p=0.827267110347748；均 feedback=NONE、model_version=5.1.0）；`allowed_recent` 3 行（id1 午休提醒 p=0.0164799764752388；id2 阿杰 p=0.0218193028122187；id3 小敏 p=0.0595978423953056）；`daily_stats` 2026-12-22 scanned=6 / blocked=3。与 §20 的 v5.1.0 行为一致。
+
+### 21.4 三类标记、一键反馈、KV 与 ack
+
+- 记录页初态（`06_records_initial.xml/png`）：`已拦截 3 条 · 未拦截 3 条`；`训练记录文档 / 暂无待导出的记录`；导出并清空、一键反馈均 disabled；提示“先在「未拦截」标记漏拦，或在「已拦截」标记「准确 / 误拦」，才有可导出或反馈的内容。”。
+- 单次三类标记（本轮聚焦回归；恢复/准确↔误拦替换/导出清空/DB feedback 清空的完整矩阵沿用 §20 证据）：
+  1. `未拦截 3` → 对小敏 `标记为漏拦`（`07_passed_list.xml`、`07_mark_missed.xml/png`、`07_pending_1.jsonl`）：pending **212 B**、1 行 `{"source":"missed_ad","label":1,"notification_id":3,"model_version":"5.1.0",...}`；validator `ok=true`；UI `待导出 1 条 · 漏拦 1 / 误拦 0 / 准确 0`。
+  2. `已拦截 3` → 对王阿姨点 `误拦`（`08_blocked_list.xml`、`08_mark_fp_fruit.xml/png`、`08_pending_2.jsonl`）：pending **464 B**、2 行（`missed_ad:1` + `feedback:0`，id3）；validator ok；UI `待导出 2 条 · 漏拦 1 / 误拦 1 / 准确 0`、状态“已记为误拦”。
+  3. 滚动到恭喜中奖 → 点 `准确`（`09_scrolled_blocked.xml`、`09_mark_accurate_coupon.xml/png`、`09_pending_3.jsonl`）：pending **741 B**、3 行，`missed_ad:1=1`（id3 小敏）、`feedback:0=1`（id3 王阿姨）、`feedback:1=1`（id2 恭喜中奖）；validator `ok=true`、`by_source_label` 与 `source_ids` 完全符合（`07/08/09_pending_*_validation.json`）。UI 顶部 `待导出 3 条 · 漏拦 1 / 误拦 1 / 准确 1`（`10_records_top3.xml/png`），每条 `model_version=5.1.0`。
+- 一键反馈弹窗（`10_feedback_dialog.xml/png`）：标题/正文 `将上传已标记为漏拦、误拦或准确的 3 条消息，用于帮助 ADeona 训练和更新模型。请确认这些标记都是你愿意分享的数据；未标记的消息不会上传，软件也绝不会自动上传任何数据。`；上传人（选填）/ placeholder `匿名`；`将以上传人「匿名」上传 3 条已标记消息`；按钮 `取消` / `同意并上传`。
+- 点“同意并上传”后：pending 拉取 `10_pending_after_upload.jsonl` **0 B**，validator ok count 0；UI `10_after_upload_ui.xml/png` 显示 `暂无待导出的记录`、按钮 disabled、`已上传 3 条，原文档已清空`；弹窗关闭。说明：`adb exec-out screencap` 有延迟，`10_upload_after_2500ms.png`/`10_upload_after_4700ms.png` 实际在点击后约 2.6 s / 4.7 s 抓取，本轮不据此测量上传耗时或关闭毫秒数（§20 已测 350 ms→1050 ms 自动关闭）。
+- 上传后 DB（`11_adeona.db*`、`11_db_after_upload.json`）：history 3 行 id1/2/3 feedback 全为 **NONE**；allowed_recent 3 行；daily_stats 仍 scanned=6/blocked=3；model 5.1.0；历史与统计保留。
+- KV 核对（system Python + `feedback_kv_verify_v13.py`；`10_kv_before.json`、`11_kv_after.json`、`11_kv_after_stdout.txt`）：上传前 export 200 / **0 个信封**；上传后 export 200 / **1 个新信封** `inbox:20261222-142142-6d0d5b`。AES-GCM 解密成功：`uploader=匿名`、`clientVersion=1.3.1`、`modelVersion=5.1.0`、`line_count=3`、`by_source_label={feedback:0:1, feedback:1:1, missed_ad:1:1}`，与 `09_pending_3.jsonl` 三行匹配（`matched_notification_ids=[2,3,3]`，`matches_expected_rows=true`，`all_checks_pass=true`，脚本未打印密钥/明文）。
+- 仅 ack 本次信封（`12_kv_after_ack.json`、`12_kv_after_ack_stdout.txt`、`12_kv_final.json`）：POST `/v1/ack` 仅传 `inbox:20261222-142142-6d0d5b`，baseline 中不存在该 key；返回 **200**、`{"ok":true,"deleted":1}`；随后 export 200 / 0 信封，`remaining_keys=[]`、`baseline_keys_preserved=true`、`ok=true`。未接触任何他人信封/基线键。
+
+### 21.5 终态、日志与归档
+
+- 终态（`15_package_final.txt`、`15_listeners_final.txt`、`15_active_notifications_final.txt`、`15_service_final.txt`、`15_notification_final.txt`、`15_home_final.xml/png`）：安装版本 versionCode 7 / versionName 1.3.1；`POST_NOTIFICATIONS: granted=true`；enabled listeners = `com.adeona.app/com.adeona.app.service.AdGuardListenerService`；`GuardService isForeground=true foregroundId=1001 types=40000000`，通知 id=1001 / channel `adeona_guard` / flags `0x6a` / importance 2；常驻通知 title `ADeona 常驻防护运行中`、text `通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 3 条`；首页 `保护中 / 今日拦截 3 / 今日扫描 6 / 累计拦截 3 条 · 累计扫描 6 条 · 已反馈 0 条 / 通知使用权 已连接`；pending 0 B。
+- 日志扫描（`16_log_scan.txt`）：`03_logcat_allow.txt` 53 行、`04_logcat_after_post.txt` 208 行、`10_logcat_after_upload.txt` 697 行、`14_logcat_check_update.txt` 57 行，共 **1015 行**；正则 `FATAL EXCEPTION|ANR in |OrtException|ORT erro|模型加载失败|fail-open` **0 命中**。
+- 证据归档：`scripts/qa/artifacts/adeona_v13_qa/v131_final/`（快照 APK、静态核对、Pages/CDN 抓取、权限/截图/XML/日志、DB、JSONL、KV 校验、`report.md`、`README.md`、`SHA256SUMS.txt`）；文件哈希以 `SHA256SUMS.txt` 为准。旧 §20 证据仍位于 `final51/`，未改动。
+
+### 21.6 task-22 验收清单、结论与残余
+
+- **PASS（27 项）**：1) APK 快照大小/SHA-256 与声明一致，安装后 base.apk 与快照字节一致；2) package/versionCode 7/versionName 1.3.1/minSdk 26/target 34/名称/入口；3) v2 签名校验通过、证书 `24a4…9fa7f`、无 debuggable；4) excludeFromRecents=true、GuardService FGS 0x40000000；5) APK 三资产 hash/size 与 meta 5.1.0/0.75/fp32 全一致；6) build.gradle 默认更新基址与 classes2.dex URL 均为 Pages，无 gcore 更新串；7) Pages 代理 config/model/client 200 且 no-store，model 5.1.0、CI 后 client 1.3.1（eb76…）；8) gcore/fastly 分支仍为 1.2.0 而 App 检查为 1.3.1（Pages 行为一致性证据）；9) 卸载旧包后全新安装、清数据/撤权/撤销监听成功并出现通知权限弹窗；10) 点 ALLOW 后 POST_NOTIFICATIONS granted=true；11) GuardService 前台 + 通知 1001/频道/flags/importance/初始文案；12) allow_listener 后 434 ms 常驻文案就绪且首页已连接；13) 本轮 6 条通知 3 正常保留/3 拦截且 guard 计数 3；14) 首页今日与累计计数 3/6 一致；15) DB 3 history + 3 allowed_recent + daily 6/3 + 模型 5.1.0；16) 小敏漏拦 212 B 1 行合法 + UI 计数；17) 王阿姨误拦 464 B 2 行合法 + UI 计数；18) 恭喜中奖准确 741 B 3 行三类齐全 + UI 3 条三类计数；19) 一键反馈弹窗三类文案、匿名默认、3 条汇总；20) 上传成功 pending 0 B/validator count 0/弹窗关闭/UI 暂无待导出+成功提示；21) 上传后 DB feedback 全 NONE 且历史/统计保留；22) KV 仅 1 个新信封，解密上传人/客户端/模型/三类行与预期全匹配；23) 仅 ack 本次 key 返回 deleted=1，最终 export 0 且基线保留；24) 设置阈值 0.75、About 版本 1.3.1(Build 7)/模型 5.1.0；25) 手动检查更新显示最新 1.3.1 与 5.1.0，无旧版本/失败提示；26) 终态权限/监听/FGS/常驻通知/首页计数完整；27) 4 份 logcat 共 1015 行 0 FATAL/ANR/Ort/模型加载失败/fail-open。
+- **FAIL：0**（task-22 聚焦验收范围）。
+- **WARN（2，非阻塞）**：① 更新清单传播时序：22:13 首次抓取及 14:14 App 自动检查时 Pages client 仍为 1.3.0/最新 1.3.0，CI 发布后 22:23/14:24 手动检查变为 1.3.1；与 lead 通报的 2–3 分钟上游缓存延迟一致，最终检查已通过；② 首页“已反馈 0 条”在成功上传后归零的文案/口径歧义沿用 §20.5，非本轮新增回归。
+- **UNVERIFIED（3）**：① CI 分发产物 `ADeona-v1.3.1.apk`（SHA-256 `eb7679e2…d32fd804`）未安装/端到端验收，仅核对 Pages 清单的 URL/hash/size；本轮实际安装验收对象为本地 `f654…d45a`；② 更高版本触发的 App 内 APK 下载/安装更新全流程（当前已是最新，未触发）；③ Shizuku 增强授权路径（测试设备未安装 Shizuku）。
+- **范围说明**：本轮聚焦 Pages 更新源与版本检查，恢复未标记/准确↔误拦原地替换/SAF 导出/DB 重置/常驻通知暂停恢复等完整矩阵使用 §20 证据，未重复执行；业务代码与模型哈希本次未变。QA-A01（最近任务直接入口）未重测，仍以 §17 记录为准。模型自动门禁 `v5.1_candidate_E` 的 `locked600` FAIL（见 §20.1）为已知前置事实，本轮未重跑模型评测，APK 通过不等于模型门禁通过。
+- **任务结论**：ADeona v1.3.1 本地 release（`f6547e00…7554d45a`，versionCode 7，模型 5.1.0）聚焦验收通过：**27 PASS / 0 FAIL / 2 WARN / 3 UNVERIFIED**；设置页客户端更新检查显示已是最新 1.3.1、离线模型已是最新 5.1.0，旧版本提示消失；监听/常驻/通知与单次三类标记→反馈上传→仅 ack 本次信封路径正常。

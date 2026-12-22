@@ -5,7 +5,7 @@
 1. **反馈后端**：Android App → Cloudflare **Pages**（`_worker.js` 高级模式，校验 + AES-256-GCM）→ **Cloudflare KV**（`inbox:<id>` 加密信封，TTL 90 天）→ 模型侧用 Bearer token 拉取并确认删除。
 2. **客户端发布**：GitHub Actions 用固定 release keystore 构建 Release 签名 APK（本地脚本可构建 Debug 或接收已有 APK）→ GitHub Release（`client-v<version>`）→ 更新 `update/client.json`，App 由 Pages `/update/` 无缓存清单代理读取（v1.3.1 起）。
 
-当前状态：GitHub 公共仓库 `kaixuanjun/ADeona` 已上线；Cloudflare KV namespace 已创建并绑定为 `FEEDBACK_KV`（id `8e87289d4e6f4742a01198cbb7f39f4d`）；Pages 已部署到 `https://adeona-feedback.pages.dev`，后端已升级为三类训练记录校验（漏拦/误拦/准确，`POST /v1/feedback` → AES-256-GCM → KV，Bearer `/v1/export` 拉取，`POST /v1/ack` 确认），维护者与 QA 已实测上传、导出、解密与 ack。`update/config.json` 为 `https://adeona-feedback.pages.dev/v1/feedback`（由 lead 维护，不要覆盖）。GitHub Actions 所需的 `FEEDBACK_EXPORT_URL`、`FEEDBACK_EXPORT_TOKEN`、`FEEDBACK_AES_KEY` 已写入仓库 secrets；固定 release keystore 的四个签名 secret 也已配置。**客户端发布已跑通**：`release-client.yml` 已发布 `client-v1.2.0`（SHA-256 `46cf57f5…5e7a0bb62`）与 `client-v1.2.1`（`ADeona-v1.2.1.apk`，SHA-256 `81ec450dfc81ebe2de5ff29439dd03db463f511a19f0aaa9a6239dc62c10064e`）并自动提交 `update/client.json`。手动重训 run `50974786184` 验证了 KV 拉取链路（3 个加密信封、2 条有效 <20，跳过重训且未 ack）。**模型 v5.1.0（Pareto 候选 E）**：自动门禁 locked600 未通过，自动发布仍会拒绝；lead 于 2026-12-22 在 ADeona v1.3.0 中手动发布，三资产在 GitHub Release `model-v5.1.0`、`update/model.json` 已指向该版本，门禁与阈值未改动（权衡见 `docs/MODEL_CARD.md` §10）。ADeona v1.3.0 的客户端 Release 与 QA 验收结果以 `update/client.json`、`docs/QA_REPORT.md` §20 为准。
+当前状态：GitHub 公共仓库 `kaixuanjun/ADeona` 已上线；Cloudflare KV namespace 已创建并绑定为 `FEEDBACK_KV`（id `8e87289d4e6f4742a01198cbb7f39f4d`）；Pages 已部署到 `https://adeona-feedback.pages.dev`，后端已升级为三类训练记录校验（漏拦/误拦/准确，`POST /v1/feedback` → AES-256-GCM → KV，Bearer `/v1/export` 拉取，`POST /v1/ack` 确认），维护者与 QA 已实测上传、导出、解密与 ack。`update/config.json` 为 `https://adeona-feedback.pages.dev/v1/feedback`（由 lead 维护，不要覆盖）。GitHub Actions 所需的 `FEEDBACK_EXPORT_URL`、`FEEDBACK_EXPORT_TOKEN`、`FEEDBACK_AES_KEY` 已写入仓库 secrets；固定 release keystore 的四个签名 secret 也已配置。**客户端发布已跑通**：`release-client.yml` 已发布 `client-v1.2.0`（SHA-256 `46cf57f5…5e7a0bb62`）与 `client-v1.2.1`（`ADeona-v1.2.1.apk`，SHA-256 `81ec450dfc81ebe2de5ff29439dd03db463f511a19f0aaa9a6239dc62c10064e`）并自动提交 `update/client.json`。手动重训 run `50974786184` 验证了 KV 拉取链路（3 个加密信封、2 条有效 <20，跳过重训且未 ack）。**模型 v5.1.0（Pareto 候选 E）**：自动门禁 locked600 未通过，自动发布仍会拒绝；lead 于 2026-12-22 在 ADeona v1.3.0 中手动发布，三资产在 GitHub Release `model-v5.1.0`、`update/model.json` 已指向该版本，门禁与阈值未改动（权衡见 `docs/MODEL_CARD.md` §10）。ADeona v1.3.0 的功能验收见 `docs/QA_REPORT.md` §20。**当前分发版本 ADeona v1.3.1（versionCode 7）**：Pages 额外部署无缓存清单代理 `GET /update/{config,model,client}.json`（白名单转发 GitHub `main` 的 `update/` 文件，`Cache-Control: no-store`，已线上验证 config、model 5.1.0、client 1.3.1）；`release-client.yml` run `51078711657` 已发布 `client-v1.3.1 / ADeona-v1.3.1.apk`（SHA-256 `eb7679e2fb3541ca15e12dc9a9d46400c0dd4ae615ff79004786a15da32fd804`）并提交 `update/client.json`（versionCode 7 / 1.3.1 / 提交 `c423874`）；v1.3.1 不改变模型与业务逻辑，仅修复旧 jsDelivr `@main` 缓存导致更新源长期滞后的分发问题，最终验收见 §21。
 
 ## 0. 文件与职责
 
@@ -56,7 +56,7 @@
 1. **拉取并分流（不确认）**：`python ml/fetch_feedback.py --no-ack --limit 100 --keys-out ml/artifacts/fetched_keys.json --consumed-keys-out ml/artifacts/fetched_consumed_keys.json` 用 `FEEDBACK_EXPORT_TOKEN` 调 `GET /v1/export`，把 `inbox:<id>` 的加密信封写入 `feedback/inbox/<yyyy>/<id>.json`。仍需本轮成功才能确认的 keys（新写入或 inbox 已有同内容文件）写入 `fetched_keys.json`；ids 已存在于 `feedback/processed/**` 或 `feedback/quarantine/**` 的 keys 写入 `fetched_consumed_keys.json`，不写回 inbox。两个文件均为纯 JSON 数组。默认 `limit=100`，最大 500（Worker 上限）；无 cursor，积压超过本轮 limit 时需后续多轮成功 ack 后继续处理。
 2. **确认历史 keys**：`python ml/fetch_feedback.py --ack-only --keys-file ml/artifacts/fetched_consumed_keys.json` 在 consume 之前立即确认这些 keys。它们来自更早已成功 push 的轮次，仅因当时 ack 丢失而滞留 KV；提前确认可防止旧 key 占满导出上限、让新 key 永久饥饿。此步骤不确认 `fetched_keys.json` 中的新 keys。
 3. **消费**：`ml/consume_feedback.py` 用 `FEEDBACK_AES_KEY` 临时解密、校验 schema、去重、隔离坏信封；task-18 起支持三类反馈行（漏拦 `missed_ad/label=1`、误拦 `feedback/label=0`、准确 `feedback/label=1`，同文本不同 label 整组丢弃隔离），统计含 `byClass`/`keptByLabel`；退出码 10（有效新样本 < `min_samples`）时原样保留 inbox 并优雅结束，不发布、不确认新 keys。
-4. **训练与发布**：`retrain_from_feedback.py` 做三类反馈 + `ml/data/hard_cases_*.jsonl` 难例的 warm-start 微调（阈值固定基线 0.75），写入 `metrics.json`/`gate_report.json`/`threshold_scan.json`/`reported_fp_report.json`；全部门禁通过后才创建 GitHub Release、更新训练资产/`update/model.json`/`THANKS.md`，提交 `[skip ci]` 并 push 到 `main`。locked600 门禁当前（v5.0.0 基线与 v5.1.0 最终候选 E）均未通过，因此自动流水线失败分支为开/更新 issue、不发布；v5.1.0 E 是 lead 在 v1.3.0 手动发布（`docs/MODEL_CARD.md` §10），未修改门禁或阈值，自动流水线仍不会放行未达标候选。
+4. **训练与发布**：`retrain_from_feedback.py` 做三类反馈 + `ml/data/hard_cases_*.jsonl` 难例的 warm-start 微调（阈值固定基线 0.75），写入 `metrics.json`/`gate_report.json`/`threshold_scan.json`/`reported_fp_report.json`；全部门禁通过后才创建 GitHub Release、更新训练资产/`update/model.json`/`THANKS.md`，提交 `[skip ci]` 并 push 到 `main`。locked600 门禁当前（v5.0.0 基线与 v5.1.0 最终候选 E）均未通过，因此自动流水线失败分支为开/更新 issue、不发布；v5.1.0 E 是 lead 在 v1.3.0 手动发布、v1.3.1 沿用（`docs/MODEL_CARD.md` §10），未修改门禁或阈值，自动流水线仍不会放行未达标候选。
 5. **确认新 keys**：只有上述 push 成功之后才运行 `python ml/fetch_feedback.py --ack-only --keys-file ml/artifacts/fetched_keys.json`，只确认仍需本轮成功的 keys。`POST /v1/ack` 幂等；重复 ack 已删除 key 返回成功且 `deleted` 不包含它。
 
 失败语义：
@@ -82,7 +82,7 @@
 https://adeona-feedback.pages.dev/update/
 ```
 
-该路径支持 `config.json`、`model.json`、`client.json` 三个白名单文件，Worker 从 GitHub `main` 分支读取并返回 `Cache-Control: no-store`（失败时回退 jsDelivr）。因此发布后不再需要等待或 purge jsDelivr 的 `@main` 缓存；旧版本 App（≤1.3.0 / v1.2.x）仍指向 jsDelivr。
+该路径支持 `config.json`、`model.json`、`client.json` 三个白名单文件，Worker 从 GitHub `main` 分支读取并返回 `Cache-Control: no-store`（失败时回退 jsDelivr）。无需再 purge jsDelivr 的 `@main` 缓存，但上游 GitHub raw 的缓存仍可能让新清单延迟数分钟（v1.3.1 发布后实测约 2–3 分钟收敛），App 不应假设推送后下一秒即刷新；旧版本 App（≤1.3.0 / v1.2.x）仍指向 jsDelivr。
 
 ## 3. 本地验证（无需 Wrangler/Cloudflare 凭据）
 
@@ -264,7 +264,7 @@ git commit -m "chore: configure feedback endpoint"
 git push origin main
 ```
 
-v1.3.1 起的 App 默认读取 `https://adeona-feedback.pages.dev/update/config.json`，该代理返回 `Cache-Control: no-store`，推送后立即可见，无需刷新 CDN。旧版本 App（≤1.3.0）读取 jsDelivr；若需兼容旧版，可额外尝试 `curl -fsS "https://purge.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/config.json"`，但实测该 purge 可能不生效，故仅作为历史版本的尽力操作。设备本地已缓存的旧 feedbackEndpoint 属于旧版本行为，升级到 v1.3.1 后使用新代理。
+v1.3.1 起的 App 默认读取 `https://adeona-feedback.pages.dev/update/config.json`，该代理返回 `Cache-Control: no-store`，无需刷新 jsDelivr CDN（上游 GitHub raw 缓存可能延迟数分钟）。旧版本 App（≤1.3.0）读取 jsDelivr；若需兼容旧版，可额外尝试 `curl -fsS "https://purge.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/config.json"`，但实测该 purge 可能不生效，故仅作为历史版本的尽力操作。设备本地已缓存的旧 feedbackEndpoint 属于旧版本行为，升级到 v1.3.1 后使用新代理。
 
 ## 7. 本地生成 update/client.json
 
