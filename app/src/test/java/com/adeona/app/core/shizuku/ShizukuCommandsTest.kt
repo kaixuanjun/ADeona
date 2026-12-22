@@ -41,6 +41,26 @@ class ShizukuCommandsTest {
     }
 
     @Test
+    fun `post notification permission and app-op commands`() {
+        assertEquals(
+            "pm grant com.adeona.app android.permission.POST_NOTIFICATIONS",
+            ShizukuCommands.grantPostNotificationPermission()
+        )
+        assertEquals(
+            "appops set com.adeona.app POST_NOTIFICATION allow",
+            ShizukuCommands.postNotificationAppOp()
+        )
+        assertEquals(
+            "pm grant com.example.other android.permission.POST_NOTIFICATIONS",
+            ShizukuCommands.grantPostNotificationPermission("com.example.other")
+        )
+        assertEquals(
+            "appops set com.example.other POST_NOTIFICATION allow",
+            ShizukuCommands.postNotificationAppOp("com.example.other")
+        )
+    }
+
+    @Test
     fun `cancel notification command places id before package`() {
         assertEquals(
             "cmd notification cancel 10086 com.example.app",

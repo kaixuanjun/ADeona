@@ -238,8 +238,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 一键修复：依次调用 grantNotificationListener / grantSensitiveNotificationAppOp /
-     * whitelistBattery，随后刷新 Shizuku 与系统状态，并用 Snackbar 汇总结果。
+     * 一键修复：依次恢复通知运行时权限、通知总开关、通知使用权、敏感通知 app-op
+     * 与电池白名单；随后 restart/sync 常驻服务并刷新状态，用 Snackbar 汇总结果。
      */
     fun repairAll() {
         if (_repairing.value) return
@@ -247,17 +247,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _repairing.value = true
             val results: List<Pair<String, ShizukuActionResult>> = withContext(Dispatchers.IO) {
                 val steps = mutableListOf<Pair<String, ShizukuActionResult>>()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    steps += STEP_POST_NOTIFICATIONS to runStep { shizuku.grantPostNotificationPermission() }
+                }
+                steps += STEP_NOTIFICATION_APPOP to runStep { shizuku.grantPostNotificationAppOp() }
                 steps += STEP_LISTENER to runStep { shizuku.grantNotificationListener() }
-                steps += STEP_APPOP to runStep { shizuku.grantSensitiveNotificationAppOp() }
+                if (Build.VERSION.SDK_INT >= 35) {
+                    steps += STEP_APPOP to runStep { shizuku.grantSensitiveNotificationAppOp() }
+                }
                 steps += STEP_BATTERY to runStep { shizuku.whitelistBattery() }
                 runCatching { shizuku.refresh() }
                 steps
             }
             repository.refreshSystemStatus()
+            runCatching { GuardService.sync(getApplication()) }
+            runCatching { ListenerConnection.reconnectIfNeeded(getApplication(), force = true) }
             _repairing.value = false
             val okCount = results.count { it.second.success }
             if (okCount == results.size) {
-                _messages.trySend("一键修复完成：通知使用权、敏感通知权限、电池白名单全部成功")
+                _messages.trySend("一键修复完成：通知权限、通知总开关、通知使用权、敏感通知权限、电池白名单全部成功")
             } else {
                 val failed = results.filterNot { it.second.success }
                     .joinToString("、") { "${it.first}（${it.second.output.ifBlank { "失败" }}）" }
@@ -705,6 +713,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         const val MAX_THRESHOLD = 0.95f
         const val DEFAULT_THRESHOLD = 0.75f
 
+        private const val STEP_POST_NOTIFICATIONS = "通知权限"
+        private const val STEP_NOTIFICATION_APPOP = "通知总开关"
         private const val STEP_LISTENER = "通知使用权"
         private const val STEP_APPOP = "敏感通知权限"
         private const val STEP_BATTERY = "电池白名单"

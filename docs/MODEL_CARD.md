@@ -1,6 +1,8 @@
-# ADeona 端侧广告分类模型卡（v5.1.0 手动发布版 / v5.0.0 基线）
+# ADeona 端侧广告分类模型卡（v5.2.0 手动发布 / v5.1.0 基线 / v5.0.0 基线）
 
-> **当前发布版本（2026-12-22，ADeona v1.3.1；模型随 v1.3.0 首次发布）**：v5.1.0，权重为 Pareto 候选 E，已集成到 `app/src/main/assets/ai/` 并写入 `update/model.json`（GitHub Release `model-v5.1.0`）。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未通过（locked600 R .7857 < .85、AUC .9711 < .99），阈值/门禁口径未修改；generatedTest FPR 由 .0037 升至 .0141（仍 ≤ .03）。详细证据、风险与发布记录见 §9、§10。
+> **当前发布版本（2026-12-23，ADeona v1.4.0）**：v5.2.0，权重为 Pareto 候选 A，已集成到 `app/src/main/assets/ai/` 并写入 `update/model.json`（GitHub Release `model-v5.2.0`）。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未通过（locked600 R .7704 < .85、AUC .9727 < .99），阈值/门禁口径未修改；相对 v5.1.0 的 curated275/old269 召回各下降 0.9pp、locked600 R 下降 1.53pp，具体权衡见 §11。v5.1.0 的发布记录保留在 §9、§10。
+
+> v5.2.0（2026-12-22 晚–12-23 凌晨，task-23）：针对用户新报告的 5 条 feedback（「刘金宗—九想：卧槽牛逼」等 4 条误拦 + 1 条广告），新增 `reported_fp_20261223.jsonl`（74 行：5 原句 + 69 评估变体）与 `hard_cases_20261223.jsonl`（413 行）做 warm-start 微调，5 个候选 A–E。选定并手动发布的 Pareto 候选 **A** 位于 `ml/artifacts/v5.2_candidate/`（已写入 `app/src/main/assets/ai/` 与 `update/model.json`，GitHub Release `model-v5.2.0`）：目标句 p_ad .858567→.01828，合并 reported-FP 回归被拦 32→1（fixed 31 / regressed 0），新集 29 条被拦全部修复、旧集仅余 1 条；但 locked600 自动门禁仍 FAIL（R .7704 < .85、AUC .9727 < .99），curated275/old269 召回各 −0.9pp，见 §11。
 
 > v5.1.0 候选（2026-12-22，task-18 / task-20）：三类反馈管线 + 微信误拦难例 warm-start 微调，并做了 5 个分层重复/学习率实验（A–E）；最佳 Pareto 候选 E 位于 `ml/artifacts/v5.1_candidate/`。AI 团队依据自动门禁建议不自动发布，lead 最终决定在 v1.3.0 中手动发布 E；v1.3.1 不改变模型，仅把更新清单源切到 Pages 无缓存代理。见 §9、§10。
 
@@ -397,3 +399,38 @@ E 的具体行（perRow）：`FP-VAR-074` “好家伙，这都能行” .7856�
 - **集成**：上述三资产已写入 `app/src/main/assets/ai/`（逐字节与 E 一致），`update/model.json` 版本 5.1.0、`publishedAt` `2026-12-22T13:33:00Z`，URL 指向 `https://github.com/kaixuanjun/ADeona/releases/download/model-v5.1.0/<file>`。ADeona v1.3.0（versionCode 6）本地签名 release 构建为 63,848,429 B，SHA-256 `723624194518f55ddf51e1a95dbcc7b506ccfeb580c8670ae95780ce6338a6a9`（release 证书 24a492b3…9fa7f），功能验收见 `docs/QA_REPORT.md` §20；CI 正式产物 `client-v1.3.0 / ADeona-v1.3.0.apk` SHA-256 `9bca9f02a6c4eca358f8d1aca9f40240000df7031fe2af86bab9a497a7d442e5`。
 - **v1.3.1（versionCode 7，当前分发版本）**：模型与业务逻辑不变，仅修复更新清单分发：App 默认 `UPDATE_BASE_URL` 从 jsDelivr（`@main` 分支缓存长期返回旧 model/client）改为 Pages 无缓存代理 `https://adeona-feedback.pages.dev/update/`（Worker 白名单转发 config/model/client，`Cache-Control: no-store`）。本地签名 release 63,848,429 B，SHA-256 `f6547e00d8e98cb70d529de6e6c9904a328844101d5e1701047621bf7554d45a`；GitHub Actions `release-client.yml` run `51078711657` 产物为 `client-v1.3.1 / ADeona-v1.3.1.apk`，SHA-256 `eb7679e2fb3541ca15e12dc9a9d46400c0dd4ae615ff79004786a15da32fd804`（`update/client.json` 提交 `c423874`）。QA 聚焦验收与线上更新源验证见 `docs/QA_REPORT.md` §21。CI 与本地构建的 APK 哈希会因构建环境不同而不同，以 `update/client.json` 为准。
 - **后续**：继续积累真实三类反馈（漏拦/误拦/准确）并补自然口吻口语负样本与锁定集泛化；只有自动门禁全过时流水线才会自动发布，手动发布不改变该保护。重训说明与三类反馈验证见 §9、`docs/DATASET.md` §11.10。
+
+## 11. v5.2.0 候选：新误拦「刘金宗—九想：卧槽牛逼」修复（task-23，本地候选、未发布）
+
+- **背景**：2026-12-22 晚用户贴出 5 条 JSON 反馈 JSON（1 条得物广告 label=1，4 条误拦：天气晚报、3 条微信「刘金宗—九想」）。在当前 v5.1.0（E）@0.75 下复算：`刘金宗—九想：卧槽牛逼` p_ad **.858567**（≥.75 被拦，与 lead 复现一致）；`刘金宗—九想 我靠牛逼` .839757、`刘金宗—九想 [2条]刘金宗—九想: 小巧思` .826956、天气晚报原文 .862141 均被拦；`刘金宗—九想 是你独立使用dpsk制作的吗` .703865 已不被拦。单句 `卧槽牛逼` .093254、`张三—李四：卧槽牛逼` .474904、`张三：卧槽牛逼` .064074 均不被拦——只有「昵称—备注：口语短句」这种组合格式被拦。原因是该类带 em dash「—」的中文聊天 header 在训练集几乎不存在（`data_v5_nodebias/train` 42,000 行中 `—` 819 行、中文短句 0），与全部 guard 的 4-gram 相似度≈0；词表无 `宗/卧/槽/逼`（→UNK）。修法为补充「昵称—备注：聊天」格式难例与结构化软广正例，不改阈值、不加关键词规则。
+- **数据（`ml/build_v52_hard_cases.py`，`--self-test` PASS；manifest `ml/data/hard_cases_20261223_manifest.json`）**：`ml/locked_eval/reported_fp_20261223.jsonl` 74 行 = 5 条 `in_train=true` 原句（原句、3 条微信反馈、天气反馈 label=0）+ 69 条 `in_train=false` 评估变体（`v52_punct` 15、`v52_separator` 7、`v52_wechat_title` 11、`v52_name` 16、`v52_general` 20；规范化去重 8 条），sha256 `a5d78dd8cacdd8f7b019e341312965c21b7a8f8d38a97b35135ca47e9a478001`；`ml/data/hard_cases_20261223.jsonl` 413 行（label 1：17 = 得物广告反馈 1 + 结构化软广正例 16；label 0：396 = 4 条用户反馈 + 目标原句 + 6 条必含微信 header 句 + 209 colon + 70 space + 35 single + 31 wechat_prefix + 26 multi + 14 group），sha256 `36a59f5b61c8c02db0edc722025cd59e0c7ffb094ae6a4559569977dad3cff15`。生成候选 420 条清洗拒绝 13 条（`duplicateWithinSet` 1、`guardExact` 1、`guardSimilar` 11）后保留 407 条，再并入 5 条反馈与目标原句共 413；与现有 train/guard 无冲突。防泄漏：`reported_fp_guard_texts()` 现在读取全部 `reported_fp_*.jsonl`，近原句变体（与原句 4-gram Jaccard ≥ .55）不进入训练 guard；retrain 默认合并全部 reported_fp 为回归集（176 行），原句可训练、变体只评估。
+- **候选配置**（均 warm-start 自 v5.1.0 三资产，version 5.2.0，阈值保持 0.75，冻结词表 1319 / embed 128 / channels 160 / kernels 2,3,4,5 / 538,498 参数，data_v5_nodebias train 42,000 + extra 619（32 fixture + 413 新难例 + 174 旧难例）× 分层重复，seed 20241221，val 选模）：
+
+| 候选 | lr | epochs (best/used) | repeat pos/neg | 耗时 (s) | ONNX sha256 |
+|---|---:|---|---|---:|---|
+| **A（最佳 Pareto）** | 3e-4 | 2/2（best 2） | 2/10 | 400.39（与 B 并行，4 线程） | `2380b3b2c1861e2a205cb75c0aa6c3538fb110a67565d9c81d9f0025c52e2c4f` |
+| B | 1.5e-4 | 2/2（best 2） | 2/10 | 400.14（与 A 并行，4 线程） | `982e2bdb3b87ad66e7bfada97b6229f3afd1870202d0adb16a71502598e37a03` |
+| C | 3e-4 | 2/2（best 2） | 8/4 | 218.43（8 线程） | `3aa76e2d96325824e630967431e6a333e6b2bf8d1c85aafbfbff02028f370bae` |
+| D | 2e-4 | 2/2（best 1） | 2/4 | 273.66（与 E 并行，4 线程） | `90820a0b9c0951fcd5fb4589965bf95d3d31639e3fade6a2c1afb827822b00e5` |
+| E | 3e-4 | 1/1（best 1） | 2/10 | 163.63（与 D 并行，4 线程） | `e52b14f16810a9e35d8777f65aac40ef4f5c4ae55e27323a66536af5c43a98fd` |
+
+- **评估对比（@0.75，batch=1，ORT CPU；R / FPR / AUC）**：
+
+| 数据集 | n | v5.1.0（已发布） | A | B | C | D | E |
+|---|---:|---|---|---|---|---|---|
+| curated275 | 275 | .9558 / .0123 / .9966 | .9469 / .0123 / .9969 | .9469 / .0123 / .9966 | .9292 / .0123 / .9969 | .9292 / .0123 / .9966 | .9292 / .0062 / .9971 |
+| old269 | 269 | .9541 / .0125 / .9964 | .9450 / .0125 / .9968 | .9450 / .0125 / .9964 | .9266 / .0125 / .9968 | .9266 / .0125 / .9964 | .9266 / .0063 / .9970 |
+| locked600 | 600 | .7857 / .0173 / .9711 | .7704 / .0198 / .9727 | .7653 / .0173 / .9724 | .7806 / .0248 / .9679 | .7653 / .0223 / .9727 | .7398 / .0124 / .9730 |
+| publicEn holdout | 469 | .9070 / 0 / .9957 | .9070 / 0 / .9955 | .9070 / 0 / .9955 | .9070 / 0 / .9950 | .9070 / 0 / .9955 | .9070 / 0 / .9949 |
+| generatedTest | 4,000 | .9581 / .0141 / .9983 | .9653 / .0134 / .9986 | .9628 / .0141 / .9984 | .9657 / .0153 / .9981 | .9628 / .0116 / .9981 | .9598 / .0116 / .9986 |
+| val | 4,000 | .9603 / .0072 / .9962 | .9625 / .0033 / .9962 | .9593 / .0028 / .9959 | .9589 / .0017 / .9949 | .9589 / .0033 / .9955 | .9575 / .0044 / .9963 |
+| reported-FP 回归（176 行被拦） | 176 | 32 | **1** | 1 | 1 | 1 | 1 |
+
+A 混淆矩阵：curated275 TP107/FP2/TN160/FN6；old269 TP103/FP2/TN158/FN6；locked600 TP151/FP8/TN396/FN45；publicEn TP39/FP0/TN426/FN4；generatedTest TP2282/FP22/TN1614/FN82；val TP2107/FP6/TN1805/FN82。
+
+- **门禁**：五个候选的 old275、publicEn、generatedTest、接口（`input_ids` int64 [1,160] → `logits` float [1,2]、opset 17、无量化算子）与资产（≤4 MiB；A 三资产 2,175,711 B）均 PASS；**全部候选 locked600 FAIL**（A：R .7704 < .85、AUC .9727 < .99；FPR .0198 ≤ .03 通过）→ `allGatesPass=false`、退出码 3。A 的 `threshold_scan.json` 56 个阈值无 `thresholdsWithAllGatesPass`；阈值保持 0.75，未用 locked600/holdout 选阈值。
+- **A 的 locked600 弱项（byCategory）**：`locked_ad_tool` .20（1/5）、`locked_ad_edu` .5714（4/7）、`locked_ad_member` .5833（7/12）、`locked_ad_health` .60（3/5）、`locked_ad_soft` .60（12/20）、`locked_ad_en` .6216（23/37）、`locked_ad_finance` .75（6/8）；FP：`locked_hardneg` 5/116、`locked_chat` 2/58、`locked_courier` 1/32。
+- **误拦回归（176 行 = 旧 102 + 新 74，全部 label=0；blocked = p_ad ≥ .75）**：基线 v5.1.0 有 32 条被拦（FPR .181818：新集 29、旧集 3）；**A–E 均降到 1 条（FPR .005682；fixed 31、regressed 0）**，新集 29→0、旧集 3→1。A 唯一剩余被拦为 `FP-VAR-098` “干得漂亮！继续冲” .932719→.841525；旧集 fixed：`FP-VAR-090` “哈哈哈哈哈你太逗了” .88469→.061212、`FP-VAR-096` “加油加油，看好你” .807807→.547752。
+- **原句概率（基线 v5.1.0 → A）**：`我去牛逼` .060142→.041312；`你是独立使用dpsk做的吗` .040334→.021145；`刘金宗—九想：卧槽牛逼` **.858567→.01828**；`刘金宗—九想 是你独立使用dpsk制作的吗` .703865→.025138；`刘金宗—九想 我靠牛逼` .839757→.02057；`刘金宗—九想 [2条]刘金宗—九想: 小巧思` .826956→.02862；天气晚报原文 .862141→.072302。新集 74 条候选概率最高 .072302（全部远低于 .75）；新集分组被拦（基线→A）：`v52_general` 5→0、`v52_name` 3→0、`v52_original` 1→0、`v52_punct` 12→0、`v52_separator` 2→0、`v52_user_feedback` 2→0、`v52_weather` 1→0、`v52_wechat_title` 3→0；旧集 `colloquial` 3→1，其余组 0→0。旧 102 行候选均值 .0934→.0580，新 74 行基线均值 .5803→.0243。
+- **A 的权衡（相对 v5.1.0）**：修复全部新误拦族且无误拦回归；generatedTest R +0.72pp / FPR −0.07pp / AUC +0.03pp，val R +0.22pp / FPR −0.39pp，publicEn 持平（AUC −0.02pp）；代价是 curated275/old269 召回各 −0.9pp（TP 各少 1）、locked600 R −1.53pp、locked600 FPR +0.25pp（AUC +0.16pp）。D/E 没有改善回退（curated/old 均 −2.7pp，E locked R −4.6pp）。
+- **结论与手动发布**：5 个候选均未通过 locked600 自动门禁，自动流水线保持 FAIL 并拒绝发布；lead 决定在 ADeona v1.4.0（versionCode 8）中手动发布 Pareto 最佳的 **A**，App 内置资产与 `update/model.json` 已切换到 v5.2.0（GitHub Release `model-v5.2.0`），门禁与阈值未修改，并披露 locked600 门禁与 curated/old 召回回退。候选目录：`ml/artifacts/v5.2_candidate/`（同时保留 `v5.2_candidate_A..E/` 与 `ml/artifacts/v5.2_comparison.{json,md}`），三资产为 `ad_classifier.onnx` 2,160,544 B sha `2380b3b2…2c4f`、`vocab.json` 14,457 B sha `193b6479…b75`、`model_meta.json` 710 B sha `746e5ee7…2925`（meta：name AdeonaTinyCNN、version 5.2.0、threshold 0.75、quantization fp32、maxLength 160、vocabSize 1319、inputName input_ids、outputName logits、labels [normal, ad]）。复现命令与完整数据/指标见 `docs/DATASET.md` §11.11；`consume_feedback.py`（24 项）、`import_user_docs.py`（21 项）、`build_v52_hard_cases.py`、`smoke_feedback_pipeline.py`（23 项，32.3 s）自测/smoke 全部通过。

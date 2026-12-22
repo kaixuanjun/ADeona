@@ -1,21 +1,21 @@
 {
-  "version": "5.1.0",
-  "publishedAt": "2026-12-22T13:33:00Z",
+  "version": "5.2.0",
+  "publishedAt": "2026-12-22T16:15:00Z",
   "files": {
     "ad_classifier.onnx": {
-      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.1.0/ad_classifier.onnx",
-      "sha256": "c5d6b2d36bf1ddde0b8eac2c4963530b91b4d892b129a4934cbb6243dc5044b8",
+      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.2.0/ad_classifier.onnx",
+      "sha256": "2380b3b2c1861e2a205cb75c0aa6c3538fb110a67565d9c81d9f0025c52e2c4f",
       "sizeBytes": 2160544
     },
     "vocab.json": {
-      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.1.0/vocab.json",
+      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.2.0/vocab.json",
       "sha256": "193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75",
       "sizeBytes": 14457
     },
     "model_meta.json": {
-      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.1.0/model_meta.json",
-      "sha256": "41e7cf2465d6cdacf928048d46b75b1c8a716d94a64a9ede3159e21db28bf14b",
-      "sizeBytes": 709
+      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.2.0/model_meta.json",
+      "sha256": "746e5ee7741810efbe3a17e9939dd114d3bd697249b83fb4ccf79b4834df2925",
+      "sizeBytes": 710
     }
   }
 }

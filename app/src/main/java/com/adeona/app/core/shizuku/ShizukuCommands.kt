@@ -12,11 +12,21 @@ object ShizukuCommands {
     const val LISTENER_COMPONENT: String =
         "com.adeona.app/com.adeona.app.service.AdGuardListenerService"
     const val APP_OP_RECEIVE_SENSITIVE_NOTIFICATIONS: String = "RECEIVE_SENSITIVE_NOTIFICATIONS"
+    const val APP_OP_POST_NOTIFICATION: String = "POST_NOTIFICATION"
+    const val PERMISSION_POST_NOTIFICATIONS: String = "android.permission.POST_NOTIFICATIONS"
     const val BATTERY_WHITELIST_ACTION: String = "+"
 
     /** `cmd notification allow_listener <pkg>/<listener service>` */
     fun allowListener(component: String = LISTENER_COMPONENT): String =
         "cmd notification allow_listener $component"
+
+    /** `pm grant <pkg> android.permission.POST_NOTIFICATIONS` (Android 13+). */
+    fun grantPostNotificationPermission(packageName: String = PACKAGE): String =
+        "pm grant $packageName $PERMISSION_POST_NOTIFICATIONS"
+
+    /** Reset the app-level "all notifications" app-op to allow (Android 13+). */
+    fun postNotificationAppOp(packageName: String = PACKAGE): String =
+        "appops set $packageName $APP_OP_POST_NOTIFICATION allow"
 
     /**
      * `appops set <pkg> RECEIVE_SENSITIVE_NOTIFICATIONS allow` — only meaningful on API 35+.

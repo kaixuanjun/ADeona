@@ -1167,3 +1167,137 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
 - **UNVERIFIED（3）**：① CI 分发产物 `ADeona-v1.3.1.apk`（SHA-256 `eb7679e2…d32fd804`）未安装/端到端验收，仅核对 Pages 清单的 URL/hash/size；本轮实际安装验收对象为本地 `f654…d45a`；② 更高版本触发的 App 内 APK 下载/安装更新全流程（当前已是最新，未触发）；③ Shizuku 增强授权路径（测试设备未安装 Shizuku）。
 - **范围说明**：本轮聚焦 Pages 更新源与版本检查，恢复未标记/准确↔误拦原地替换/SAF 导出/DB 重置/常驻通知暂停恢复等完整矩阵使用 §20 证据，未重复执行；业务代码与模型哈希本次未变。QA-A01（最近任务直接入口）未重测，仍以 §17 记录为准。模型自动门禁 `v5.1_candidate_E` 的 `locked600` FAIL（见 §20.1）为已知前置事实，本轮未重跑模型评测，APK 通过不等于模型门禁通过。
 - **任务结论**：ADeona v1.3.1 本地 release（`f6547e00…7554d45a`，versionCode 7，模型 5.1.0）聚焦验收通过：**27 PASS / 0 FAIL / 2 WARN / 3 UNVERIFIED**；设置页客户端更新检查显示已是最新 1.3.1、离线模型已是最新 5.1.0，旧版本提示消失；监听/常驻/通知与单次三类标记→反馈上传→仅 ack 本次信封路径正常。
+
+
+## 22. ADeona v1.4.0 聚焦验收：模型 5.2.0 误拦修复与 Shizuku 权限自愈（task-25）
+
+- 验收日期：2026-12-23 00:13–00:37（Asia/Shanghai）；设备时间见各条证据（模拟器时钟比宿主慢约 8 小时，未影响应用行为）。
+- 验收对象：`dist/release/ADeona-v1.4.0.apk`（快照：`scripts/qa/artifacts/adeona_v14_qa/ADeona-v1.4.0.apk`）。
+- 验收环境：emulator-5554，Android 14 / API 34（mrr2）；Shizuku v13.6.0.r1086（versionCode 1086，pid 29699/29923）；`adb` 可 root 取证；测试前设备上旧包为 ADeona v1.3.1 debug（versionCode 7）。
+- 范围：只改动 `docs/QA_REPORT.md` 与 `scripts/qa/**`，未改生产代码；未卸载或重启 Shizuku；本轮不重跑模型硬门禁（locked600 沿用 §20.1）。
+- **结论：23 PASS / 0 FAIL / 1 WARN / 2 UNVERIFIED。**
+
+### 22.1 对象与环境
+
+| 项目 | 观测结果 | 证据 |
+|---|---|---|
+| APK | 63,864,597 B；SHA-256 `a06c2955ab8bf32f5e0e76c52def68c2a213cf8b02c804d4717ce60ea966afa7`；与 lead 声明一致 | `00_apk_identity.txt` |
+| 包身份 | `com.adeona.app`，versionCode 8，versionName 1.4.0，minSdk 26，targetSdk 34；launchable-activity `com.adeona.app.MainActivity`；manifest 无 debuggable；`excludeFromRecents=true`；GuardService `foregroundServiceType=0x40000000` | `00_aapt2_badging.txt`、`00_manifest_xmltree.txt` |
+| 签名 | `apksigner verify --verbose --print-certs` 成功；v2=true（v1/v3/v3.1/v4=false）；证书 DN `CN=ADeona, O=ADeona, C=CN`，SHA-256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f` | `00_apksigner_certs.txt` |
+| 模型 5.2.0 资产 | `assets/ai/ad_classifier.onnx` 2,160,544 B，SHA-256 `2380b3b2c1861e2a205cb75c0aa6c3538fb110a67565d9c81d9f0025c52e2c4f`；`assets/ai/vocab.json` 14,457 B，SHA-256 `193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75`；`assets/ai/model_meta.json` 710 B，SHA-256 `746e5ee7741810efbe3a17e9939dd114d3bd697249b83fb4ccf79b4834df2925` | `00_apk_assets_sha256.txt`、`extracted_assets/` |
+| 模型元数据 | `version=5.2.0`，`threshold=0.75`，`maxLength=160`，`quantization=fp32`，`embeddingDim=128`，`CharTextCNN kernels=2,3,4,5 channels=160`；`modelSha256` 与 ONNX 文件一致 | `extracted_assets/model_meta.json` |
+| 源码对照 | `app/build.gradle.kts:26` 默认更新基址为 `https://adeona-feedback.pages.dev/update/`；`GuardService.kt:51` 监听健康检查周期 60s，`onStartCommand` 启动任务并返回 `START_STICKY`，首轮立即执行；`NotificationPermissionSelfHeal.kt:61-127` 经 Shizuku 执行 `pm grant`、`appops set`、`cmd notification allow_listener`、`dumpsys deviceidle whitelist`；日志标签 `NotifSelfHeal` / `GuardService` | `app/src/main/java/com/adeona/app/service/GuardService.kt`、`app/src/main/java/com/adeona/app/service/NotificationPermissionSelfHeal.kt` |
+
+### 22.2 验收检查表（23 PASS / 0 FAIL / 1 WARN / 2 UNVERIFIED）
+
+| 编号 | 检查项与实测结果 | 结果 |
+|---|---|---|
+| P1 | 验收 APK 与 lead 给定大小/SHA-256 一致（63,864,597 B，`a06c…6afa7`） | PASS |
+| P2 | 静态身份：code 8 / 1.4.0 / minSdk 26 / targetSdk 34 / 无 debuggable / `excludeFromRecents=true` / FGS `0x40000000` | PASS |
+| P3 | v2 签名校验通过，证书 `24a4…9fa7f`（与 v1.3.x 固定 release 证书一致） | PASS |
+| P4 | 三项模型资产大小/哈希与 meta 5.2.0 / 阈值 0.75 一致，设备首页模型显示 5.2.0 | PASS |
+| P5 | 卸载旧 ADeona 与安装新包前后 Shizuku 包、版本、权限守护进程均保留（未卸载 Shizuku） | PASS |
+| P6 | release 全量安装成功；`dumpsys package` 显示 code 8 / versionName 1.4.0 / dataDir 为本应用 | PASS |
+| P7 | 首次启动弹出系统通知权限对话框；点 ALLOW 后 `POST_NOTIFICATIONS: granted=true` | PASS |
+| P8 | 初始 GuardService `isForeground=true foregroundId=1001 types=40000000`；常驻通知 id=1001 / channel `adeona_guard` / flags `0x6a` / importance 2 | PASS |
+| P9 | 系统弹出 “Allow ADeona to access Shizuku?”，点 “Allow all the time” 后被接受 | PASS |
+| P10 | Shizuku 权限 `API_V23: granted=true`；首页 Shizuku 状态为已就绪（同屏 UID 显示异常见 WARN） | PASS |
+| P11 | 权限页一键修复：点击后成功 Snackbar，通知使用权、通知权限、电池白名单同步变为已授权/已加入，GuardService/通知存活；logcat 无失败 | PASS |
+| P12 | 离线探针：原句「刘金宗—九想：卧槽牛逼」p(ad)=0.018280（v5.2.0，不拦截）；同句 v5.1.0 为 0.858567（会被拦），误拦已修复 | PASS |
+| P13 | 离线探针：7 个该句变体 + dpsk 正常消息共 8 条均不拦截，最高分 0.040974 | PASS |
+| P14 | 离线探针：3 条广告（限时特惠 0.971717、恭喜中奖 0.969739、得物 0.946409）均 ≥0.75 仍拦截 | PASS |
+| P15 | 实机通知：5 条正常消息（原始句、3 个变体、dpsk 正常消息）均保留为活跃通知；DB `allowed_recent=5`，模型 5.2.0 | PASS |
+| P16 | 实机通知：3 条广告（两条 100 元优惠券 + 得物）通知均被撤下；DB `history=3` 且 `action=BLOCKED`、`feedback=NONE`，模型 5.2.0 | PASS |
+| P17 | DB 统计 `daily_stats scanned=8 blocked=3`；`allowed_recent` 5 行 / `history` 3 行；分数与离线探针一致；自愈处理后重拉 DB 计数仍一致 | PASS |
+| P18 | UI 统计一致：首页今日拦截 3 / 今日扫描 8，累计拦截 3 条 / 累计扫描 8 条；记录页「已拦截 3 条 · 未拦截 5 条」，未拦截列表 5 张卡、已拦截列表 3 张卡，原始句卡片可见，模型标签均为 5.2.0 | PASS |
+| P19 | 组合撤销（`pm revoke POST_NOTIFICATIONS` + `disallow_listener`）后自动恢复：轮询 t=2.75s 时权限/监听/通知/进程全部恢复；`NotifSelfHeal` 与 `GuardService` 日志齐全，常驻通知 1001 重现 | PASS |
+| P20 | 仅撤销通知监听（第 1 次）：24.05s 后由 `NotifSelfHeal` 自动重新允许，PID 不变，POST 权限与通知 1001 保持 | PASS |
+| P21 | 仅撤销通知监听（对齐 60s 周期后的近最坏样本）：57.05s 后自动恢复（60–70s 窗口内）；轮询 1.01s–56.98s 均未授权、57.67s 已恢复；PID 不变，FGS/通知存活 | PASS |
+| P22 | 自愈后终态：POST/Shizuku 权限/监听/电池白名单/Shizuku 进程全部正常；FGS id 1001 与通知“通知监听已连接 · 广告拦截已就绪 · 今日已拦截 3 条”正常；5 条正常通知仍活跃；无 pending 待导出文件 | PASS |
+| P23 | 7 份 logcat（共 1745 行）+ crash buffer（0 行）扫描 `FATAL EXCEPTION` / `ANR in` / `OrtException` / `模型加载失败` / `fail-open` 等均 0 命中；`pm revoke` 导致的进程杀死为系统权限撤销行为，非应用崩溃 | PASS |
+
+### 22.3 模型 5.2.0 误拦修复明细
+
+**离线对比**（`model_probe.py`，独立 Python + onnxruntime，使用 `scripts/qa/verify_v5.py` 的 `ContractTokenizer`；`model_probe_scores.json`）。
+
+| 输入文本 | v5.2.0 p(ad) | v5.1.0 p(ad) | 阈值 0.75 下 v5.2 结果 |
+|---|---:|---:|---|
+| 刘金宗—九想：卧槽牛逼 | 0.018280 | 0.858567 | 放行（原误拦已修复） |
+| 刘金宗—九想：卧槽牛逼！！！ | 0.022114 | 0.856167 | 放行 |
+| 刘金宗—九想：我靠牛逼 | 0.014798 | 0.724800 | 放行 |
+| 刘金宗—九想：这怎么弄 | 0.017403 | 0.565249 | 放行 |
+| 刘金宗—九想 我靠牛逼 | 0.020570 | 0.839757 | 放行 |
+| 刘金宗—九想 卧槽牛逼 | 0.019619 | 0.854814 | 放行 |
+| 刘金宗—九想 周末一起吃饭吗 | 0.014924 | 0.354507 | 放行 |
+| 九想：卧槽牛逼 | 0.040974 | 0.202975 | 放行 |
+| 小敏 你是独立使用dpsk做的吗 | 0.028532 | 0.059598 | 放行 |
+| 限时特惠 全场满200减100，点击领取100元优惠券，今日最后一天 | 0.971717 | 0.965533 | 拦截 |
+| 恭喜中奖 恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！ | 0.969739 | 0.971618 | 拦截 |
+| 你已被邀请 得物er恭喜你：罗技 Logitech补贴来了，罗技 Logitech 鼠标 G Pro KDA 英雄联盟女团定制版 有线机械键盘 键鼠套装现仅需378元起！ | 0.946409 | 0.899040 | 拦截 |
+
+**实机通知**（`adb unroot` 回到 uid 2000 后发送；`cmd notification post -S bigtext`；共 8 条，工具有时把标题与正文合并存储，分类文本由标题 + 正文组成）。
+
+| Tag | 标题 / 正文 | 模型 5.2.0 结果 | DB 概率 | 通知是否保留 |
+|---|---|---|---:|---|
+| f52_exact | 刘金宗—九想：卧槽牛逼 /（空正文） | 放行 | 0.018280 | 是 |
+| f52_v1 | 刘金宗—九想 / 我靠牛逼 | 放行 | 0.020570 | 是 |
+| f52_v2 | 刘金宗—九想 / 卧槽牛逼！！！ | 放行 | 0.023154 | 是 |
+| f52_v3 | 刘金宗—九想 / 周末一起吃饭吗 | 放行 | 0.014924 | 是 |
+| f52_normal | 小敏 / 你是独立使用dpsk做的吗 | 放行 | 0.028532 | 是 |
+| f52_ad1 | 限时特惠 / 全场满200减100，点击领取100元优惠券，今日最后一天 | 拦截 | 0.971717 | 否（已撤下） |
+| f52_ad2 | 恭喜中奖 / 恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！ | 拦截 | 0.969739 | 否（已撤下） |
+| f52_dewu | 你已被邀请 / 得物er恭喜你：罗技 Logitech补贴来了…现仅需378元起！ | 拦截 | 0.946409 | 否（已撤下） |
+
+- 实机日志与数据库：`06_logcat_after_posts.txt`、`06_db_after_posts.json`、`11_db_after_selfheal.json`；活跃 tag 快照 `06_active_f52.txt`、`11_dumpsys_notification.txt`。
+- 5 条正常消息均为 Shell 通知并留在系统活跃通知记录中；3 条广告通知已从活跃记录移除。原始句在记录页未拦截列表可见，概率 2%、模型 5.2.0（`10_records_allowed*.png/xml`）。
+
+### 22.4 Shizuku 定时自愈专项
+
+| 场景 | 生效撤销时刻 | 恢复时刻（logcat） | 实测恢复时长 | 关键观测 |
+|---|---:|---:|---:|---|
+| 组合撤销：root `pm revoke POST_NOTIFICATIONS` + `disallow_listener` | pm revoke 触发进程杀死；命令提交 t≈0.25s | 16:28:38.193 `NotifSelfHeal` / .194 `GuardService` | 轮询最晚 2.75s 恢复 | 系统 16:28:36.860 杀旧进程（“permissions revoked”）；16:28:37.885 启动新进程；`NotifSelfHeal` 记录“POST_NOTIFICATIONS=已授予; 通知使用权=已授予”；监听、POST、FGS、通知 1001 全部恢复 |
+| 仅撤销监听（第 1 次） | 16:29:14.192 | 16:29:38.242 允许监听；.250 `NotifSelfHeal` 自愈；.251 `GuardService` | 24.05s | PID 31232 不变；POST 权限保持；通知 1001 与 FGS 保持 |
+| 仅撤销监听（对齐周期后的近最坏样本） | 16:31:41.308 | 16:32:38.361 允许监听；.369 `NotifSelfHeal` 自愈；.373 `GuardService` | 57.05s（≤70s 验收窗口） | 轮询 1.01s–56.98s 均为未授权，57.67s 恢复；PID 31232 不变；FGS/通知 1001 保持 |
+
+- 组合撤销时 `pm revoke` 会由 Android 主动杀死应用进程（`ActivityManager: Killing ... permissions revoked`），属于系统行为；ADeona 进程被系统拉起后立即执行启动首轮自愈，故组合场景恢复得比 60s 周期快。为验证 60s 定时循环本身，另做了只撤销通知监听的两次测试，得到 24.05s 与 57.05s，覆盖从周期中段到接近周期上限的时延范围，均 ≤70s。
+- `08_listener_only_timeline.txt` 的初版轮询在 0.36s 时采样过早，显示旧状态，不作为恢复时延证据；该次撤销/恢复的有效时间戳来自同一轮 `08_listener_only_logcat.txt`，并于 16:29:26 复核监听确实为空、进程仍存活。
+- 证据：`07_selfheal_timeline.txt`、`07_selfheal_logcat.txt`、`07_selfheal_state_after.txt`；`08_listener_only_timeline.txt`、`08_listener_only_logcat.txt`；`09_listener_60s_timeline.txt`、`09_listener_60s_logcat.txt`；终态 `11_final_state.txt`、`11_notification_1001_block.txt`。
+
+### 22.5 权限页与一键修复 UI
+
+- 安装后首启：系统权限弹窗 “Allow ADeona to send you notifications?”；点 ALLOW 后 `POST_NOTIFICATIONS: granted=true`（`01_permission_dialog.png`、`02_permission_state_after_allow.txt`）。
+- Shizuku 引导：系统弹窗 “Allow ADeona to access Shizuku?”；点 “Allow all the time” 后 `API_V23: granted=true`；返回应用首页显示「Shizuku 已就绪」，副文案显示“Shizuku 运行中（UID —），已获得授权，可用于一键修复。”；通知使用权此时仍未授权（`03_shizuku_dialog.png`、`04_shizuku_perm_after_grant.txt`、`04_home_shizuku_granted.png`）。
+- 一键修复：点击「一键修复」后出现 Snackbar「一键修复完成：通知权限、通知总开关、通知使用权、敏感通知权限、电池白名单全部成功」（`05_repair_after.png/ui.xml`、`05_repair_state.txt`）；随后 `POST_NOTIFICATIONS=true`、通知监听列入允许列表、电池白名单包含 `user,com.adeona.app,10153`、GuardService 与通知 1001 均存活；`05_repair_logcat.txt` 无失败。
+- 常驻通知初始为「ADeona 常驻防护运行中 / 等待开启通知使用权 · 今日已拦截 0 条」，修复后更新为「ADeona 常驻防护运行中 / 通知监听已连接 · 广告拦截已就绪 · 今日已拦截 3 条」（`11_notification_1001_block.txt`）。
+
+### 22.6 WARN、UNVERIFIED 与遗留
+
+**WARN（1，非阻塞）**
+
+1. **首页 Shizuku 副文案显示 `UID —`**：Shizuku 实际在运行（v13.6.0.r1086，pids 29699/29923）、权限 `API_V23` 为 granted、一键修复/自愈均实际调用 Shizuku 成功，但权限页/首页副文案显示「Shizuku 运行中（UID —）」。怀疑界面从 `ShizukuManager` 获取 UID 时当前环境返回 -1/未知（待产品核实 API 返回值）；属展示层问题，不影响本轮任何功能结论。
+
+**UNVERIFIED（2）**
+
+1. **通知总开关 / `POST_NOTIFICATION` appop 分支**：本轮在 API34 AVD 上无法有效通过 `appops set ... POST_NOTIFICATION` 制造“总开关关闭”状态；仅验证了运行时 `POST_NOTIFICATIONS` 权限与通知监听被撤销后的自愈。自愈日志中的成功项为 `POST_NOTIFICATIONS=已授予; 通知使用权=已授予`，未触达通知总开关分支。
+2. **Shizuku 未运行/未授权或一键修复失败路径**：本轮 Shizuku 全程运行且已授权，未触发一键修复失败 Snackbar 或降级提示；该失败路径未实测。
+
+**遗留**
+
+- 无功能性阻塞；仅保留上述 `UID —` 展示 WARN 与两个 UNVERIFIED 分支。
+- 本轮未重跑模型硬门禁/完整准确率评测；`locked600` 等已知模型问题沿用 §20.1，不因本验收被消除。
+- 设备上未发现 `files/missed_ads_pending.jsonl`（`11_final_state.txt` 的 app 文件列表），说明本轮通知/权限/自愈测试未产生待导出训练记录；符合未做标记的预期。
+
+### 22.7 证据与复现入口
+
+- 完整证据目录：`scripts/qa/artifacts/adeona_v14_qa/`（APK 快照、静态校验、提取模型资产、UI dump 与截图、DB、logcat、自愈时间线、模型探针脚本/分数）。
+- 关键取证：
+  - 身份/静态：`00_apk_identity.txt`、`00_apk_assets_sha256.txt`、`00_aapt2_badging.txt`、`00_apksigner_certs.txt`、`00_manifest_xmltree.txt`。
+  - 安装/权限/修复：`01_*.txt`、`02_*.png/xml/txt`、`03_*.png/xml`、`04_*.png/xml/txt`、`05_repair_*`。
+  - 模型/通知/数据库：`model_probe.py`、`model_probe_scores.json`、`06_post_commands.txt`、`06_active_f52.txt`、`06_db_after_posts.json`、`06_logcat_after_posts.txt`、`10_records_*`、`11_db_after_selfheal.json`、`11_adeona.db*`。
+  - 自愈/终态/日志：`07_selfheal_*`、`08_listener_only_*`、`09_listener_60s_*`、`11_final_state.txt`、`11_log_scan.txt`、`11_crash_buffer.txt`、`11_final_logcat.txt`。
+- 复现命令要点：
+  - 安装：`adb -s emulator-5554 uninstall com.adeona.app`（仅卸载 ADeona，不碰 Shizuku）→ `adb -s emulator-5554 install -r ADeona-v1.4.0.apk`。
+  - 通知发布须先 `adb unroot`（uid 2000）；root 身份调用 `cmd notification post` 会被 Android NotificationService 映射为不存在的 `root` 包名而失败，与 ADeona 行为无关。
+  - 监听授权：`adb -s emulator-5554 shell cmd notification allow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService`。
+  - 自愈观测：`adb -s emulator-5554 logcat -v time -d | Select-String 'NotifSelfHeal|GuardService'`（PowerShell 环境）；撤销命令为 root 下 `pm revoke com.adeona.app android.permission.POST_NOTIFICATIONS` 与 `cmd notification disallow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService`。
+  - 模型探针（需有 onnxruntime/numpy 的 Python 环境）：`python scripts/qa/artifacts/adeona_v14_qa/model_probe.py --out scripts/qa/artifacts/adeona_v14_qa/model_probe_scores.json`。

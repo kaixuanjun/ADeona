@@ -330,7 +330,7 @@ private fun ConditionsCard(
         }
         val uidText = if (sz.uid > 0) "UID ${sz.uid}" else "UID —"
         val shizukuDesc = when {
-            !sz.installed -> "未检测到 Shizuku。安装并启动 Shizuku 后，可一键完成通知使用权、电池白名单等授权。"
+            !sz.installed -> "未检测到 Shizuku。安装并启动 Shizuku 后，可一键完成通知权限、通知使用权、电池白名单等授权，并在保护运行期间定时自愈。"
             !sz.running -> "Shizuku 服务未运行。请打开 Shizuku 应用，通过无线调试或 ADB 启动服务。"
             !sz.permission -> "Shizuku 正在运行（$uidText），还需要授予 ADeona 访问权限。"
             else -> "Shizuku 运行中（$uidText），已获得授权，可用于一键修复。"
@@ -468,7 +468,7 @@ private fun ConditionsCard(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "通过 Shizuku 自动授予通知使用权、敏感通知权限，并加入电池优化白名单；完成后会自动刷新状态。",
+            text = "通过 Shizuku 自动恢复通知权限、通知总开关、通知使用权、敏感通知权限，并加入电池优化白名单；完成后会重发常驻通知并刷新状态。保护运行期间每 60 秒检查一次，发现权限缺失会自动修复。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

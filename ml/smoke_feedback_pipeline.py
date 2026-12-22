@@ -184,7 +184,9 @@ def main() -> int:
         gate = load_json(cand / "gate_report.json") if (cand / "gate_report.json").exists() else {}
         mj = load_json(cand / "metrics.json") if (cand / "metrics.json").exists() else {}
         base_meta = load_json(APP_ASSETS / "model_meta.json")
-        checks["retrain_version_bumped"] = meta.get("version") == "5.0.1" and meta.get("threshold") == base_meta.get("threshold")
+        from retrain_from_feedback import bump_patch
+        expected_version = bump_patch(str(base_meta.get("version", "5.0.0")))
+        checks["retrain_version_bumped"] = meta.get("version") == expected_version and meta.get("threshold") == base_meta.get("threshold")
         checks["retrain_fp32_onnx"] = meta.get("quantization") == "fp32" and gate.get("interface", {}).get("pass") is True
         checks["retrain_vocab_size_same"] = meta.get("vocabSize") == len(load_json(APP_ASSETS / "vocab.json")["tokens"])
         checks["retrain_extra_train_used"] = (mj.get("feedback", {}).get("usableLabel1Rows", 0) >= 20 and
@@ -199,18 +201,19 @@ def main() -> int:
         checks["retrain_history"] = load_json(work / "train_history.json").get("totalSeconds") is not None
 
         # ---------- prepare_release (temp targets) ----------
+        expected_tag = f"model-v{expected_version}"
         assets_tmp = tmp / "assets_ai"
         update_tmp = tmp / "update" / "model.json"
         thanks_tmp = tmp / "THANKS.md"
         rc, logs["release"] = run([PY, ML_DIR / "prepare_release.py", "--candidate-dir", cand,
                                    "--assets-dir", assets_tmp, "--update", update_tmp, "--thanks", thanks_tmp,
-                                   "--stats", consume_stats, "--repo", "kaixuanjun/ADeona", "--tag", "model-v5.0.1",
+                                   "--stats", consume_stats, "--repo", "kaixuanjun/ADeona", "--tag", expected_tag,
                                    "--allow-failed-gates"], ML_DIR)
         checks["release_exit0"] = rc == 0
         upd = load_json(update_tmp) if update_tmp.exists() else {}
-        checks["release_manifest"] = upd.get("version") == "5.0.1" and set((upd.get("files") or {}).keys()) == \
+        checks["release_manifest"] = upd.get("version") == expected_version and set((upd.get("files") or {}).keys()) == \
             {"ad_classifier.onnx", "vocab.json", "model_meta.json"} and all(
-                "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.0.1/" in v.get("url", "")
+                f"https://github.com/kaixuanjun/ADeona/releases/download/{expected_tag}/" in v.get("url", "")
                 for v in (upd.get("files") or {}).values())
         notes_txt = (cand / "release_notes.md").read_text(encoding="utf-8") if (cand / "release_notes.md").exists() else ""
         thanks_txt = thanks_tmp.read_text(encoding="utf-8") if thanks_tmp.exists() else ""
@@ -225,9 +228,9 @@ def main() -> int:
         rc, logs["release_again"] = run([PY, ML_DIR / "prepare_release.py", "--candidate-dir", cand,
                                          "--assets-dir", assets_tmp, "--update", update_tmp, "--thanks", thanks_tmp,
                                          "--stats", consume_stats, "--repo", "kaixuanjun/ADeona",
-                                         "--tag", "model-v5.0.1", "--allow-failed-gates"], ML_DIR)
+                                         "--tag", expected_tag, "--allow-failed-gates"], ML_DIR)
         thanks_txt2 = thanks_tmp.read_text(encoding="utf-8")
-        checks["thanks_not_duplicated"] = rc == 0 and thanks_txt2.count("## model-v5.0.1") == 1
+        checks["thanks_not_duplicated"] = rc == 0 and thanks_txt2.count(f"## {expected_tag}") == 1
 
         # ---------- CI summary / issue body rendering ----------
         summary_out = tmp / "summary.md"
@@ -239,7 +242,7 @@ def main() -> int:
         checks["ci_summary_ok"] = (rc == 0 and summary_out.exists() and issue_out.exists() and
                                    "重训候选" in summary_out.read_text(encoding="utf-8") and
                                    "门禁未通过" in issue_out.read_text(encoding="utf-8") and
-                                   ver_out.read_text(encoding="utf-8").strip() == "5.0.1")
+                                   ver_out.read_text(encoding="utf-8").strip() == expected_version)
 
         # ---------- real app assets untouched ----------
         checks["app_assets_untouched"] = sha_tree(APP_ASSETS) == app_before

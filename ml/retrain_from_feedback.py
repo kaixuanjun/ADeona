@@ -150,8 +150,9 @@ def main() -> int:
     ap.add_argument("--extra-train", type=str, action="append", default=[],
                     help="extra training JSONL files (e.g. ml/data/hard_cases_20261222.jsonl); repeatable. "
                          "ml/data/hard_cases_*.jsonl present on disk are always included.")
-    ap.add_argument("--reported-fp", type=str, default="",
-                    help="reported-FP regression JSONL (default: newest ml/locked_eval/reported_fp_*.jsonl)")
+    ap.add_argument("--reported-fp", type=str, action="append", default=[],
+                    help="reported-FP regression JSONL (repeatable; default: every "
+                         "ml/locked_eval/reported_fp_*.jsonl, evaluated as one combined set)")
     ap.add_argument("--data-dir", type=str, default=str(ML_DIR / "data_v5_nodebias"))
     ap.add_argument("--out-dir", type=str, default=str(ARTIFACTS_DIR / "release_candidate"))
     ap.add_argument("--work-dir", type=str, default=str(ARTIFACTS_DIR / "release_work"))
@@ -277,14 +278,31 @@ def main() -> int:
             print(f"[retrain] missing --extra-train file: {pp}", file=sys.stderr)
             return EXIT_CONFIG
 
-    # reported-FP regression set (trainable originals + eval-only variants)
+    # reported-FP regression set (trainable originals + eval-only variants);
+    # every reported_fp_*.jsonl is kept, so older reported false positives stay covered
+    reported_paths: list[Path] = []
     if args.reported_fp:
-        reported_path = Path(args.reported_fp)
-        reported_rows = read_jsonl(reported_path) if reported_path.exists() else []
+        for p in args.reported_fp:
+            pp = Path(p)
+            if not pp.exists():
+                print(f"[retrain] missing --reported-fp file: {pp}", file=sys.stderr)
+                return EXIT_CONFIG
+            if pp.resolve() not in {x.resolve() for x in reported_paths}:
+                reported_paths.append(pp)
     else:
-        cands = sorted((ML_DIR / "locked_eval").glob("reported_fp_*.jsonl"))
-        reported_path = cands[-1] if cands else None
-        reported_rows = read_jsonl(reported_path) if reported_path else []
+        for pp in sorted((ML_DIR / "locked_eval").glob("reported_fp_*.jsonl")):
+            if pp.resolve() not in {x.resolve() for x in reported_paths}:
+                reported_paths.append(pp)
+    reported_rows: list[dict] = []
+    seen_reported_ids: set[str] = set()
+    for pp in reported_paths:
+        for r in read_jsonl(pp):
+            rid = str(r.get("id", ""))
+            if rid and rid in seen_reported_ids:
+                continue
+            if rid:
+                seen_reported_ids.add(rid)
+            reported_rows.append(r)
 
     # clean previous candidate artifacts in out/work dirs (they are scratch dirs, not app assets)
     for d in (out_dir, work_dir):
@@ -508,7 +526,7 @@ def main() -> int:
         originals = [x for x in rows_out if x["inTrain"]]
         variants = [x for x in rows_out if not x["inTrain"]]
         reported_report = {
-            "file": str(reported_path) if reported_path else None,
+            "files": [str(p) for p in reported_paths],
             "threshold": threshold,
             "candidateVersion": version, "baselineVersion": baseline_version,
             "candidateOnnxSha256": meta["modelSha256"], "baselineOnnxSha256": baseline_meta.get("modelSha256"),
@@ -583,7 +601,7 @@ def main() -> int:
     }
     if reported_report is not None:
         metrics_json["reportedFp"] = {
-            "file": str(reported_path) if reported_path else None,
+            "files": [str(p) for p in reported_paths],
             "rows": len(sets["reportedFp"]),
             "inTrainRows": sum(1 for r in sets["reportedFp"] if r.get("in_train") is True),
             "evalOnlyVariants": sum(1 for r in sets["reportedFp"] if r.get("in_train") is not True),

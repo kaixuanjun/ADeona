@@ -1,0 +1,141 @@
+{
+  "tool": "ml/build_v52_hard_cases.py",
+  "generatedAt": "2026-12-22T15:48:18Z",
+  "note": "v5.2 hard cases: task-23 reported false positive '刘金宗—九想：卧槽牛逼', the 2026-12-23 user feedback rows, general nickname/remark WeChat-format hard negatives and structured promotional hard positives. Originals (in_train=true) are trainable; eval-only variants stay out of training via reported_fp_guard_texts().",
+  "reportedFp": {
+    "file": "locked_eval\\reported_fp_20261223.jsonl",
+    "rows": 74,
+    "originals": 5,
+    "variants": 69,
+    "byGroup": {
+      "v52_original": 1,
+      "v52_user_feedback": 3,
+      "v52_weather": 1,
+      "v52_punct": 15,
+      "v52_separator": 7,
+      "v52_wechat_title": 11,
+      "v52_name": 16,
+      "v52_general": 20
+    },
+    "dedupedNormalizedVariants": [
+      {
+        "id": "FP2-VAR-008",
+        "group": "v52_punct",
+        "text": "刘金宗—九想：卧槽 牛逼",
+        "duplicateOf": "FP2-ORIG-01"
+      },
+      {
+        "id": "FP2-VAR-009",
+        "group": "v52_punct",
+        "text": "刘金宗—九想：卧槽 牛 逼",
+        "duplicateOf": "FP2-ORIG-01"
+      },
+      {
+        "id": "FP2-VAR-018",
+        "group": "v52_separator",
+        "text": "刘金宗—九想:卧槽牛逼",
+        "duplicateOf": "FP2-ORIG-01"
+      },
+      {
+        "id": "FP2-VAR-019",
+        "group": "v52_separator",
+        "text": "刘金宗 - 九想：卧槽牛逼",
+        "duplicateOf": "FP2-VAR-017"
+      },
+      {
+        "id": "FP2-VAR-022",
+        "group": "v52_separator",
+        "text": "刘金宗－九想：卧槽牛逼",
+        "duplicateOf": "FP2-VAR-017"
+      },
+      {
+        "id": "FP2-VAR-023",
+        "group": "v52_separator",
+        "text": "刘金宗 — 九想：卧槽牛逼",
+        "duplicateOf": "FP2-ORIG-01"
+      },
+      {
+        "id": "FP2-VAR-024",
+        "group": "v52_separator",
+        "text": "刘金宗—九想 ： 卧槽牛逼",
+        "duplicateOf": "FP2-ORIG-01"
+      },
+      {
+        "id": "FP2-VAR-029",
+        "group": "v52_separator",
+        "text": "刘金宗—九想 卧槽 牛逼",
+        "duplicateOf": "FP2-VAR-025"
+      }
+    ],
+    "sha256": "a5d78dd8cacdd8f7b019e341312965c21b7a8f8d38a97b35135ca47e9a478001"
+  },
+  "hardCases": {
+    "file": "data\\hard_cases_20261223.jsonl",
+    "counts": {
+      "accepted": 413,
+      "generatedCandidates": 420
+    },
+    "rejects": {
+      "duplicateWithinSet": 1,
+      "guardExact": 1,
+      "guardSimilar": 11
+    },
+    "rejectExamples": {
+      "guardSimilar": [
+        "刘金宗—九想：好家伙",
+        "刘金宗—九想：卧槽太牛了",
+        "微信 刘金宗—九想：太牛了",
+        "微信群 刘金宗—九想：今天天气不错",
+        "刘金宗—九想 [2条]刘金宗—九想: 太牛了",
+        "刘金宗—九想 [3条]刘金宗—九想: 哈哈哈哈",
+        "刘金宗—九想 [2条]刘金宗—九想: 卧槽牛逼",
+        "刘金宗—九想：卧槽，太牛了"
+      ],
+      "guardExact": [
+        "刘金宗—九想：卧槽牛逼？？"
+      ],
+      "duplicateWithinSet": [
+        "微信：王五-大鹏：绝了"
+      ]
+    },
+    "byLabel": {
+      "1": 17,
+      "0": 396
+    },
+    "byCategory": {
+      "hard_positive_user_feedback_ad": 1,
+      "hard_negative_user_feedback_weather": 1,
+      "hard_negative_user_feedback_wechat": 3,
+      "hard_negative_reported_chat_header": 1,
+      "hard_negative_chat_header": 6,
+      "hard_negative_chat_header_colon": 209,
+      "hard_negative_chat_header_space": 70,
+      "hard_negative_chat_single": 35,
+      "hard_negative_wechat_prefix": 31,
+      "hard_negative_wechat_multi": 26,
+      "hard_negative_group_chat": 14,
+      "hard_positive_structured_ad": 16
+    },
+    "bySourceLabel": {
+      "feedback:1": 1,
+      "feedback:0": 4,
+      "synthetic_hard_case:0": 392,
+      "synthetic_hard_case:1": 16
+    },
+    "guardRowsScanned": 9422,
+    "guardThreshold": 0.55,
+    "sha256": "36a59f5b61c8c02db0edc722025cd59e0c7ffb094ae6a4559569977dad3cff15"
+  },
+  "userFeedback": {
+    "rows": 5,
+    "byLabel": {
+      "1": 1,
+      "0": 4
+    },
+    "apps": {
+      "一条通知": 1,
+      "天气": 1,
+      "微信": 3
+    }
+  }
+}

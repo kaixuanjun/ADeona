@@ -25,6 +25,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 常驻前台服务：仅用于提供“防护正在运行”的可见状态，实际通知过滤仍由
@@ -162,9 +163,16 @@ class GuardService : Service() {
         if (listenerHealthJob?.isActive != true) {
             listenerHealthJob = scope.launch {
                 while (isActive) {
-                    delay(LISTENER_HEALTH_INTERVAL_MS)
                     try {
                         if (AppGraph.isInitialized() && AppGraph.repository.dashboard.value.protectionEnabled) {
+                            // 部分系统/ROM 会在运行一段时间后撤销通知权限、通知使用权或“所有通知”
+                            // 总开关。Shizuku 可用时按需恢复这些权限；只在 IO 线程执行 shell 命令。
+                            val heal = withContext(Dispatchers.IO) {
+                                NotificationPermissionSelfHeal.repairIfNeeded(applicationContext)
+                            }
+                            if (heal.repaired) {
+                                Log.i(TAG, "通知权限自愈: ${heal.detail}")
+                            }
                             ListenerConnection.reconnectIfNeeded(applicationContext)
                             // Android 14 起用户可划掉前台服务通知（部分厂商 ROM 亦如此）。
                             // 服务仍在运行时周期性重新发布常驻通知，避免通知永久消失。
@@ -173,6 +181,7 @@ class GuardService : Service() {
                     } catch (t: Throwable) {
                         Log.w(TAG, "监听连接自愈检查失败: ${t.javaClass.simpleName}: ${t.message}")
                     }
+                    delay(LISTENER_HEALTH_INTERVAL_MS)
                 }
             }
         }

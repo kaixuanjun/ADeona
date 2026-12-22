@@ -626,7 +626,7 @@ private fun GuardCard(onOpenNotificationSettings: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "常驻前台服务会提高进程存活优先级，系统在极端内存压力下仍可能回收。按 Home、切到其它应用或打开最近任务时，应用任务会自动结束并从最近任务移除，常驻防护与通知监听继续运行；导出文件、Shizuku/通知授权等需要返回结果的系统流程以及分屏期间会暂时保留任务。Android 13+ 若关闭了通知权限，状态栏通知不会显示。",
+            text = "常驻前台服务会提高进程存活优先级，系统在极端内存压力下仍可能回收。按 Home、切到其它应用或打开最近任务时，应用任务会自动结束并从最近任务移除，常驻防护与通知监听继续运行；导出文件、Shizuku/通知授权等需要返回结果的系统流程以及分屏期间会暂时保留任务。Android 13+ 若关闭了通知权限，状态栏通知不会显示；Shizuku 运行并已授权时，GuardService 会每 60 秒检查一次，按需通过 Shizuku 恢复通知权限、通知总开关、通知使用权和电池白名单，并重发常驻通知。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

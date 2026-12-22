@@ -156,6 +156,38 @@ class ShizukuManager(context: Context) {
     }
 
     /**
+     * Grants the runtime POST_NOTIFICATIONS permission through Shizuku shell.
+     * Only Android 13+ has this runtime permission; older releases return a failure
+     * result without touching anything.
+     */
+    fun grantPostNotificationPermission(): ShizukuActionResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return ShizukuActionResult(
+                false,
+                "POST_NOTIFICATIONS 仅 Android 13 (API 33)+ 支持，当前 API ${Build.VERSION.SDK_INT}"
+            )
+        }
+        return runOnShizukuThread {
+            execShellCommandLocked(
+                ShizukuCommands.grantPostNotificationPermission(packageName)
+            )
+        }
+    }
+
+    /**
+     * Re-allows the app-level POST_NOTIFICATION app-op. This complements pm grant when
+     * a ROM/user turned off all notifications for the app (the runtime permission can
+     * still look granted while notifications are suppressed).
+     */
+    fun grantPostNotificationAppOp(): ShizukuActionResult {
+        return runOnShizukuThread {
+            execShellCommandLocked(
+                ShizukuCommands.postNotificationAppOp(packageName)
+            )
+        }
+    }
+
+    /**
      * Android 15+ only: `appops set <pkg> RECEIVE_SENSITIVE_NOTIFICATIONS allow`.
      * Returns a failure result without throwing when the op is unknown or Shizuku is down.
      */

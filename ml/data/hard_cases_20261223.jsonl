@@ -1,0 +1,413 @@
+{"text": "你已被邀请 得物er恭喜你：罗技 Logitech补贴来了，罗技 Logitech 鼠标 G Pro KDA 英雄联盟女团定制版 有线机械键盘 键鼠套装现仅需378元起！", "label": 1, "source": "feedback", "app": "一条通知", "score": 0.869327, "timestamp": 1797925705087, "category": "hard_positive_user_feedback_ad", "group": "user_feedback_20261223", "origin": "user_feedback_20261223", "feedback_class": "correct_ad", "split": "train"}
+{"text": "天气晚报 · 海港区 晚上好，今天夜间晴☀，低温-10℃；明天白天晴☀，高温4℃，东北风2级，明天空气较差，户外应少去，待空气好转再撒欢！点击查看更多>>", "label": 0, "source": "feedback", "app": "天气", "score": 0.865122, "timestamp": 1797935008205, "category": "hard_negative_user_feedback_weather", "group": "user_feedback_20261223", "origin": "user_feedback_20261223", "feedback_class": "false_positive", "split": "train"}
+{"text": "刘金宗—九想 是你独立使用dpsk制作的吗", "label": 0, "source": "feedback", "app": "微信", "score": 0.771517, "timestamp": 1797940251546, "category": "hard_negative_user_feedback_wechat", "group": "user_feedback_20261223", "origin": "user_feedback_20261223", "feedback_class": "false_positive", "split": "train"}
+{"text": "刘金宗—九想 我靠牛逼", "label": 0, "source": "feedback", "app": "微信", "score": 0.766676, "timestamp": 1797940251553, "category": "hard_negative_user_feedback_wechat", "group": "user_feedback_20261223", "origin": "user_feedback_20261223", "feedback_class": "false_positive", "split": "train"}
+{"text": "刘金宗—九想 [2条]刘金宗—九想: 小巧思", "label": 0, "source": "feedback", "app": "微信", "score": 0.777263, "timestamp": 1797940425694, "category": "hard_negative_user_feedback_wechat", "group": "user_feedback_20261223", "origin": "user_feedback_20261223", "feedback_class": "false_positive", "split": "train"}
+{"text": "刘金宗—九想：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_reported_chat_header", "group": "reported_original", "origin": "reported_fp_20261223", "split": "train"}
+{"text": "刘金宗—九想：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—九想：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—九想：这怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—九想：周末一起吃饭吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—九想 哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—九想 在干嘛", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "徐峥—佳琪：这个报错怎么解决", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨—刘洋：这个报错怎么解决", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "徐峥 - 九想：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周星驰-刘德华：我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "金哥-阿金：你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "黄磊—刘德华：绝绝子", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—小红：不错不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九妹—小九：哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "欣怡—小林：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "向东 - 小九：周末一起吃饭吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "欣怡—大鹏：哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想-小陈：哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜–王强：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张-小明：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金–郑爽：这个报错怎么解决", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "浩然—梓涵：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿杰–大壮：你是独立使用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟—秀英：这个报错怎么解决", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "雨桐—老铁：加油", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟 - 李娜：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪—向东：是你独立使用dpsk制作的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟—王芳：你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小林—小王：回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜—王强：是你独立使用dpsk制作的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟-王五：是你独立使用dpsk制作的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛-阿杰：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗-九想：太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九妹 - 小九：笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰 - 吴磊：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋 - 陈晨：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想–李四：你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "二狗—小王：谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "孙悦–徐峥：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老铁—九想：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小王–小红：我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "吴磊—九妹：我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛 - 雨桐：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金-海燕：哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王芳—李娜：辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟—李娜：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞 - 晓明：在干嘛", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜—大鹏：早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰 - 吴磊：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—牛哥：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—小王：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王强—李娜：加油", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪—欣怡：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大刘—小九：明天见", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小红—老王：我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰–老王：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—晓明：绝绝子", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老李—老王：可以啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "志强—小明：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰—吴磊：辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五-赵六：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "雨桐-王五：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟—刘洋：你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—小红：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老铁-小王：不错不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨—雨桐：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "孙悦—张伟：在干嘛", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "向东–海燕：加油", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰—陈晨：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿杰—大壮：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨-刘洋：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—张三：你是独立使用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏—子豪：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张–陈晨：吃了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金—小九：行吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想—李四：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "黄磊 - 刘德华：这个报错怎么解决", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "欣怡—黄磊：是你独立使用dpsk制作的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金—小牛：今天天气不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨—刘洋：太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟–李娜：周末一起吃饭吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "雨桐–王五：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟—王强：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋—陈晨：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞–晓明：你是独立使用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五—浩然：你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五—赵六：小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小林—小陈：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老铁—黄磊：绝绝子", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "向东 - 海燕：冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小王—李娜：收到", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "徐峥 - 刘金宗：卧槽太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "吴磊 - 赵六：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗-张三：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟–李娜：你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿明—大鹏：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜—金哥：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三—刘金宗：这个报错怎么解决", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨-刘洋：笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋—小明：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿杰-建国：明天见", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "晓明—大壮：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大壮 - 小张：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—晓明：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "秀英 - 向东：你也太逗了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大壮–孙悦：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王强—李娜：今天天气不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老李—老王：你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "金哥–阿金：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞-子豪：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘德华—阿杰：辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "海燕-李四：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—张三：可以啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "孙悦—大壮：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏—子豪：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小陈 - 陈晨：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小王—李四：这个怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿华-王芳：不错不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪—小王：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨 - 刘洋：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—晓明：谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—建国：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋—小陈：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三—大鹏：辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜-王强：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王芳—李娜：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大刘—小王：早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘德华—周星驰：不错不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "志强 - 小张：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "孙悦—徐峥：在干嘛", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛—牛哥：周末一起吃饭吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五 - 赵六：下班了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏—子豪：你也太逗了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小林—小陈：好的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰-老王：可以啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周星驰-刘德华：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "孙悦—徐峥：牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪—雨桐：下班了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "金哥-阿金：我靠", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "雨桐 - 赵六：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金-王五：哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰-大鹏：加油", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张–小王：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟—王芳：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "金哥—阿金：周末一起吃饭吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿强-小美：早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪—向东：今天天气不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿强—小美：好的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿强 - 小美：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿强 - 云飞：早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛—牛哥：明天见", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "志强–家豪：卧槽太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小王—小张：帮我看看这个", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰—赵六：明天见", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想 - 李四：今天天气不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿明—阿华：笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰-吴磊：在干嘛", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—小红：谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金—小牛：冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿杰 - 大壮：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五—赵六：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪—欣怡：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张–小明：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小陈-大刘：回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟—秀英：你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—晓明：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—家豪：哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九妹–小九：小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三-刘金宗：哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明 - 小张：下班了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋-陈晨：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏–子豪：谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏 - 子豪：笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小林–小陈：下班了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "浩然 - 梓涵：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五–家豪：可以啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老李–老王：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "黄磊—刘德华：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰—老王：加油", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "梓涵-金哥：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "孙悦-老李：辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜—王强：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大壮—张伟：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周星驰–刘德华：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰—雨桐：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—小红：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三—刘金宗：太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪 - 雨桐：冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏—子豪：收到", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小王-刘德华：牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰—老王：笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五—赵六：哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿杰—大壮：在干嘛", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰-老王：小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗–张三：哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小王–海燕：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "晓明-王芳：谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老李-老王：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟—秀英：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪—欣怡：这个怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "建国–志强：冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "志强-秀英：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰—阿强：回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿强–小美：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜—王强：你也太逗了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金—小牛：帮我看看这个", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪 - 雨桐：你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟—秀英：行吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小美—陈晨：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小美 - 晓明：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿明-阿华：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟–李娜：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰-吴磊：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三-刘金宗：回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三—阿杰：晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_colon", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—佳琪 真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "黄磊-刘德华 周末一起吃饭吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张 - 小王 辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—张三 卧槽牛逼啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周星驰—刘德华 牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "秀英—九想 你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗 - 九想 笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗–张三 我靠", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏—陈晨 牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三 - 刘金宗 绝绝子", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿华—小牛 我靠", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟 - 吴磊 牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋—陈晨 卧槽牛逼啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "金哥 - 阿金 回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—老铁 太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—晓明 我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想–李四 不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—小红 太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—小明 谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大壮—丽娟 今天天气不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛—牛哥 真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "黄磊–吴磊 好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—九想 哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏—雨桐 你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "孙悦—徐峥 收到", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰—建国 你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰—吴磊 早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—张三 你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗—九想 好的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五—向东 这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "浩然 - 小红 666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰–老王 太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大壮–刘洋 你是独立使用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李四—陈晨 吃了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明-小张 太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋–陈晨 晚安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—晓明 哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿杰 - 大壮 小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "王五—赵六 卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "金哥—阿金 好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿杰-大壮 好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金—老铁 我靠", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想 - 张伟 回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿明—阿华 哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—晓明 好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—王五 太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "建国—志强 你是独立使用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "雨桐 - 周杰 明天见", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大刘—小九 早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想—小美 太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿金 - 小牛 太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛—九妹 哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张—小王 哈哈哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "牛哥—丽娟 666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "黄磊—刘德华 冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪—浩然 是你独立使用dpsk制作的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞—九妹 牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九妹—小九 帮我看看这个", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "晓明—小陈 吃了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "徐峥—小明 谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗-九想 这个报错怎么解决", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟–小林 你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪—雨桐 太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老李—老王 你也太逗了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟-李娜 你也太逗了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏-阿杰 这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜—王强 卧槽太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪 - 张三 在干嘛", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想-李四 回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老铁—九想 666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_header_space", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "晓明：哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三：辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小林：666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小陈：我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "晓明：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "浩然：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟：卧槽牛逼啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "云飞：行吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜：是你独立使用dpsk制作的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛：太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李四：牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老李：收到", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘洋：笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李四：冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨：卧槽牛逼啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏：早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大刘：可以啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张：不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "志强：你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老王：冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "二狗：小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张伟：我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老铁：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘德华：小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大刘：吃了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "赵六：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "晓明：回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明：可以啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰：我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大鹏：冲冲冲", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老铁：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "九想：明天见", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老王：太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "浩然：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "晓明：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_chat_single", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：王五—赵六：牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：王芳—李娜：绝绝子", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 刘金宗—九想：真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 王芳 - 李娜 这个怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：老李 - 老王：卧槽牛逼啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：二狗 - 云飞：好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 小陈—孙悦：我靠牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 九妹—刘德华 辛苦了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：二狗—云飞：你是用dpsk做的吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：孙悦—小明：回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信群 浩然–梓涵：我靠", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：小明—小红：回家了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：王五 - 大鹏：绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 李娜—王强 哈哈哈", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：大刘—小九：牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 老李—老王 不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：梓涵—老铁：小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信群 小张—小王：加油", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 家豪—欣怡：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信群 刘金宗—九想：绝绝子", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：刘德华—徐峥：帮我看看这个", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 牛哥—九想 行吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：王强—秀英：不错不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信群 佳琪–雨桐：太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：王强—李娜：牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：九妹—雨桐：我靠", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信：小林–小陈：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 桂兰—小九 太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信群 佳琪—王五：早安", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信群 张三—刘金宗：周末一起吃饭吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "微信 孙悦—徐峥：不错不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_prefix", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张三—刘金宗 [10条]张三—刘金宗: 牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小牛—牛哥 [5条]小牛—牛哥: 卧槽太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿强—小美 [10条]阿强—小美: 不错不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "桂兰—老王 [4条]桂兰—老王: 真的假的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "陈晨 - 雨桐 [2条]陈晨 - 雨桐: 你吃饭了吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿强 - 小美 [2条]阿强 - 小美: 不会吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟—周杰 [10条]丽娟—周杰: 太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小林—小陈 [3条]小林—小陈: 谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明-小张 [3条]小明-小张: 牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张-小明 [3条]小张-小明: 卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪—大壮 [5条]家豪—大壮: 好家伙", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "李娜—王强 [5条]李娜—王强: 卧槽牛逼啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪—欣怡 [3条]家豪—欣怡: 太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "丽娟—秀英 [2条]丽娟—秀英: 太离谱了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小张-小王 [5条]小张-小王: 这个怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "向东—海燕 [5条]向东—海燕: 绝了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪—雨桐 [5条]佳琪—雨桐: 谢谢啦", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "建国-陈晨 [5条]建国-陈晨: 今天天气不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老王—郑爽 [4条]老王—郑爽: 卧槽太牛了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "刘金宗-张三 [3条]刘金宗-张三: 笑死我了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家豪 - 小红 [10条]家豪 - 小红: 小巧思", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "徐峥—张三 [4条]徐峥—张三: 666", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "志强-家豪 [2条]志强-家豪: 在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "佳琪—雨桐 [2条]佳琪—雨桐: 牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周杰—阿明 [5条]周杰—阿明: 我去牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小明—小张 [3条]小明—小张: 卧槽牛逼啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_wechat_multi", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "项目群—浩然：这工具怎么用", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "相亲相爱一家人—雨桐：明天见", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家庭群—黄磊：我靠", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "家庭群—金哥：卧槽牛逼", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大学同学群—黄磊：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "项目群—小林：这个怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "相亲相爱一家人—大刘：这个怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "项目群—志强：今天天气不错", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "项目群—小陈：在吗", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "相亲相爱一家人—九想：行吧", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "周末羽毛球—阿明：太强了", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "大学同学群—金哥：好的", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小区邻居群—子豪：这个怎么弄", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小区邻居群—牛哥：牛啊", "label": 0, "source": "synthetic_hard_case", "category": "hard_negative_group_chat", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "老王烧烤—会员日：今晚全场8折，点击预订", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "星巴克—新品上市：生椰拿铁买一送一，立即下单", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "小米旗舰店—限时秒杀：手机直降500元，戳链接开抢", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "京东超市—周年庆：满199减100，优惠券限时领取", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "力美健身—新人特惠：年卡5折，仅限今天", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张记火锅—双人套餐：原价288现价168，扫码抢购", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "花间摄影—毕业季：写真套餐立减200，预约从速", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "悦读英语—免费试听：限时领取体验课，名额有限", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "山姆会员商店—会员专享：烘焙第二件半价", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "美团外卖—每日神券：满30减15，点击领取", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "携程旅行—暑期特惠：机票低至3折，马上抢购", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "瑞幸咖啡—新人福利：首杯9.9元，点击领取", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "飞跃健身—私教体验：免费体验课1节，限时预约", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "张老师—数学提升：期末冲刺班报名中，详询请回复", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "阿明数码—清仓特价：蓝牙耳机99元，限量抢购", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
+{"text": "悦享影城—会员日：电影票19.9元起，在线选座", "label": 1, "source": "synthetic_hard_case", "category": "hard_positive_structured_ad", "group": "v52_generated", "origin": "v52_hard_cases_20261223"}
