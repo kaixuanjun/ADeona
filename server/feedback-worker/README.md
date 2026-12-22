@@ -6,7 +6,7 @@
 
 ## 文件
 
-- `src/index.js`：`fetch` 入口与路由：`GET /health`、`POST /v1/feedback`、`GET /v1/export`、`POST /v1/ack`。
+- `src/index.js`：`fetch` 入口与路由：`GET /health`、`POST /v1/feedback`、`GET /v1/export`、`POST /v1/ack`，以及更新清单代理 `GET /update/{config,model,client}.json`。
 - `src/lib.js`：纯函数与 KV 辅助：校验、uploader 规范化、AES-GCM、导出/确认、Bearer 鉴权和常量时间比较。
 - `build-pages.mjs`：把 `src/lib.js` + `src/index.js` 打成自包含的 `dist/_worker.js` 与 `dist/_routes.json`；构建后本地 import 生成的模块并请求 `/health` 自检。
 - `test/*.mjs`：Node 内置 test runner 单测；不依赖 Wrangler 和真实 Cloudflare 凭据。
@@ -114,6 +114,12 @@ npm run build:pages      # 生成 dist/_worker.js、dist/_routes.json（dist/ �
 - `POST /v1/ack`：`{"keys":["inbox:<id>", ...]}`，校验 key 格式、去重，逐个删除；缺失 key 视为已删（幂等）。用于模型侧确认已成功处理。
 - 鉴权失败返回 401；token 比较为常量时间。KV 列表是最终一致，模型侧需按已处理记录幂等去重。
 - 也可用 `wrangler kv key get --namespace-id <KV_ID> --remote "inbox:<id>"` 人工核验，但请避免把密文/明文打进公开日志。
+
+## 更新清单代理（App → Pages）
+
+- `GET /update/config.json`、`/update/model.json`、`/update/client.json`：只允许这三个文件；从 GitHub `raw.githubusercontent.com/kaixuanjun/ADeona/main/update/<file>` 取最新内容（带时间戳绕过缓存），失败时回退 jsDelivr；返回 `Content-Type: application/json`、`Cache-Control: no-store`。
+- 其他 `/update/*` 返回 404，非 GET 返回 405；不读取/不暴露 KV 与 secrets。
+- 目的：jsDelivr 的 `@main` 分支缓存不可靠，发布后仍可能返回旧清单；App v1.3.1 起默认 `UPDATE_BASE_URL = https://adeona-feedback.pages.dev/update/`。
 
 ## 运行变量 / secrets
 

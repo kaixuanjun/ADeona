@@ -19,12 +19,13 @@ android {
         applicationId = "com.adeona.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "1.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // jsDelivr 的 @main 分支缓存会在发布后长期返回旧清单，改走自有 Pages 的无缓存清单代理。
         val updateBaseUrl = (project.findProperty("adeonaUpdateBaseUrl") as String?)
-            ?: "https://gcore.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/"
+            ?: "https://adeona-feedback.pages.dev/update/"
         // 内置当前线上反馈入口作为兜底；运行时仍优先使用 config.json 下发的地址，便于后续迁移。
         val feedbackEndpoint = (project.findProperty("adeonaFeedbackEndpoint") as String?)
             ?: "https://adeona-feedback.pages.dev/v1/feedback"

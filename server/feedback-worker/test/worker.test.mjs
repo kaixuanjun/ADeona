@@ -650,3 +650,50 @@ test("request handling never writes user text, tokens, keys or upstream bodies t
   }
   assert.equal(logged.length, 0);
 });
+
+test("update manifest proxy is allowlisted, uncached and falls back", async () => {
+  const calls = [];
+  let rawStatus = 200;
+  const fetchImpl = async (target, init) => {
+    calls.push({ target, init });
+    if (target.startsWith("https://raw.githubusercontent.com/")) {
+      if (rawStatus !== 200) return new Response("nope", { status: rawStatus });
+      return new Response('{"version":"5.1.0"}', { status: 200 });
+    }
+    return new Response('{"version":"from-jsdelivr"}', { status: 200 });
+  };
+  const deps = { fetchImpl };
+
+  let response = await handleRequest(
+    makeRequest(undefined, { method: "GET", path: "/update/model.json" }), makeEnv(), deps,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '{"version":"5.1.0"}');
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.match(calls[0].target, /^https:\/\/raw\.githubusercontent\.com\/kaixuanjun\/ADeona\/main\/update\/model\.json\?t=\d+$/);
+
+  calls.length = 0;
+  response = await handleRequest(
+    makeRequest(undefined, { method: "GET", path: "/update/not-allowed.json" }), makeEnv(), deps,
+  );
+  assert.equal(response.status, 404);
+  assert.equal(calls.length, 0);
+
+  response = await handleRequest(
+    makeRequest(undefined, { method: "POST", path: "/update/config.json" }), makeEnv(), deps,
+  );
+  assert.equal(response.status, 405);
+
+  rawStatus = 503;
+  response = await handleRequest(
+    makeRequest(undefined, { method: "GET", path: "/update/client.json" }), makeEnv(), deps,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '{"version":"from-jsdelivr"}');
+
+  const badDeps = { fetchImpl: async () => new Response("not json", { status: 200 }) };
+  response = await handleRequest(
+    makeRequest(undefined, { method: "GET", path: "/update/client.json" }), makeEnv(), badDeps,
+  );
+  assert.equal(response.status, 502);
+});

@@ -184,6 +184,51 @@ async function handleAck(request, env) {
   }
 }
 
+const UPDATE_FILES = new Set(["config.json", "model.json", "client.json"]);
+
+/**
+ * Serve the small update manifests with no edge caching. jsDelivr's `@main`
+ * branch cache can keep stale manifests for hours after a release, which
+ * breaks in-app update discovery; proxying a tiny allowlist straight from
+ * GitHub avoids that cache. deps.fetch exists for tests only.
+ */
+async function handleUpdateManifest(request, url, deps) {
+  const file = url.pathname.startsWith("/update/") ? url.pathname.slice("/update/".length) : "";
+  if (!UPDATE_FILES.has(file)) return errorResponse(404, "not_found");
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const cacheBust = Date.now();
+  const targets = [
+    `https://raw.githubusercontent.com/kaixuanjun/ADeona/main/update/${file}?t=${cacheBust}`,
+    `https://cdn.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/${file}`,
+  ];
+  for (const target of targets) {
+    try {
+      const upstream = await fetchImpl(target, {
+        headers: { "User-Agent": "ADeona-Update-Proxy", "Cache-Control": "no-store" },
+        cf: { cacheTtl: 0, cacheEverything: false },
+      });
+      if (!upstream.ok) continue;
+      const text = await upstream.text();
+      try {
+        JSON.parse(text);
+      } catch {
+        continue;
+      }
+      return new Response(text, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    } catch {
+      // Try the next upstream; never echo upstream errors or URLs.
+    }
+  }
+  return errorResponse(502, "upstream_unavailable");
+}
+
 /**
  * Worker-compatible request handler. The third argument exists only so tests
  * can inject a fixed clock and deterministic randomness.
@@ -215,6 +260,11 @@ export async function handleRequest(request, env, deps = {}) {
     if (url.pathname === "/v1/ack") {
       if (request.method !== "POST") return methodNotAllowed("POST");
       return await handleAck(request, env);
+    }
+
+    if (url.pathname.startsWith("/update/")) {
+      if (request.method !== "GET") return methodNotAllowed("GET");
+      return await handleUpdateManifest(request, url, deps);
     }
 
     return errorResponse(404, "not_found");

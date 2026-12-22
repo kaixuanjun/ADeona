@@ -3,7 +3,7 @@
 本文覆盖两条链路：
 
 1. **反馈后端**：Android App → Cloudflare **Pages**（`_worker.js` 高级模式，校验 + AES-256-GCM）→ **Cloudflare KV**（`inbox:<id>` 加密信封，TTL 90 天）→ 模型侧用 Bearer token 拉取并确认删除。
-2. **客户端发布**：GitHub Actions 用固定 release keystore 构建 Release 签名 APK（本地脚本可构建 Debug 或接收已有 APK）→ GitHub Release（`client-v<version>`）→ 更新 `update/client.json`，App 由 jsDelivr 读取清单。
+2. **客户端发布**：GitHub Actions 用固定 release keystore 构建 Release 签名 APK（本地脚本可构建 Debug 或接收已有 APK）→ GitHub Release（`client-v<version>`）→ 更新 `update/client.json`，App 由 Pages `/update/` 无缓存清单代理读取（v1.3.1 起）。
 
 当前状态：GitHub 公共仓库 `kaixuanjun/ADeona` 已上线；Cloudflare KV namespace 已创建并绑定为 `FEEDBACK_KV`（id `8e87289d4e6f4742a01198cbb7f39f4d`）；Pages 已部署到 `https://adeona-feedback.pages.dev`，后端已升级为三类训练记录校验（漏拦/误拦/准确，`POST /v1/feedback` → AES-256-GCM → KV，Bearer `/v1/export` 拉取，`POST /v1/ack` 确认），维护者与 QA 已实测上传、导出、解密与 ack。`update/config.json` 为 `https://adeona-feedback.pages.dev/v1/feedback`（由 lead 维护，不要覆盖）。GitHub Actions 所需的 `FEEDBACK_EXPORT_URL`、`FEEDBACK_EXPORT_TOKEN`、`FEEDBACK_AES_KEY` 已写入仓库 secrets；固定 release keystore 的四个签名 secret 也已配置。**客户端发布已跑通**：`release-client.yml` 已发布 `client-v1.2.0`（SHA-256 `46cf57f5…5e7a0bb62`）与 `client-v1.2.1`（`ADeona-v1.2.1.apk`，SHA-256 `81ec450dfc81ebe2de5ff29439dd03db463f511a19f0aaa9a6239dc62c10064e`）并自动提交 `update/client.json`。手动重训 run `50974786184` 验证了 KV 拉取链路（3 个加密信封、2 条有效 <20，跳过重训且未 ack）。**模型 v5.1.0（Pareto 候选 E）**：自动门禁 locked600 未通过，自动发布仍会拒绝；lead 于 2026-12-22 在 ADeona v1.3.0 中手动发布，三资产在 GitHub Release `model-v5.1.0`、`update/model.json` 已指向该版本，门禁与阈值未改动（权衡见 `docs/MODEL_CARD.md` §10）。ADeona v1.3.0 的客户端 Release 与 QA 验收结果以 `update/client.json`、`docs/QA_REPORT.md` §20 为准。
 
@@ -76,13 +76,13 @@
 2. 否则读取 `UPDATE_BASE_URL + "config.json"`（仓库 `update/config.json`），仅接受合法 HTTPS URL，成功后缓存；
 3. 拉取/解析失败或为空时，回退 `BuildConfig.FEEDBACK_ENDPOINT`（默认空）。
 
-运行时优先 `update/config.json`，`BuildConfig.FEEDBACK_ENDPOINT` 仅回退。`adeonaUpdateBaseUrl` Gradle property 当前默认指向 jsDelivr：
+运行时优先 `update/config.json`，`BuildConfig.FEEDBACK_ENDPOINT` 仅回退。`adeonaUpdateBaseUrl` Gradle property 当前默认指向 Pages 的无缓存清单代理（v1.3.1 起）：
 
 ```text
-https://fastly.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/
+https://adeona-feedback.pages.dev/update/
 ```
 
-`update/` 路径与仓库 `main` 分支一致；本文不修改 App 代码。
+该路径支持 `config.json`、`model.json`、`client.json` 三个白名单文件，Worker 从 GitHub `main` 分支读取并返回 `Cache-Control: no-store`（失败时回退 jsDelivr）。因此发布后不再需要等待或 purge jsDelivr 的 `@main` 缓存；旧版本 App（≤1.3.0 / v1.2.x）仍指向 jsDelivr。
 
 ## 3. 本地验证（无需 Wrangler/Cloudflare 凭据）
 
@@ -264,13 +264,7 @@ git commit -m "chore: configure feedback endpoint"
 git push origin main
 ```
 
-App 默认读取 `https://fastly.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/config.json`。jsDelivr 对 `@main` 有缓存，推送后可尝试刷新：
-
-```bash
-curl -fsS "https://purge.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/config.json"
-```
-
-Actions runner 可能访问不到 `purge.jsdelivr.net`，失败只作 warning。若设备已缓存旧地址，CDN 刷新不会改变设备缓存；当前 App 没有远程刷新缓存逻辑，需要清除 App 数据或等待后续版本改造。
+v1.3.1 起的 App 默认读取 `https://adeona-feedback.pages.dev/update/config.json`，该代理返回 `Cache-Control: no-store`，推送后立即可见，无需刷新 CDN。旧版本 App（≤1.3.0）读取 jsDelivr；若需兼容旧版，可额外尝试 `curl -fsS "https://purge.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/config.json"`，但实测该 purge 可能不生效，故仅作为历史版本的尽力操作。设备本地已缓存的旧 feedbackEndpoint 属于旧版本行为，升级到 v1.3.1 后使用新代理。
 
 ## 7. 本地生成 update/client.json
 
@@ -334,7 +328,7 @@ git push origin main
 }
 ```
 
-`sizeBytes` 为实际构建值；`apkUrl` 由当前 `GITHUB_REPOSITORY` 生成。版本保护：低于已有 `versionCode` 或同 code 改 name 会失败；同版本重跑允许覆盖同名 asset 并更新哈希与时间（固定 release keystore 保持签名一致，但构建产物不保证字节级可复现）。分支保护不允许 bot 推 main 时，需要管理员放行或手工合入 manifest。jsDelivr 的 `@main` 缓存与 purge 限制见第 6 节。
+`sizeBytes` 为实际构建值；`apkUrl` 由当前 `GITHUB_REPOSITORY` 生成。版本保护：低于已有 `versionCode` 或同 code 改 name 会失败；同版本重跑允许覆盖同名 asset 并更新哈希与时间（固定 release keystore 保持签名一致，但构建产物不保证字节级可复现）。分支保护不允许 bot 推 main 时，需要管理员放行或手工合入 manifest。v1.3.1 起清单通过 Pages `/update/` 无缓存代理读取，不再依赖 jsDelivr 缓存刷新。
 
 ## 9. 端到端上线顺序
 
@@ -366,7 +360,7 @@ git push origin main
 | push 成功但 ack 步骤失败 | 检查模型侧 `FEEDBACK_EXPORT_TOKEN`/URL；KV 保留旧 keys，下一轮重新导出后，命中 processed/quarantine 的 keys 经 `fetched_consumed_keys.json` 在 fetch 后立即幂等 ack，不再占导出名额，也不会重复提交训练文件 |
 | 模型导出为空但刚上传 | KV 有最终一致性；稍后重试 `GET /v1/export`，确认模型 URL（导出地址而非反馈地址）与 token |
 | 模型每轮只处理 100 条 | workflow fetch 使用 `--limit 100`（Worker 默认，最大可调 500，需评估响应内存）；成功 ack 后下一轮继续取剩余项。低于 `min_samples` 时本轮新 keys 不 ack（已消费的历史 keys 会经分流文件提前确认），避免丢新数据 |
-| App 使用旧地址/旧清单 | 设备已缓存 endpoint；jsDelivr `@main` 可能缓存；purge `update/config.json` 并清 App 数据；确认配置为真实 HTTPS |
+| App 使用旧地址/旧清单 | 先确认构建产物走 `https://adeona-feedback.pages.dev/update/`（v1.3.1+）；`curl https://adeona-feedback.pages.dev/update/{config,model,client}.json` 核对清单；旧版本（≤1.3.0）受 jsDelivr `@main` 缓存影响，需升级 APK 或手动安装 |
 | App 检查不到新版本 | `versionCode` 未高于设备、`apkUrl`/asset/tag 不一致；核对 Release 与 `update/client.json` |
 | `wrangler pages deploy` 报配置错误 | 确认在 `server/feedback-worker/` 运行，先 `npm run build:pages`；`wrangler.toml` 不应有 `main`；主目标是 Pages，不是 `wrangler deploy` |
 

@@ -17,7 +17,7 @@
 - **常驻状态通知与断连自愈**：保护开启时由前台服务持续显示一条低优先级通知，实时标明通知监听、AI 模型与 Shizuku 的就绪状态；可在通知上直接「暂停保护」。Android 13+ 首次启动会请求通知权限。若通知被划掉，服务会在 60 秒内重发；若通知使用权仍开启但监听被系统解绑，应用会在断开回调、首页刷新、回到前台、开机/更新及前台服务每 60 秒例行检查时调用 `requestRebind` 重新连接监听，无需手动重开权限。
 - **最近任务隐藏**：除 Manifest 的 `excludeFromRecents` 外，Activity 离开顶层（包括直接打开最近任务）时会 `finishAndRemoveTask()` 把任务从最近任务移除，避免被随手划掉；通知权限弹窗、Shizuku 授权、SAF 导出和分屏期间会保留界面，后台常驻服务与监听不受影响。
 - **一键反馈**：记录页点击「一键反馈」，弹窗明确说明只上传**已标记为漏拦、误拦或准确**的消息、未标记的不上传、绝不自动上传；上传人留空显示「匿名」，输入昵称会列入 `THANKS.md`。上传失败保留待导出文档，可重试；成功后原文档与已标记状态清空。详见下文。
-- **自动更新**：检查 CDN 上的模型清单 `update/model.json` 与客户端清单 `update/client.json`；模型经 SHA-256 校验后下载替换，客户端 APK 经 SHA-256 校验后交给系统安装器（用户仍需在系统弹窗确认安装）。启动时及常驻服务运行期间每 12 小时最多自动检查一次，设置页也可手动检查。
+- **自动更新**：检查更新源上的模型清单 `update/model.json` 与客户端清单 `update/client.json`；模型经 SHA-256 校验后下载替换，客户端 APK 经 SHA-256 校验后交给系统安装器（用户仍需在系统弹窗确认安装）。启动时及常驻服务运行期间每 12 小时最多自动检查一次，设置页也可手动检查。
 - **隐私**：通知分类不联网；历史与设置只保存在本机。联网仅限更新检查、下载更新，以及用户确认的一键反馈；反馈文本在离开设备前以 AES-256-GCM 加密，密钥不在 App 内。较旧版本曾不申请 `INTERNET`，v1.2.0 起按上述边界声明网络权限。
 
 ## 架构
@@ -102,7 +102,7 @@ Shizuku 以 adb shell（UID 2000）身份运行，**不要求 root**。ADeona �
 - App 在启动时和常驻服务运行期间每 12 小时最多自动检查一次（`UpdateLimits.AUTO_CHECK_INTERVAL_MS`，prefs 记录 `lastAutoCheckAt`）；也可在设置页「自动更新」卡手动检查。
 - 模型更新：下载到 `filesDir/ai/`，严格校验 SHA-256/大小/文件清单后让 `OnnxAdClassifier` 热重载；失败回滚到随 APK 打包的内置模型，旧模型继续可用。
 - 客户端更新：仅在用户确认下载后把 APK 校验并保存到 `filesDir/updates/`，再通过 `FileProvider` 交给系统安装器；Android 要求用户允许「安装未知应用」并在系统界面确认安装。Debug 构建版本升级到同包名新版本即可覆盖安装。
-- 本仓库的客户端清单默认通过 `https://gcore.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/` 分发（JSON 文件）；模型清单的下载 URL 指向 GitHub Releases。`raw.githubusercontent.com` 在当前网络不可用，fastly 节点的 `config.json` 缓存也出现过停滞，故采用 gcore。发布后需等待 CDN 缓存刷新（可调用 jsDelivr purge）。反馈地址另有内置兜底 `https://adeona-feedback.pages.dev/v1/feedback`，`update/config.json` 的 `feedbackEndpoint` 可覆盖。配置与密钥约定见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+- 更新清单默认通过 `https://adeona-feedback.pages.dev/update/` 分发（v1.3.1 起）：Cloudflare Pages Worker 从仓库 `main` 分支读取 `update/{config,model,client}.json`，返回 `Cache-Control: no-store`，避免 jsDelivr `@main` 分支缓存长期返回旧版本；模型与 APK 本体仍从 GitHub Releases 下载。`update/config.json` 下发反馈地址，反馈地址另有内置兜底 `https://adeona-feedback.pages.dev/v1/feedback`。配置与密钥约定见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 ### 用导出的训练记录文档继续训练
 
