@@ -1,0 +1,248 @@
+package com.adeona.app.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.adeona.app.MainActivity
+import com.adeona.app.R
+import com.adeona.app.core.AppGraph
+import com.adeona.app.core.model.DashboardState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * 常驻前台服务：仅用于提供“防护正在运行”的可见状态，实际通知过滤仍由
+ * [AdGuardListenerService] 完成。
+ *
+ * 前台服务不会改变应用的通知使用权，也不会绕过系统对通知监听/Shizuku 的限制。
+ * 即使模型、通知监听或 Shizuku 尚未就绪，通知也会诚实显示当前阶段。
+ */
+class GuardService : Service() {
+
+    companion object {
+        private const val TAG = "GuardService"
+        internal const val CHANNEL_ID = "adeona_guard"
+        internal const val NOTIFICATION_ID = 1001
+        internal const val ACTION_PAUSE = "com.adeona.app.action.PAUSE_GUARD"
+        private const val REQUEST_OPEN = 2001
+        private const val REQUEST_PAUSE = 2002
+
+        /** 定时检查更新的心跳间隔；实际 12h 节流由 UpdateManager.autoCheckIfDue 内部按 prefs 判定。 */
+        private const val UPDATE_TICK_INTERVAL_MS = 60L * 60L * 1000L
+
+        /**
+         * 保护开启时启动/刷新常驻通知；关闭时停止服务。
+         * @return true 表示已达到目标状态（开启时启动请求已受理，关闭时已发出停止请求）。
+         */
+        fun sync(context: Context): Boolean {
+            val app = context.applicationContext ?: context
+            if (!AppGraph.isInitialized()) return false
+            return if (AppGraph.repository.settings.value.enabled) {
+                start(app)
+            } else {
+                stop(app)
+                true
+            }
+        }
+
+        /** @return true 表示系统已受理 startForegroundService 请求，不代表服务已完成进入前台。 */
+        fun start(context: Context): Boolean {
+            if (!AppGraph.isInitialized()) return false
+            if (!AppGraph.repository.settings.value.enabled) return false
+            return try {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, GuardService::class.java).setAction("com.adeona.app.action.START_GUARD")
+                )
+                true
+            } catch (t: Throwable) {
+                // Android 12+ 后台启动限制等情况：不崩溃，由调用方据返回值如实提示。
+                Log.w(TAG, "启动常驻服务失败: ${t.javaClass.simpleName}: ${t.message}")
+                false
+            }
+        }
+
+        fun stop(context: Context) {
+            try {
+                context.stopService(Intent(context, GuardService::class.java))
+            } catch (t: Throwable) {
+                Log.w(TAG, "停止常驻服务失败: ${t.message}")
+            }
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var observeJob: Job? = null
+    private var updateTickJob: Job? = null
+    private var lastStatusText: String? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        ensureChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!AppGraph.isInitialized() || !AppGraph.repository.settings.value.enabled) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        try {
+            val initial = AppGraph.repository.dashboard.value
+            startForegroundCompat(buildNotification(initial))
+            lastStatusText = guardStatusLine(initial)
+        } catch (t: Throwable) {
+            Log.w(TAG, "进入前台失败: ${t.javaClass.simpleName}: ${t.message}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        // 每次 onStart 都会重新进入前台；dashboard 订阅只保留一份。
+        if (observeJob?.isActive != true) {
+            observeJob = scope.launch {
+                try {
+                    AppGraph.repository.dashboard.collect { state ->
+                        if (!state.protectionEnabled) {
+                            stopSelf()
+                            return@collect
+                        }
+                        updateNotification(state)
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "常驻状态订阅异常结束: ${t.javaClass.simpleName}: ${t.message}")
+                    stopSelf()
+                }
+            }
+        }
+
+        // 定时触发自动更新检查：复用 AppGraph 单例，绝不重复创建 UpdateManager；
+        // autoCheckIfDue() 自带 12h 节流（prefs lastAutoCheckAt）并在 IO 协程执行，不阻塞主线程。
+        if (updateTickJob?.isActive != true) {
+            updateTickJob = scope.launch {
+                while (isActive) {
+                    try {
+                        if (AppGraph.isInitialized()) AppGraph.updateManager.autoCheckIfDue()
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "定时检查更新调度失败: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                    delay(UPDATE_TICK_INTERVAL_MS)
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        observeJob?.cancel()
+        observeJob = null
+        updateTickJob?.cancel()
+        updateTickJob = null
+        lastStatusText = null
+        scope.cancel()
+        try {
+            getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+        } catch (_: Throwable) {
+        }
+        super.onDestroy()
+    }
+
+    private fun ensureChannel() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "常驻防护状态",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "显示 ADeona 防护服务是否正在运行"
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startForegroundCompat(notification: Notification) {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+            // API 29–33 不识别 specialUse 位；显式传 NONE，避免旧系统按 manifest 类型校验失败。
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
+            )
+            else -> startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun updateNotification(state: DashboardState) {
+        try {
+            val status = guardStatusLine(state)
+            if (status == lastStatusText) return
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.notify(NOTIFICATION_ID, buildNotification(state))
+            lastStatusText = status
+        } catch (t: Throwable) {
+            Log.w(TAG, "刷新常驻通知失败: ${t.message}")
+        }
+    }
+
+    private fun buildNotification(state: DashboardState): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            REQUEST_OPEN,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val pauseIntent = PendingIntent.getBroadcast(
+            this,
+            REQUEST_PAUSE,
+            Intent(this, GuardActionReceiver::class.java).setAction(ACTION_PAUSE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val status = guardStatusLine(state)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_guard)
+            .setContentTitle("ADeona 常驻防护运行中")
+            .setContentText(status)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText("$status\n离开应用后会自动从最近任务移除，常驻防护继续运行；点按打开应用。")
+            )
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .addAction(R.drawable.ic_stat_guard, "暂停保护", pauseIntent)
+            .build()
+    }
+}

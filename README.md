@@ -1,0 +1,193 @@
+# ADeona
+
+端侧 AI 广告通知过滤器：在**非 root** 的 Android 手机上，用打包在 APK 内的小体积神经网络判断通知是否为广告营销，命中后立即撤销通知；正常消息、验证码、银行/政务/联系人消息直接放行。全程离线，应用不申请网络权限，通知文本不离开设备。
+
+> 目标：专注时不被营销推送和广告短信打断，同时避免关键词规则带来的误伤与绕过。
+
+## 功能
+
+- **端侧 AI 判断**：通知标题 + 正文送入本地 ONNX 模型（字符级 TextCNN，v5.0.0 FP32 约 2.06 MiB），不依赖云端、不依赖关键词规则。
+- **即拦即撤**：通过 `NotificationListenerService` 读取通知，模型判为广告且概率 ≥ 阈值时调用 `cancelNotification` 撤销；正常消息完全不动。
+- **安全兜底（fail-open）**：模型缺失或推理异常时不拦截、不写历史。
+- **Shizuku 一键配置（非 root）**：自动授予通知使用权、敏感通知 AppOp、电池优化白名单；可选系统级撤销兜底。
+- **拦截记录与反馈**：本地 SQLite 保存被拦通知，可标记「准确 / 误拦」、信任发送方、导出 JSONL 用于后续迭代。
+- **未拦截列表与漏拦记录**：记录页可切换到「未拦截」，查看最近 200 条由 AI 放行的通知；发现漏拦时点「标记为漏拦」，消息会立即写入本机 JSONL 待导出文档。点「导出并清空」经系统文件选择器保存后，原文档清空并开始新一轮记录；导出的 JSONL 可用于后续扩充训练集。详见下文。
+- **监控范围与白名单**：可按应用选择监控范围，可设置应用白名单、阈值（0.50–0.95，默认 0.75）。
+- **离线实验室**：输入任意文本即时查看模型判定、广告概率、耗时与模型指标。
+- **常驻状态通知**：保护开启时由前台服务持续显示一条低优先级通知，实时标明通知监听、AI 模型与 Shizuku 的就绪状态；可在通知上直接「暂停保护」。Android 13+ 首次启动会请求通知权限。
+- **最近任务隐藏**：除 Manifest 的 `excludeFromRecents` 外，Activity 离开顶层（包括直接打开最近任务）时会 `finishAndRemoveTask()` 把任务从最近任务移除，避免被随手划掉；通知权限弹窗、Shizuku 授权、SAF 导出和分屏期间会保留界面，后台常驻服务与监听不受影响。
+- **隐私**：`AndroidManifest.xml` 不声明 `INTERNET` 权限；历史与设置只保存在本机。
+
+## 架构
+
+```
+NotificationListenerService.onNotificationPosted(sbn)
+        │  Dispatchers.Default
+        ▼
+NotificationPolicy.evaluate(event, settings) ──► PASSTHROUGH（自身/常驻/组摘要/通话闹钟/白名单/未监控）
+        │ CLASSIFY
+        ▼
+OnnxAdClassifier.classify(title + bigText/text + subText)
+        │  CharTokenizer → ONNX input_ids[1,160] int64 → logits[normal, ad] → softmax
+        ▼
+adProbability >= settings.threshold ?
+        ├─ 是 → cancelNotification(key)（+ 可选 Shizuku 兜底）→ 写 history(BLOCKED)
+        └─ 否 → 放行 → 写 allowed_recent（最近 200 条）并累计扫描数
+```
+
+详细模块边界与运行时说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，公共接口契约见 [docs/CONTRACTS.md](docs/CONTRACTS.md)。
+
+### 常驻状态与后台
+
+`GuardService` 是与通知过滤并行的前台服务：保护开启时显示「ADeona 常驻防护运行中」通知，并根据 `AppGraph.repository.dashboard` 实时刷新状态（等待通知使用权 / 等待监听连接 / AI 模型加载中 / 广告拦截已就绪；未授权 Shizuku 时追加「Shizuku 增强未开启」，不影响主拦截流程），同时显示今日已拦截条数。通知上的「暂停保护」会关闭保护开关并停止服务；首页重新开启或应用回到前台时会恢复。应用回到前台时，如果系统后台启动策略导致常驻服务启动请求被拒绝，会如实提示「常驻通知启动受限」。开机、应用更新后由 `BootReceiver` 尝试恢复，受系统后台启动策略约束。
+
+`MainActivity` 在 Manifest 中声明 `android:excludeFromRecents="true"`，运行时还会对当前任务调用 `setExcludeFromRecents(true)`。仅靠该标志并不能在所有系统/桌面实现上保证即时隐藏（例如 Android 14 上直接打开最近任务时，任务已不在 top-resumed 但尚未回调 `onPause`），因此 Activity 在 `onTopResumedActivityChanged(false)`、`onPause`、`onUserLeaveHint`、`onStop` 中调用 `finishAndRemoveTask()`。通知权限弹窗、Shizuku 授权弹窗、SAF 文件选择器期间通过 `ExternalFlowGuard` 保护而不结束任务，分屏时也保留界面；回到应用正常操作后再离开会重新移除任务。常驻通知和系统「正在运行的服务」仍会显示 ADeona——这是有意保留的可观测性；用户仍可在系统设置中强行停止应用，系统在极端内存压力下也可能回收进程。
+
+Android 14+ 使用 `specialUse` 前台服务类型（`FOREGROUND_SERVICE_SPECIAL_USE` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）；Android 13+ 若未授予 `POST_NOTIFICATIONS`，服务仍运行，但状态栏不会显示通知。
+
+### 为什么用 Shizuku，且它做什么
+
+Shizuku 以 adb shell（UID 2000）身份运行，**不要求 root**。ADeona 通过 Shizuku 执行 shell 命令完成 `cmd notification allow_listener` 通知使用权授予、`dumpsys deviceidle whitelist` 电池白名单，以及 Android 15+ 上的 `appops set ... RECEIVE_SENSITIVE_NOTIFICATIONS allow`（Android 14 及以下没有该 AppOp，自动跳过，不影响监听授权）。
+
+实际撤销由已授权的 `NotificationListenerService.cancelNotification` 完成（Android 官方能力）。调用后等待 250ms 并检查通知是否仍存在；若仍在，再用 Shizuku 执行 `cmd notification cancel <id> <package>` 作为兜底。Android 14 模拟器实测该子命令不存在，此时会在拦截记录的原因中标注「撤销失败」，不影响主路径。
+
+> 不同厂商 ROM 可能限制后台监听或通知撤销；遇到时请在系统设置中允许自启动/后台运行，并关闭对 ADeona 的电池优化。
+
+### 未拦截列表与漏拦记录文档
+
+记录页顶部有「已拦截 N / 未拦截 N」双列表切换。「未拦截」展示被 AI 判断为正常而放行的通知（最多最近 200 条；被白名单、信任发送方、通话/闹钟等结构规则直接放行的通知不会记录）。
+
+1. 在「未拦截」列表中找到本应拦截的消息，点「标记为漏拦」。应用立即把该条写入本机待导出文档 `filesDir/missed_ads_pending.jsonl`（原子写；再次点击可取消标记并从文档删除）。
+2. 页面顶部「漏拦记录文档」卡显示待导出条数。点「导出并清空」，经系统文件选择器（SAF，`CreateDocument("application/octet-stream")`，避免保存时被追加 `.txt`）选择保存位置，建议文件名为 `adeona_missed_yyyyMMdd_HHmmss.jsonl`。
+3. 导出成功后，待导出文档和已标记状态清空，未拦截列表保留，可继续标记下一轮；导出失败或取消保存时，文档保留、不丢数据。
+
+每行是一条 JSONL，字段与反馈导出风格一致：
+
+```json
+{"text":"标题 正文","label":1,"source":"missed_ad","app":"应用名","package":"com.example.app","score":0.42,"timestamp":1790000000000,"model_version":"5.0.0","notification_id":7}
+```
+
+`label=1` 表示用户确认这是漏拦的广告；`score` 是当时模型的广告概率；`notification_id` 用于同一通知的取消/替换。该文档不上传，导出位置和后续用途完全由用户决定。
+
+> 说明：数据库升级到 v2 时只增量创建 `allowed_recent` 表，不删除 v1 的拦截/统计表。「清空已拦截记录」会同时清空已拦截与未拦截列表及反馈，但保留待导出的漏拦文档。
+
+### 用导出的漏拦/反馈文档继续训练
+
+1. 按上一节导出漏拦文档（`source="missed_ad"`、`label=1`）；设置页「导出反馈数据」可另外导出误拦/准确反馈（`source="feedback"`，`FALSE_POSITIVE` 为 0、`CORRECT` 为 1）。把文件从手机下载或拷贝到电脑。
+2. 导入并清洗（会自动校验 schema、去重、处理冲突标签，并与验证/测试/手写/锁定/公开留出集做 exact + 4-gram Jaccard 隔离）：
+
+```powershell
+ml\.venv\Scripts\python.exe ml\import_user_docs.py `
+  --missed   "C:\path\to\adeona_missed_20261222_120000.jsonl" `
+  --feedback "C:\path\to\adeona_feedback_20261222_120500.jsonl" `
+  --out-dir ml\user_data
+```
+
+3. 看 `ml\user_data\import_report.json`：`valid` 为通过校验的行数，`imported` 为最终可训练行数，`quarantined` 会写出 `quarantine.jsonl` 和原因（schema 错误、标签冲突、重复、与保留测试集近似等）。原文件不会被改动。
+4. 合并训练、导出并复评。下面沿用发布模型结构（embedding 128 / channels 160 / kernels 2-3-4-5），训练命令的 `--extra-train` 指向导入结果；模型卡中的复现命令给出当前默认参数：
+
+```powershell
+cd ml
+.\.venv\Scripts\python.exe train.py --data-dir data_v5_nodebias --out-dir artifacts\v5_user_next `
+  --extra-train user_data\imported.jsonl --epochs 10 --threads 8 --patience 4 `
+  --label-smoothing 0.05 --token-dropout 0.25 --embed-dim 128 --channels 160 --dropout 0.35
+.\.venv\Scripts\python.exe export_onnx.py --checkpoint artifacts\v5_user_next\best_model.pt `
+  --vocab artifacts\v5_user_next\vocab.json --out-dir artifacts\v5_user_next `
+  --assets-dir ..\app\src\main\assets\ai --asset-format fp32
+```
+
+5. 训练/导出/评测脚本与新模型资产必须重新通过独立 QA（`scripts\qa\verify_v5.py`、`scripts\qa\verify_model.py --apk`）后才适合发布。用户样本数量少时不要把全部样本当作验证集；保留独立的手写/锁定/公开留出集用于比较。
+
+## 目录结构
+
+```
+app/                        Android 应用（Kotlin + Jetpack Compose + Material 3）
+  src/main/java/com/adeona/app/
+    core/                   模型推理、分词、策略、仓库、Shizuku 管理
+    service/                NotificationListenerService + 常驻前台服务/状态通知/暂停与开机接收器
+    ui/                     Compose 界面（首页 / 记录 / 实验室 / 设置）
+  src/main/assets/ai/       打包的模型资产：ad_classifier.onnx、vocab.json、model_meta.json
+ml/                         数据生成、训练、ONNX 导出与评估脚本（见 docs/DATASET.md、docs/MODEL_CARD.md）
+scripts/build.ps1           一键构建 Debug APK（PowerShell 7）
+scripts/qa/                 独立 QA：模型复算、单元测试、模拟器冒烟
+docs/                       架构、契约、模型卡、数据集说明、QA 报告
+artifacts/                  构建与评测产物（模型验证、模拟器截图/日志）
+```
+
+## 构建
+
+前置：
+
+- JDK 21（Android Gradle Plugin 8.5.2 要求 JDK 17+）
+- Android SDK：Platform 34、Build-Tools 34.0.0、Platform-Tools
+- 首次构建需要能访问 Gradle/Maven 仓库；仓库镜像已在根 `build.gradle.kts` / `settings.gradle.kts` 配置
+
+```powershell
+# 1) 配置 SDK 路径（若不存在 local.properties）
+"sdk.dir=C\:\\Android\\Sdk" | Set-Content local.properties
+
+# 2) 构建 Debug APK
+.\scripts\build.ps1
+# 或： .\gradlew.bat --no-daemon assembleDebug
+
+# 3) 产物
+app\build\outputs\apk\debug\app-debug.apk
+```
+
+Windows 下若 `gradlew.bat` 首次下载 Gradle 失败，可设置 `networkTimeout=60000`（已在 `gradle/wrapper/gradle-wrapper.properties` 中设置），或使用本地 Gradle 8.7。
+
+## 安装与首次配置
+
+1. 安装 APK：`adb install -r app\build\outputs\apk\debug\app-debug.apk`
+2. 首次启动允许通知权限（Android 13+）：授权后状态栏会显示常驻防护通知；拒绝时服务仍运行，但状态栏看不到通知，可在系统应用通知设置中重新开启。
+3. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可通过无线调试启动；旧系统可借助 ADB）。
+3. 打开 ADeona → 首页 →「运行条件」：
+   - 在 Shizuku 中授予 ADeona 权限；
+   - 点击「一键修复」：自动开启通知使用权、敏感通知 AppOp、加入电池优化白名单；
+   - 若部分 ROM 不支持自动开启通知使用权，按页面提示到系统「通知使用权」中手动打开 ADeona。
+4. 保持「保护中」开关打开。之后在「实验室」可离线测试任意文本；在「记录」可查看拦截结果并反馈误拦。
+
+## 测试与验收
+
+```powershell
+# 单元测试（分词 / 策略 / 判定 / 反馈导出 / Shizuku 命令构造）
+.\gradlew.bat --no-daemon testDebugUnitTest
+
+# 模型资产独立复算（不依赖生产代码，含指标/泄漏/边界用例）
+ml\.venv\Scripts\python.exe scripts\qa\verify_model.py
+# 追加 --apk app\build\outputs\apk\debug\app-debug.apk 可同时核对 APK 内打包的三项资产
+# v5 完整门禁复核（阈值从 model_meta 读取；6 组数据集 + 泄漏 + APK 资产）
+scripts\qa\.venv\Scripts\python.exe scripts\qa\verify_v5.py --candidate ml\artifacts\v5_candidate_final --apk app\build\outputs\apk\debug\app-debug.apk
+
+# 模拟器端到端冒烟（安装 APK、授权 listener、post 通知、检查 SQLite/logcat/截图）
+.\scripts\qa\smoke_emulator.ps1
+```
+
+**最终验收（APK v1.1.1 / 模型 v5.0.0 @ 0.75；70,233,100 B；sha256 `a78a4d1f77b1606a2f9de11c6750e0092175bad2f1c3d89862af2c106b5a5999`）**：JVM 单测 10 个测试类 / **76 tests / 0 failure / 0 error / 0 skipped**；模拟器上复核最近任务移除（直接打开最近任务、按 Home 后打开最近任务，均只看到系统/其他应用卡片，无 ADeona；进程仍存活、`GuardService` 仍为前台服务）以及 SAF 回归（导出选择器打开期间任务保留，保存后导出 1 行、UI 提示成功、待导出文件清空，之后打开最近任务仍不显示 ADeona）。v1.1.1 未改模型与数据，APK 内三项 AI 资产与 v1.1.0 相同。
+
+**模型与功能验收（v1.1.0 / 模型 v5.0.0 @ 0.75）**：模拟器 E2E **22 PASS / 0 FAIL / 0 UNVERIFIED / 1 WARN**（API 34 不支持 `RECEIVE_SENSITIVE_NOTIFICATIONS` appops，属预期）；未拦截列表、漏拦 JSONL 标记/SAF 导出/清空/第二轮、常驻通知、最近任务隐藏等功能回归全部 PASS。模型独立复核 `verify_v5 --apk` 为 **110 PASS / 4 FAIL / 1 WARN**：4 个 FAIL 均为严格 v5 门禁（old269 AUC 0.9948 差 0.0002；locked600 召回 0.7551、AUC 0.9647；locked 关键正常类 courier 0.03125 / chat 0.05172 高于 0.03；总门禁），明细与证据见 QA 报告 §13.9–13.12。模型已用于端侧默认配置，但不宣称“全部严格门禁通过”。
+
+验收记录、真实指标与模拟器证据见 [docs/QA_REPORT.md](docs/QA_REPORT.md)；v5 模型证据在 `scripts/qa/artifacts/v5_final/` 与 `scripts/qa/artifacts/emulator_e2e_v5_final_r2/`；v1.1.1 最近任务与 SAF 验证证据在 `scripts/qa/artifacts/taskhide_recents_final_v111*.png`、`taskhide_recents_home_v111.png`、`taskhide_final_*.xml` 及 `gradle_taskhide_v111_final.log`。可直接安装的 APK 归档在 `dist/ADeona-v1.1.1-debug.apk`（`dist/SHA256SUMS.txt` 同步更新）。
+
+## 模型
+
+模型、数据与评测说明见 [docs/MODEL_CARD.md](docs/MODEL_CARD.md) 和 [docs/DATASET.md](docs/DATASET.md)。
+
+- **模型**：v5.0.0 字符级 TextCNN（embedding 128、4 路卷积 160 通道、kernels 2/3/4/5、538,498 参数），ONNX FP32 **2,160,544 B（约 2.06 MiB）**，词表 1,319 个 token，最大输入 160 字符；默认阈值 **0.75**（可在 0.50–0.95 调整）。
+- **训练数据**：v5 模板库 165 个族、672 个训练模板，生成 42,000 条训练 / 4,000 条验证 / 4,000 条留出测试，按模板族隔离并经精确去重与 4-gram Jaccard ≥ 0.55 过滤（train/val/test 之间 0 对 exact 或近似重复）；手写评测集 275 条（162 正常 / 113 广告）未参与训练。另用 UCI SMS Spam 公开语料的 469 条英文留出子集（未参与训练/词表/选模/阈值）与 600 条新锁定难例做泛化评估；防泄漏修复前的数据与 v1–v4 模型只保留在 `ml/artifacts/` 与文档历史里。
+- **独立复算指标（阈值 0.75，275 条手写集）**：accuracy **0.9709**、precision **0.9817**、recall **0.9469**、F1 **0.9640**、FPR **0.0123**、AUC **0.9950**；混淆矩阵 TP=107、FN=6、TN=160、FP=2（原 269 条子集：R 0.9450 / FPR 0.0125 / AUC 0.9948）。
+- **其他留出集（@0.75）**：生成式测试 4,000 条 R=0.9607 / FPR=0.0037 / AUC=0.9988；公开英文留出 469 条 R=0.9070 / FPR=0 / AUC=0.9944；锁定 600 难例 R=0.7551 / FPR=0.0297 / AUC=0.9647。锁定集是更难的真实口吻测试，召回仍明显偏低，其中日常聊天误报 3/58、快递类误报 1/32；这些 stretch 门禁未过，如实保留在模型卡与 QA 报告中。
+- **阈值选择**：0.75 依据验证集（4,000 条）在 F1/召回上的表现选定（@0.75 R 0.9516 / FPR 0.0138 / F1 0.9695；@0.79 R 0.9397 / FPR 0.0094 / F1 0.9651），没有用锁定集、公开留出集或手写集拟合阈值。手写评估中误拦仍为 2 条边际正常消息（妈妈留汤、飞书需求池）。
+- **用户数据回流**：`ml/import_user_docs.py` 可消费 App 导出的漏拦/反馈 JSONL，做 schema 校验、标签冲突处理、去重和保留集隔离，`--extra-train` 合并后可继续微调；流程见上文“用导出的漏拦/反馈文档继续训练”。
+- **详细说明**：模型结构、完整阈值扫描、错误样例见 [docs/MODEL_CARD.md](docs/MODEL_CARD.md)，数据生成与防泄漏见 [docs/DATASET.md](docs/DATASET.md)，独立复算与端到端验收见 [docs/QA_REPORT.md](docs/QA_REPORT.md)。
+
+## 已知限制
+
+- 通知监听依赖系统 `NotificationListenerService`；部分 ROM 在应用被强行停止/深度休眠后会断连，需要允许后台运行。
+- 最近任务隐藏由 `excludeFromRecents`、运行时标记和离开时 `finishAndRemoveTask()` 共同保证：从应用界面打开最近任务、按 Home 或切到其他应用后，任务会被移除；分屏、通知权限/Shizuku/SAF 授权流程期间会暂时保留任务以完成交互。系统设置中的强行停止、厂商省电策略和极端内存回收仍可能终止进程；常驻通知和系统「正在运行的服务」仍是可观测入口。
+- 常驻通知依赖 `POST_NOTIFICATIONS`（Android 13+）；用户关闭通知权限后，服务仍在运行，但状态栏不会显示通知。Android 14 模拟器上 `specialUse` 前台服务已验证；更低版本仅做了代码路径兼容，未做真机/模拟器实测。
+- 仅能撤销已出现在通知栏的通知；不能阻止应用内弹窗或开屏广告。
+- 模型只判断通知的标题与正文文本；纯图片通知、空文本通知会直接放行。
+- 主撤销路径是已授权监听服务的 `cancelNotification`；Shizuku 的 `cmd notification cancel` 只是尽力兜底，Android 14 模拟器实测该子命令不存在，撤销失败会记入记录原因。Shizuku 的核心作用是免 root 完成通知使用权/电池白名单/Android 15+ 敏感通知 AppOp 授权。
+- 模型为离线小模型，指标基于自建测试集（见模型卡），与真实线上流量可能存在分布差异；锁定 600 难例上召回 0.755/FPR 0.030，日常聊天与快递通知仍有误报，可通过「记录」中的误拦反馈、标记漏拦与阈值调整继续优化。
+- 本仓库的 Debug 构建未开启代码混淆；发布前请按需配置 release 签名与混淆规则。

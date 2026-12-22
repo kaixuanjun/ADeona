@@ -1,0 +1,89 @@
+{
+  "schema": "adeona.locked_eval.manifest.v1",
+  "generatedAt": "2026-12-21T17:01:01+00:00",
+  "lockedCasesSha256": "1fe9996e67fb11446606ba3c32e7b9cbbdd3de725e6866dd9583014c63a731fc",
+  "parts": {
+    "part_01_ads_zh.tsv": "efc75043c90f87942b31a47ba1e3ac0d98a51f06a658e6e65058e55414f7709e",
+    "part_02_ads_en_minority.tsv": "5095ff1ec434d7fbd597b71bb542ac410641962edc9f0f975bed7edce2db0c3b",
+    "part_03_normal_zh_a.tsv": "646e4468269c2dde0bc84bb841bb457dc388820b5845d28bda95c3beade4956a",
+    "part_04_normal_zh_b1.tsv": "42099c70e6a3ac76c1748d61d65aef8217d8e2c89db1cc153ae22b034c0f4d88",
+    "part_04_normal_zh_b2.tsv": "a8df591a871e3350de2fea4a7b12a6b348426ef22db905739a4455cd2604235f",
+    "part_05_normal_en_minority.tsv": "f5037ec80d371cad94612a5a2d58827b95319ae1569bf434fbe078991037853a"
+  },
+  "total": 600,
+  "byLabel": {
+    "ad": 196,
+    "normal": 404
+  },
+  "byLang": {
+    "en": 97,
+    "ja": 4,
+    "zh": 493,
+    "zh-Hant": 6
+  },
+  "byCategory": {
+    "locked_ad_cart": 10,
+    "locked_ad_edu": 7,
+    "locked_ad_en": 37,
+    "locked_ad_finance": 8,
+    "locked_ad_food": 6,
+    "locked_ad_health": 5,
+    "locked_ad_jobs": 7,
+    "locked_ad_live": 6,
+    "locked_ad_member": 12,
+    "locked_ad_minority": 5,
+    "locked_ad_price": 8,
+    "locked_ad_push": 32,
+    "locked_ad_sms": 23,
+    "locked_ad_soft": 20,
+    "locked_ad_tool": 5,
+    "locked_ad_travel": 5,
+    "locked_bank": 46,
+    "locked_chat": 58,
+    "locked_courier": 32,
+    "locked_hardneg": 116,
+    "locked_otp": 35,
+    "locked_schedule": 39,
+    "locked_service": 36,
+    "locked_work": 42
+  },
+  "legacyTestCount": 275,
+  "legacyMaxJaccard4": 0.4203,
+  "legacyCollisionsAtThreshold": [],
+  "nearDupThreshold": 0.55,
+  "gateGroups": {
+    "ads": [
+      "locked_ad_cart",
+      "locked_ad_edu",
+      "locked_ad_en",
+      "locked_ad_finance",
+      "locked_ad_food",
+      "locked_ad_health",
+      "locked_ad_jobs",
+      "locked_ad_live",
+      "locked_ad_member",
+      "locked_ad_minority",
+      "locked_ad_price",
+      "locked_ad_push",
+      "locked_ad_sms",
+      "locked_ad_soft",
+      "locked_ad_tool",
+      "locked_ad_travel"
+    ],
+    "keyNormals": [
+      "locked_bank",
+      "locked_otp",
+      "locked_courier",
+      "locked_work",
+      "locked_chat"
+    ],
+    "keyNormalCategoriesPresent": [
+      "locked_bank",
+      "locked_otp",
+      "locked_courier",
+      "locked_work",
+      "locked_chat"
+    ]
+  },
+  "protocol": "Locked before v5 training; only used for final evaluation (never for training, validation, threshold fitting, or feature design)."
+}

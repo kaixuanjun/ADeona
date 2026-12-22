@@ -1,0 +1,9 @@
+# CI-only runtime dependencies for .github/workflows/retrain-model.yml (Python 3.11, CPU).
+# torch is installed separately from the PyTorch CPU wheel index in the workflow:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+torch
+onnx==1.24.0
+onnxruntime==1.32.0
+numpy==2.5.5
+protobuf==7.37.1
+cryptography==46.0.4

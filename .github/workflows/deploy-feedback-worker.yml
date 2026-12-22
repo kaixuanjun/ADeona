@@ -1,0 +1,90 @@
+name: Deploy Feedback Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-feedback-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Cloudflare Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      FEEDBACK_AES_KEY: ${{ secrets.FEEDBACK_AES_KEY }}
+      FEEDBACK_REPO_TOKEN: ${{ secrets.FEEDBACK_REPO_TOKEN }}
+      # Optional repository variables; both have the Worker's canonical defaults.
+      FEEDBACK_REPO: ${{ vars.FEEDBACK_REPO || 'kaixuanjun/ADeona' }}
+      FEEDBACK_BRANCH: ${{ vars.FEEDBACK_BRANCH || 'main' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID FEEDBACK_AES_KEY FEEDBACK_REPO_TOKEN; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret: $name (see docs/DEPLOYMENT.md)" >&2
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          if ! [[ "$FEEDBACK_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::FEEDBACK_REPO must be owner/repo" >&2
+            exit 1
+          fi
+          if [ -z "$FEEDBACK_BRANCH" ]; then
+            echo "::error::FEEDBACK_BRANCH must not be empty" >&2
+            exit 1
+          fi
+
+      - name: Deploy Worker with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server/feedback-worker
+          wranglerVersion: "4"
+          command: deploy
+
+      - name: Sync Worker secrets
+        shell: bash
+        working-directory: server/feedback-worker
+        run: |
+          set -euo pipefail
+          SECRET_FILE="$(mktemp)"
+          trap 'rm -f "$SECRET_FILE"' EXIT
+          python3 - "$SECRET_FILE" <<'PY'
+          import json
+          import os
+          import sys
+
+          secrets = {
+              "GITHUB_TOKEN": os.environ["FEEDBACK_REPO_TOKEN"],
+              "FEEDBACK_AES_KEY": os.environ["FEEDBACK_AES_KEY"],
+              "FEEDBACK_REPO": os.environ["FEEDBACK_REPO"],
+              "FEEDBACK_BRANCH": os.environ["FEEDBACK_BRANCH"],
+          }
+          with open(sys.argv[1], "w", encoding="utf-8") as handle:
+              json.dump(secrets, handle)
+          PY
+          chmod 600 "$SECRET_FILE"
+          npx --yes wrangler@4 secret bulk "$SECRET_FILE"

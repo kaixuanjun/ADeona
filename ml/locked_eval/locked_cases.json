@@ -1,0 +1,4802 @@
+[
+  {
+    "id": "L0001",
+    "text": "今晚八点开抢！山茶集春季限定礼盒，前两百名下单送同款香薰，戳我预约",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0002",
+    "text": "你收藏的那件风衣降价啦，今晚零点前到手价429，库存只剩17件",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0003",
+    "text": "青柚健身新店开业，月卡买一送一，游泳区同步开放，下班来流个汗吧",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0004",
+    "text": "小满理财提醒：新手专享7天体验金，年化收益看得见，今日额度还剩最后3万",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0005",
+    "text": "你有一条未领取的外卖红包，满30减12，今天下午茶正好用得上",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0006",
+    "text": "栗子读书年度会员限时5折，畅听两万本好书，活动还剩6小时",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0007",
+    "text": "今晚直播间独家福利，前款羊绒围巾直降200，记得来蹲",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0008",
+    "text": "云杉咖啡请您喝一杯：新客首单立减15元，到店报手机号即可",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0009",
+    "text": "蓝鲸出行周末特惠，打车畅行卡只要9.9，跨城也能省",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0010",
+    "text": "星野酒店春日大促，周末房券低至399，含双早，免费取消",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0011",
+    "text": "木木设计模板库上新，企业会员限时升级，买一年多送三个月",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0012",
+    "text": "橙子英语口语营第12期开始招生，前50名报名立减300，还能试听两节",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0013",
+    "text": "禾丰生鲜今晚秒杀：鲜虾两斤39.9，免运费送到家",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0014",
+    "text": "鹿角音乐黑胶会员年卡折后98，无损音质随心听，续费同享优惠",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0015",
+    "text": "你关注的课程降价了，现在报名还能领200元学习券",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0016",
+    "text": "纸飞机办公团队版买十送二，协作文档容量翻倍，今晚24点截止",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0017",
+    "text": "京选好房春季看房团报名中，到场送油卡，买房再享额外折扣",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0018",
+    "text": "美柚果园预售开启，充200得300，还能抽整箱车厘子",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0019",
+    "text": "极智科技新品发布会倒计时1天，预约直播抽耳机",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0020",
+    "text": "悦读会员日：全场电子书满减，再送三个月VIP",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0021",
+    "text": "下饭优选夜宵券已到账，满50减20，今晚不用做饭啦",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0022",
+    "text": "轻颜医美周年庆，光子嫩肤体验价99，名额有限先到先得",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0023",
+    "text": "七分甜奶茶周三第二杯半价，会员再减2元",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0024",
+    "text": "你的洗衣液快用完了，自动补货立减10元，明天送到门口",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0025",
+    "text": "橙光教育公考冲刺班即将开课，试听免费，报名送全套讲义",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0026",
+    "text": "鸿运珠宝黄金每克立减40，以旧换新免工费，仅限本周末",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0027",
+    "text": "小柴萌宠宠物粮第二件半价，你的猫可能正在等你下单",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0028",
+    "text": "海风度假村亲子套餐7折起，水上乐园门票买二送一",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0029",
+    "text": "蜂巢快递柜提醒：使用小程序寄件立减3元，首单免包装费",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0030",
+    "text": "随手记会员续费立减40，解锁多账本与数据导出",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0031",
+    "text": "四月家装节：全屋定制付1000抵3000，免费上门量尺",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0032",
+    "text": "极简效率会员首月1元，解锁无限任务与日历同步",
+    "label": 1,
+    "category": "locked_ad_push",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0033",
+    "text": "【山茶集】会员专享日，全场服饰两件8折，回复TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0034",
+    "text": "【云杉咖啡】您的生日券已到账：买一送一，7天内有效，回T退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0035",
+    "text": "【鹿角音乐】老用户回归礼，续费季卡仅28元，戳链接领取，退订回N",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0036",
+    "text": "【小满理财】稳健理财新品上线，近7日年化3.2%，新手起购1元，回R退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0037",
+    "text": "【蓝鲸出行】周末打车6折券已发放，单笔最高减20，回TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0038",
+    "text": "【星野酒店】会员日房价8折，连住两晚再减100，回复Y预订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0039",
+    "text": "【青柚健身】游泳私教体验课1元抢，限本周新会员，回TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0040",
+    "text": "【橙子英语】雅思冲刺小班开课在即，前10名享8折，回复1了解详情",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0041",
+    "text": "【禾丰生鲜】周末满99减30，生鲜水果次日达，回复TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0042",
+    "text": "【纸飞机办公】企业版年付立减500，支持40人团队，回复TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0043",
+    "text": "【美柚果园】车厘子预售开抢，预付20抵100，回TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0044",
+    "text": "【悦读会员】年卡拼团价88元，还送6个月，回复1参团",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0045",
+    "text": "【下饭优选】午餐红包已到账，满25减8，今日有效，回TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0046",
+    "text": "【轻颜医美】水光针体验价299，新客专享，回复1预约面诊",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0047",
+    "text": "【小柴萌宠】猫砂主粮满199减50，囤货正当时，退订回TD",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0048",
+    "text": "【橙光教育】考研数学冲刺模考班本周开课，报名立减200，回TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0049",
+    "text": "【海风度假村】暑期亲子房早鸟价，付定金锁房，回复Y了解",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0050",
+    "text": "【四月家装】免费量房预约最后3天，出图不满意退定金，回TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0051",
+    "text": "【极智科技】智能手表首发预订立减100，赠原装表带，回TD退订",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0052",
+    "text": "【山茶集】老客回购券30元已发放，满200可用，3天后过期，退订回N",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0053",
+    "text": "【云杉咖啡】下周新品测试邀请，到店免费品尝，回复1报名",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0054",
+    "text": "【小满理财】基金定投训练营开班，9.9元学7天，回复1进群",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0055",
+    "text": "【蓝鲸出行】会员续费5折，全年免起步价，回复Y续费",
+    "label": 1,
+    "category": "locked_ad_sms",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0056",
+    "text": "姐妹们，这个防晒真的可以闭眼冲，我通勤两周都没晒黑，链接放在主页了",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0057",
+    "text": "最近被同事种草的护手霜，不油腻还便宜，冬天包里一定要备一支",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0058",
+    "text": "亲测这家民宿，推开窗就是山，老板人超好，报我名字还能减50",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0059",
+    "text": "说真的，自从用了这个记账小工具，我终于知道钱都花哪儿了，年费才几十",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0060",
+    "text": "家人们谁懂啊，这双鞋走一天都不累，我已经回购第二双了，尺码正常拍",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0061",
+    "text": "早上来一杯他们家冷萃，瞬间清醒，新店就在地铁口，第二杯半价别忘了领",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0062",
+    "text": "给准备考研的学弟学妹安利一下这个刷题班，老师讲得挺细，有需要的可以问我",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0063",
+    "text": "这个空气炸锅真的解放双手，十分钟搞定晚饭，最近活动价很划算",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0064",
+    "text": "才99块就能把家里收拾得整整齐齐，收纳套装我放橱窗了，需要的自取",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0065",
+    "text": "娃用了两个月这款点读笔，自己会翻书了，想入的妈妈可以蹲今晚直播间",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0066",
+    "text": "上次推荐的面膜又补货了，敏感肌姐妹可以先拍体验装，七天无理由",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0067",
+    "text": "最近在练这个瑜伽课，跟着视频就行，坚持一周腰真的舒服多了，体验课才1块",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0068",
+    "text": "朋友开的烘焙店今天试营业，前50位到店送蛋挞，地址在评论区，欢迎来捧场",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0069",
+    "text": "我宣布这是我今年买过最值的锅，煎炒不粘还轻，品牌方给了粉丝专属券",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0070",
+    "text": "想要打印机墨盒的别去店里买了，我刚在这家囤了半年的量，省了一百多",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0071",
+    "text": "周末市集摊主是我同学，手冲咖啡和司康都好吃，带朋友来报暗号打九折",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0072",
+    "text": "这瓶洗发水我用了三瓶，头皮清爽很多，正好赶上旗舰店满减，凑单更便宜",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0073",
+    "text": "想学剪辑的可以看看这个七天入门营，每天半小时，学完能接小单，入口在下方",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0074",
+    "text": "我们办公室团建订了这家烤肉，人均不贵肉量足，10人以上还送饮料",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0075",
+    "text": "刚续了年度网盘会员，送了三个月，找资源比以前方便，链接里还有新人券",
+    "label": 1,
+    "category": "locked_ad_soft",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0076",
+    "text": "尊贵的金卡会员，您的生日礼遇已解锁：双倍积分加专属折扣，本月内到账",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0077",
+    "text": "您的积分已有8600分即将过期，快去积分商城兑换好礼，别浪费啦",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0078",
+    "text": "恭喜成为黑钻会员！立享免运费、专属客服与每月优惠券，点击查看权益",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0079",
+    "text": "会员成长值差200分升银卡，本周消费可享双倍成长值，冲一下？",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0080",
+    "text": "您的年度会员即将到期，续费立减60元，现在续还能锁定原价一年",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0081",
+    "text": "会员日专属：全店9折叠加满300减50，仅今天，点击进会场",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0082",
+    "text": "您有一张会员专享券未使用：满599减120，今晚24点失效",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0083",
+    "text": "积分兑好礼限时开启，2000分换咖啡券，5000分换定制帆布袋",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0084",
+    "text": "升级家庭会员可享6个账号共享，年费仅加20元，立即升级",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0085",
+    "text": "感恩回馈老会员，您的账户到账一张8折券，全场通用，快去使用",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0086",
+    "text": "连续签到7天可领会员体验卡，签满还能抽免单，入口在首页",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0087",
+    "text": "您的储值卡余额不足，充值500送80，充值1000送200，今天充值最划算",
+    "label": 1,
+    "category": "locked_ad_member",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0088",
+    "text": "您的购物车还有3件商品未结算，今晚下单立减20，库存紧张",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0089",
+    "text": "您收藏的沙发套补货了，仅剩12件，现在买还送同色抱枕",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0090",
+    "text": "您浏览过的行李箱正在做活动，券后价269，错过再等一年",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0091",
+    "text": "购物车里的咖啡豆快没了吧？老客复购9折，加购两包免运费",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0092",
+    "text": "您常用的洗面奶即将售罄，我们为您预留了2小时，点此继续结算",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0093",
+    "text": "您收藏的连衣裙降价30元，优惠券已自动放入卡包，结算时可用",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0094",
+    "text": "还在犹豫吗？这件外套今天限时直降150，加购再送运费险",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0095",
+    "text": "您的收藏夹有新品上架，搭配您上次买的裤子更合适，套装立减40",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0096",
+    "text": "您上次看中的儿童书桌有货了，现在下单享免费安装，送货上门",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0097",
+    "text": "购物车里的坚果大礼包快到期了，券后39.9，买两件再减10",
+    "label": 1,
+    "category": "locked_ad_cart",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0098",
+    "text": "您关注的空气净化器降价了！比您收藏时便宜260元，今日到手999",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0099",
+    "text": "限时闪降：无线耳机直降200，前100单再送充电仓保护套",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0100",
+    "text": "价格保护提示：您购买的吹风机同款现价229，可申请退差价，点此办理",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0101",
+    "text": "大促比价清单来了！这款电饭煲全网低价，现在买贵了赔双倍",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0102",
+    "text": "以旧换新补贴最高800元，旧空调拆走还包安装，本周预约更划算",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0103",
+    "text": "今晚8点整点秒杀，机械键盘半价，错过恢复原价",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0104",
+    "text": "百亿补贴专区上新，洗地机券后直降400，限时24小时",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0105",
+    "text": "您收藏的跑鞋现在只要299，比上次降价90，尺码暂时还全",
+    "label": 1,
+    "category": "locked_ad_price",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0106",
+    "text": "直播预告：今晚8点云杉咖啡专场，直播间下单第二件半价，还有免单抽奖",
+    "label": 1,
+    "category": "locked_ad_live",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0107",
+    "text": "您关注的主播正在直播，本场针织衫清仓，前50单送围巾",
+    "label": 1,
+    "category": "locked_ad_live",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0108",
+    "text": "开播提醒：山茶集新品首发直播，点击进入抢直播间专属券",
+    "label": 1,
+    "category": "locked_ad_live",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0109",
+    "text": "直播专享价只剩最后30分钟，这件羽绒服比日常价便宜300",
+    "label": 1,
+    "category": "locked_ad_live",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0110",
+    "text": "今晚九点翡翠专场直播，主播现场验货，支持复检，来捡漏",
+    "label": 1,
+    "category": "locked_ad_live",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0111",
+    "text": "品牌直播日：明星同款卫衣立减100，评论区抽三位免单",
+    "label": 1,
+    "category": "locked_ad_live",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0112",
+    "text": "招财猫保险首月1元保百万医疗，续费可随时取消，点击查看保障详情",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0113",
+    "text": "您的信用额度已提升至5万元，随借随还，日息低至万分之三，回复1申请",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0114",
+    "text": "小满理财新客专享：7天体验金收益翻倍，起投100元，过期作废",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0115",
+    "text": "基金定投满额免申购费，专业投顾在线答疑，点击预约方案",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0116",
+    "text": "周转不求人，凭身份证即可申请最高20万额度，最快5分钟到账",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0117",
+    "text": "年金险周年庆：追加保费享3%优惠，赠高端体检一次，限本周",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0118",
+    "text": "黄金ETF限时认购开启，起投1克，手续费全免，点击了解详情",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0119",
+    "text": "信用卡新户开卡礼：消费满三笔送拉杆箱，点击立即办卡",
+    "label": 1,
+    "category": "locked_ad_finance",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0120",
+    "text": "高薪急聘销售顾问，底薪6000加提成，五险一金，周末双休，欢迎面试",
+    "label": 1,
+    "category": "locked_ad_jobs",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0121",
+    "text": "招募社区团长，不用坐班，每单抽佣，额外奖励200元，回复1咨询",
+    "label": 1,
+    "category": "locked_ad_jobs",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0122",
+    "text": "兼职数据标注，每天2小时培训上岗，时薪40起，名额有限",
+    "label": 1,
+    "category": "locked_ad_jobs",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0123",
+    "text": "蓝鲸出行急招司机，带车加盟每月保底8000，注册即送200元油卡",
+    "label": 1,
+    "category": "locked_ad_jobs",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0124",
+    "text": "春季校招内推开启，算法、产品、运营多个岗位，内推简历免笔试",
+    "label": 1,
+    "category": "locked_ad_jobs",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0125",
+    "text": "产后康复师培训包就业，学费可分6期，结业后月薪8000起，点此报名",
+    "label": 1,
+    "category": "locked_ad_jobs",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0126",
+    "text": "跨境电商运营人才招募，远程办公，底薪加店铺提成，本周截止",
+    "label": 1,
+    "category": "locked_ad_jobs",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0127",
+    "text": "橙光教育省考笔试冲刺营，只讲高频考点，前30名半价，送申论批改",
+    "label": 1,
+    "category": "locked_ad_edu",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0128",
+    "text": "零基础Python训练营第20期招生，五天带做项目，学完可接单",
+    "label": 1,
+    "category": "locked_ad_edu",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0129",
+    "text": "孩子的数学思维试听课免费领，真人老师1对1，名额只放50个",
+    "label": 1,
+    "category": "locked_ad_edu",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0130",
+    "text": "雅思口语陪练课限时9.9元，外教一对一，测评后免费定制方案",
+    "label": 1,
+    "category": "locked_ad_edu",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0131",
+    "text": "考研复试保过班报名中，不过退费，名额还剩个位数",
+    "label": 1,
+    "category": "locked_ad_edu",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0132",
+    "text": "成年人钢琴速成班体验课39元，三首歌一周学会，点击预约",
+    "label": 1,
+    "category": "locked_ad_edu",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0133",
+    "text": "记得领取你的免费公开课：剪辑+配音实操，今晚八点开讲",
+    "label": 1,
+    "category": "locked_ad_edu",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0134",
+    "text": "云杉咖啡今日新品买一送一，仅限12点前，小程序点单免排队",
+    "label": 1,
+    "category": "locked_ad_food",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0135",
+    "text": "外卖红包已到账：满40减15，酸菜鱼米饭套餐折后26.9",
+    "label": 1,
+    "category": "locked_ad_food",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0136",
+    "text": "深夜食堂开张，小龙虾三斤88元，生啤买二送一，到店报暗号有惊喜",
+    "label": 1,
+    "category": "locked_ad_food",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0137",
+    "text": "禾丰生鲜火锅食材套餐直降40，包含肥牛、虾滑、毛肚，今晚送上门",
+    "label": 1,
+    "category": "locked_ad_food",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0138",
+    "text": "下饭优选周三会员日，全店满50减12，再送一张下午茶券",
+    "label": 1,
+    "category": "locked_ad_food",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0139",
+    "text": "新店开业前三天，牛肉面第二碗1元，加老板微信还能领卤蛋",
+    "label": 1,
+    "category": "locked_ad_food",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0140",
+    "text": "蓝鲸出行机票周末闪促，订票立减120，还有酒店组合券可叠加",
+    "label": 1,
+    "category": "locked_ad_travel",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0141",
+    "text": "星野酒店会员专享：连住3晚送一晚，含早，今夏预约更优惠",
+    "label": 1,
+    "category": "locked_ad_travel",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0142",
+    "text": "海风度假村错峰游套餐立减600，含接送机和水世界门票",
+    "label": 1,
+    "category": "locked_ad_travel",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0143",
+    "text": "青柚文旅云南6日跟团游998，纯玩无购物，预订立减100",
+    "label": 1,
+    "category": "locked_ad_travel",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0144",
+    "text": "境外签证加急办理，服务费8折，拒签可退，点击咨询",
+    "label": 1,
+    "category": "locked_ad_travel",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0145",
+    "text": "极简效率Pro首年半价，解锁无限项目与云同步，老用户续费同样优惠",
+    "label": 1,
+    "category": "locked_ad_tool",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0146",
+    "text": "视频转文字工具限时买一月送一月，会议纪要从此不用手打",
+    "label": 1,
+    "category": "locked_ad_tool",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0147",
+    "text": "云盘超级会员年卡直降100，送2TB空间，今晚截止",
+    "label": 1,
+    "category": "locked_ad_tool",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0148",
+    "text": "设计素材站企业套餐5折，解锁千万版权图库，团队人数不限",
+    "label": 1,
+    "category": "locked_ad_tool",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0149",
+    "text": "PDF全能转换器终身卡只要199，支持批量处理，点击立即抢购",
+    "label": 1,
+    "category": "locked_ad_tool",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0150",
+    "text": "体检套餐母亲节特惠，基础全套399，加项7折，预约再送营养咨询",
+    "label": 1,
+    "category": "locked_ad_health",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0151",
+    "text": "口腔医院周年庆：洁牙99元，补牙8折，新客免挂号费",
+    "label": 1,
+    "category": "locked_ad_health",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0152",
+    "text": "轻颜医美夏日活动，水光针买二送一，年卡折上折，限前100名",
+    "label": 1,
+    "category": "locked_ad_health",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0153",
+    "text": "三千青丝养发馆：毛囊检测免费做，固发套餐立减300，到店有礼",
+    "label": 1,
+    "category": "locked_ad_health",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0154",
+    "text": "睡眠管理中心开放免费体验，助眠方案按疗程购，买十次送三次",
+    "label": 1,
+    "category": "locked_ad_health",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0155",
+    "text": "Flash sale alert: all joggers 40% off until midnight. Use code SPRING40 at checkout.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0156",
+    "text": "Your cart is waiting! The linen shirt you liked is down to $29 and only 6 left.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0157",
+    "text": "Happy birthday from Maple & Co. Enjoy a free slice of cake with any coffee this week.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0158",
+    "text": "You have 2,400 points expiring Friday. Redeem them for a free tote bag now.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0159",
+    "text": "Welcome to CloudNote Plus! Your 14-day free trial has started. Upgrade now for 50% off your first year.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0160",
+    "text": "New episode of The Morning Brew is live. Watch now and get 20% off our cold brew bundle.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0161",
+    "text": "Weekend getaway: 30% off cabin stays in the pine valley. Book by Sunday, free cancellation.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0162",
+    "text": "We saved your size! The midnight blue jacket is back in stock. Complete your order before it sells out.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0163",
+    "text": "Stock alert: your favorite oat milk is back. Subscribe today and save 15% on every delivery.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0164",
+    "text": "Limited-time offer: get a second month of CloudDrive for free when you sign up today.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0165",
+    "text": "Fitness challenge starts Monday! Join now and win a $50 gift card. First class is free.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0166",
+    "text": "Don't miss our live session with chef Maria at 7pm. Ask questions and get a discount code.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0167",
+    "text": "Your exclusive member reward: $15 off orders over $60. Valid until Sunday.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0168",
+    "text": "Rate your stay and receive 15% off your next booking with us.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0169",
+    "text": "Your favorite author's new novel is 30% off this weekend only. Grab your copy now.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0170",
+    "text": "Try us risk-free: 20% off your first box of organic snacks. Cancel anytime.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0171",
+    "text": "You left something behind! Complete your booking and enjoy 10% off today.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0172",
+    "text": "Join our VIP club for free shipping all year and a $20 welcome credit.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0173",
+    "text": "Today only: buy one, get one half-price on all sunglasses.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0174",
+    "text": "New job matches await! Senior sales roles paying up to $85k. Apply now.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0175",
+    "text": "Upgrade your workspace: standing desks are 25% off until Friday.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0176",
+    "text": "Learn coding in 12 weeks with a career mentor. Your first lesson is on us.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0177",
+    "text": "The mattress you viewed just dropped to $449. This price won't last.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0178",
+    "text": "Your free sample is ready! Claim your travel-size shampoo at any location.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0179",
+    "text": "Book direct and save 10% plus get a free breakfast at Harbor Hotel.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0180",
+    "text": "Open for you: a limited-time 0% APR offer on balance transfers. Apply today.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0181",
+    "text": "Selling fast: tickets for the summer festival are 20% off for the next 24 hours.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0182",
+    "text": "Your coffee subscription is 25% off this week. Skip or cancel anytime.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0183",
+    "text": "Refer a friend to Earnly and you'll both get $10 when they make their first purchase.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0184",
+    "text": "Hair appointment opening at 3pm today — book now and get a free conditioning treatment.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0185",
+    "text": "Our biggest clearance yet: extra 50% off the last sizes. Shop now.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0186",
+    "text": "Calling all members: double points on every purchase this weekend only.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0187",
+    "text": "Your favorite trail shoes have been restocked. Free shipping on orders over $50.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0188",
+    "text": "Unlock our premium templates: 50% off Pro plans for the first 1,000 sign-ups.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0189",
+    "text": "Final hours! Your 20% discount expires at midnight. Don't miss out.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0190",
+    "text": "Get 3 months of MusicLite for $1 and keep listening for free after your trial.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0191",
+    "text": "Join the Spring Beauty Event — free mini facial with any $40 purchase this Saturday.",
+    "label": 1,
+    "category": "locked_ad_en",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0192",
+    "text": "【山茶集】春裝限定開賣，全館滿千折百，回T退訂",
+    "label": 1,
+    "category": "locked_ad_minority",
+    "lang": "zh-Hant",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0193",
+    "text": "您的購物車還有商品未結帳，今晚下單現折兩百元",
+    "label": 1,
+    "category": "locked_ad_minority",
+    "lang": "zh-Hant",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0194",
+    "text": "會員生日禮遇已解鎖：本週消費雙倍積分，再送專屬優惠券",
+    "label": 1,
+    "category": "locked_ad_minority",
+    "lang": "zh-Hant",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0195",
+    "text": "【HANAコーヒー】新作の抹茶ラテが登場！本日限定で2杯目が半額です。",
+    "label": 1,
+    "category": "locked_ad_minority",
+    "lang": "ja",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0196",
+    "text": "会員ポイントの有効期限が近づいています。今すぐ特典と交換しましょう！",
+    "label": 1,
+    "category": "locked_ad_minority",
+    "lang": "ja",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0197",
+    "text": "您本次登录的验证码是482713，十分钟内有效，请勿转给任何人。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0198",
+    "text": "【云杉出行】动态验证码620934，用于修改绑定手机号，如非本人请忽略。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0199",
+    "text": "【小满支付】付款验证码：551208。告知他人将导致资金损失。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0200",
+    "text": "注册青柚健身账号的校验码为904316，5分钟内输入有效。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0201",
+    "text": "【城市银行】您的快捷支付验证码是773419，请核对交易金额后输入。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0202",
+    "text": "短信验证码 183072，用于重置鹿角音乐登录密码，2分钟内有效。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0203",
+    "text": "【安心快递】取件验证码 409215，请到驿站出示给工作人员。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0204",
+    "text": "【山茶集】您正在绑定新设备，验证码 662047，有效期3分钟。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0205",
+    "text": "验证码为 840162，您正在进行实名认证，切勿泄露给他人。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0206",
+    "text": "【悦读会员】登录验证码：317508，如非本人操作请及时修改密码。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0207",
+    "text": "您的邮箱验证码是 590274，用于设置新密码，15分钟内有效。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0208",
+    "text": "【蓝鲸出行】司机端登录验证码 246813，请勿通过电话告知陌生人。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0209",
+    "text": "【极智科技】账号安全验证：输入 705318 完成新手机号验证。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0210",
+    "text": "验证码 628904，您正在开通免密支付，请确认系本人操作。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0211",
+    "text": "【橙子英语】您的试听账号验证码为 114820，10分钟内有效。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0212",
+    "text": "取件码 3-2-1507，请于今晚九点前到东门快递柜领取包裹。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0213",
+    "text": "【禾丰生鲜】提货验证码 803615，请出示给门店店员核销订单。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0214",
+    "text": "短信校验码 956201，用于注销账号，24小时内有效，请勿外传。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0215",
+    "text": "【鸿运银行】您正在向收款人尾号6721转账，验证码 338490，金额请核对。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0216",
+    "text": "动态口令 417923 将在5分钟后失效，请勿截图转发。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0217",
+    "text": "您本次找回支付密码的验证码为 740518，如非本人请立即联系客服。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0218",
+    "text": "【星野酒店】会员账号登录校验码 209776，有效期2分钟。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0219",
+    "text": "【安心快递】签收验证码 581043，快递员上门时请当面提供。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0220",
+    "text": "公司邮箱二次验证码 617290，请在登录页面输入。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0221",
+    "text": "【城市银行】申请电子回单的验证码是 895067，请勿向他人透露。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0222",
+    "text": "您的登录短信验证码为 362154，3分钟内有效，请尽快使用。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0223",
+    "text": "【随手记】新设备登录验证码 190837，非本人操作请修改密码。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0224",
+    "text": "【小满支付】注册验证码 425618，5分钟内有效，请勿转发。",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0225",
+    "text": "【城市银行】您尾号3417的储蓄卡于今日10:42支出人民币128.50元，余额5,204.31元。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0226",
+    "text": "【鸿运银行】工资入账8,650.00元，入账账户尾号9026，交易时间12月18日。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0227",
+    "text": "【云杉支付】您尾号6620的信用卡本期账单2,318.75元，到期还款日12月28日。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0228",
+    "text": "您的储蓄卡尾号4415在ATM取现2,000元，手续费0元，余额11,430.50元。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0229",
+    "text": "【城市银行】您尾号3417的账户于15:08收到转账3,200元，对方户名已脱敏。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0230",
+    "text": "信用卡还款提醒：您尾号2208的卡片将于25日自动扣款1,460.20元，请确保余额充足。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0231",
+    "text": "【鸿运银行】您在龙湖路支行的三年期定期存款将于下周一到期，本息合计32,450元。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0232",
+    "text": "【城市银行】您尾号5530的账户发生境外消费39.90美元，已按当日汇率入账。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0233",
+    "text": "您申请的贷款还款计划已生成，首期应还本息1,286元，下次还款日1月10日。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0234",
+    "text": "【小满支付】您已成功转出500元至冯先生，到账时间以对方银行处理为准。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0235",
+    "text": "【鸿运银行】您的借记卡尾号7781在超市消费86.40元，交易类型为快捷支付。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0236",
+    "text": "银行通知：您尾号9026的账户日累计交易额已调整，单日限额20,000元，实时生效。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0237",
+    "text": "【城市银行】您尾号3417的账户扣缴电费214.80元，扣款日期12月20日。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0238",
+    "text": "您的信用卡尾号2208发生退款246.00元，退回原消费商户，预计两个工作日入账。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0239",
+    "text": "【鸿运银行】账户明细查询：本月收入合计12,400元，支出合计7,865.30元。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0240",
+    "text": "【城市银行】您预订的外币现钞已到网点，请携带有效身份证件于三日内领取。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0241",
+    "text": "您尾号4415的储蓄卡密码已重置，如非本人操作请立即致电95588冻结账户。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0242",
+    "text": "【鸿运银行】您的国债到期本息已兑付，合计15,362.50元已转入您尾号9026的账户。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0243",
+    "text": "提醒：您尾号6620的信用卡最低还款额为318.50元，本月账单已出，可在App查看明细。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0244",
+    "text": "【城市银行】您的银行卡在异地登录，已启动安全验证，请查看App消息确认。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0245",
+    "text": "您办理的自动提前还款已生效，尾号2208信用卡将于每月12日扣款。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0246",
+    "text": "【鸿运银行】尾号5530账户收到退款1,090元，交易摘要：培训费退回。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0247",
+    "text": "您尾号7781的借记卡已开通短信通知服务，服务费每月2元，首月减免。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0248",
+    "text": "银行卡年费通知：您尾号3417的储蓄卡本年度年费12元，已从账户扣收。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0249",
+    "text": "【城市银行】大额存单预约成功，起存金额200,000元，利率以办理当日为准。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0250",
+    "text": "您尾号9026的账户今日有一笔转出4,500元，经核实为本人柜台办理，状态正常。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0251",
+    "text": "【鸿运银行】外汇牌价更新提醒：您的到价通知已触发，美元现汇卖出价7.12。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0252",
+    "text": "您的信用卡自动分期计划剩余两期，每期本金600元，下期扣款日12月30日。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0253",
+    "text": "【城市银行】您尾号4415的账户收到保险理赔款2,780元，请留意余额变动。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0254",
+    "text": "银行风险提示：如收到自称客服索要验证码的来电，请通过官方渠道核实。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0255",
+    "text": "【鸿运银行】您的定期一本通存入10,000元，存期一年，到期日2026年12月18日。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0256",
+    "text": "您尾号6620的信用卡已成功设置自动还款，扣款账户为尾号9026储蓄卡。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0257",
+    "text": "【城市银行】您尾号3417的账户在自助设备存款5,000元，已实时到账。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0258",
+    "text": "您本月的公积金已入账2,160元，账户余额为93,420元，可登录政务平台查询。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0259",
+    "text": "【鸿运银行】您的信用卡额度已恢复，可用额度18,500元，感谢按时还款。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0260",
+    "text": "【安心快递】您的包裹已到达东方路驿站，取件码 7812，请凭码领取。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0261",
+    "text": "您的快递已放入丰巢柜，取件码 581622，请于24小时内取走。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0262",
+    "text": "【顺捷速运】快递员小陈正在为您派送，预计今日17:30前送达，请保持电话畅通。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0263",
+    "text": "您的包裹已由前台代收，签收人：物业王师傅，如有疑问请联系站点。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0264",
+    "text": "【安心快递】由于地址信息不完整，您的包裹暂存网点，请致电客服修改。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0265",
+    "text": "快递通知：您的生鲜包裹已到站，全程冷链，请在两小时内取件以免影响品质。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0266",
+    "text": "【顺捷速运】您的退件已揽收，运单号 7731，预计明天下午退回商家。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0267",
+    "text": "您的包裹派送时间已改约至明天上午，快递员将在9点后联系您。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0268",
+    "text": "【安心快递】您的包裹已到达小区东门，请前往取件，营业时间8:00-21:00。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0269",
+    "text": "快递柜提醒：您的包裹存放已超过12小时，请尽快取件，超时可能产生费用。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0270",
+    "text": "【顺捷速运】您寄出的文件已签收，签收时间10:26，签收人：市场部。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0271",
+    "text": "您的快递因天气原因延迟一天派送，预计明天中午到达，敬请谅解。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0272",
+    "text": "【安心快递】您的包裹已到达本市分拨中心，正在安排派送，请耐心等待。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0273",
+    "text": "快递员已将您的家电送至楼下，需要两人搬运，请确认家中有人接收。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0274",
+    "text": "【顺捷速运】您的到付包裹需支付运费18元，可扫码支付后由快递员交付。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0275",
+    "text": "您的包裹因联系电话无人接听未能交付，已放至物业，取件码 9403。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0276",
+    "text": "【安心快递】您预约的上门取件时间为今天14:00-16:00，请提前打包好。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0277",
+    "text": "您的两个包裹已合并存放于同一货架，取件码分别是 3317 和 3318。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0278",
+    "text": "【顺捷速运】您的包裹已退回仓库，原因是收件地址查无此人，请联系寄件方。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0279",
+    "text": "快递到达提醒：母婴用品包裹已到驿站，请携带取件码 6021 领取。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0280",
+    "text": "【安心快递】您的包裹外包装破损，请当面验货后再签收，如有问题联系客服。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0281",
+    "text": "您的包裹已交邮政代投，预计两日内送达，可在小程序查看配送进度。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0282",
+    "text": "【顺捷速运】您有1件快递待取，驿站地址：和平街16号，营业至21:30。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0283",
+    "text": "您的快递已放至门卫室，登记编号 114，请凭手机尾号领取。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0284",
+    "text": "明天上午10点的项目周会改到3号会议室，请提前准备进度更新。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0285",
+    "text": "【日程提醒】今天15:30与李医生的复诊预约，请提前十分钟到前台登记。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0286",
+    "text": "下周三下午两点产品评审，地点线上会议室，链接已发到群公告。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0287",
+    "text": "提醒：您预约的牙科洁牙在周五9:20，如需改期请提前一天联系诊所。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0288",
+    "text": "【日历】周六上午9点孩子家长会，地点实验楼二层报告厅，请准时参加。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0289",
+    "text": "您的高铁票已改签至明天14:25的G608次，请到南进站口候车。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0290",
+    "text": "今晚八点线上家长会，班主任会说明期末安排，请提前十分钟进入会议。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0291",
+    "text": "【提醒】12月24日下午4点前提交年度总结初稿，逾期需向部门说明。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0292",
+    "text": "明天下午的面试改到15:30，候选人与面试官时间已确认。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0293",
+    "text": "【日程】周一至周三出差苏州，周二上午客户拜访，周三下午返程。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0294",
+    "text": "您预约的体检在本周四早上7:30，请空腹前往体检中心三楼。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0295",
+    "text": "团队例会本周提前到周四上午9点，会议室不变，议程已更新。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0296",
+    "text": "【日历提醒】明天中午12点公积金中心业务办理，请带好身份证原件。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0297",
+    "text": "您购票的脱口秀演出改期至下月8日晚七点半，原票依然有效。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0298",
+    "text": "周五下午四点前请完成安全培训考试，入口在内部学习平台。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0299",
+    "text": "【提醒】今晚18:30小区停水检修，预计两小时后恢复，请提前储水。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0300",
+    "text": "您预约的宠物疫苗接种在周六10:00，请带上免疫本。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0301",
+    "text": "部门团建定在下周四下午，地点改到西山公园东门集合，班车15:30发车。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0302",
+    "text": "【日程提醒】明天上午9:30与供应商开对账会，会议室302，请带好对账单。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0303",
+    "text": "您的驾照科目二考试预约成功，时间为12月26日上午8:30，地点车管所考场。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0304",
+    "text": "本周五中午12:30读书会分享《原则》，地点二楼茶水间，欢迎参加。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0305",
+    "text": "【日历】12月31日晚8点线上跨年活动，家庭群视频，别忘了开摄像头。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0306",
+    "text": "提醒：今天下午3点前把设计稿发给客户确认，他们四点要开内部会。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0307",
+    "text": "明天上午的航班9:05起飞，请于7:00前到达机场办理值机。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0308",
+    "text": "【提醒】周二晚上7点健身房团课取消，顺延至周四同一时间。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0309",
+    "text": "您的护照办理预约时间是明天下午2:00-3:00，地点出入境大厅C区。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0310",
+    "text": "【日历提醒】周日上午10点社区义诊，医生坐诊到12点，请带好病历。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0311",
+    "text": "下周一上午10点新员工入职培训，地点一楼培训室，请提前填写信息表。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0312",
+    "text": "提醒：周五晚19:00电影开场，提前20分钟取票，座位在7排。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0313",
+    "text": "本周六下午三点搬家，师傅会提前半小时到，麻烦把电梯预留好。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0314",
+    "text": "下午的版本评审推迟半小时，请在3点半前把演示环境重新部署好。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0315",
+    "text": "客户希望把首页主色改成深蓝，按钮圆角和字号保持原样，明天给一版。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0316",
+    "text": "【内部通知】本周五18:00前提交季度绩效自评，系统会自动保存草稿。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0317",
+    "text": "这个季度的广告投放预算还剩4.2万，大家先提下个月的重点渠道。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0318",
+    "text": "竞品分析报告我改到第三版了，结论部分请王姐帮忙把一下关。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0319",
+    "text": "代码合并前记得补单测，CI上那个超时用例我今晚来处理。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0320",
+    "text": "客户反馈登录页在安卓低版本上有白屏，能帮忙复现一下吗？",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0321",
+    "text": "下周的部门例会我请假，周报麻烦帮我带到会上，谢谢。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0322",
+    "text": "合同里的付款节点法务说要做调整，改成验收后15个工作日。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0323",
+    "text": "【HR通知】公积金基数调整材料请于周三前交到人事部，逾期顺延一月办理。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0324",
+    "text": "今晚发布窗口23:00开始，值班同事请提前检查回滚脚本和监控面板。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0325",
+    "text": "老板让把活动页的转化数据拉一下，主要看注册完成率和次日留存。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0326",
+    "text": "这次投放的素材点击率比上周低了0.8个点，我们一起分析下标题问题。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0327",
+    "text": "客户这边确认了，报价单去掉培训费那一项，合同金额调整为12.8万。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0328",
+    "text": "新的需求评审安排在周三下午，产品文档我上午发到项目群里。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0329",
+    "text": "【提醒】月度报销单据请在本月28日前提交财务，过期需下月重提。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0330",
+    "text": "服务器告警已经处理，是磁盘写入日志占满了，扩容后恢复。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0331",
+    "text": "张工，测试环境的数据库账号能发我一下吗？我要跑一遍迁移脚本。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0332",
+    "text": "设计规范文档更新了，按钮的禁用态颜色改了，开发同学请同步。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0333",
+    "text": "明天的客户演示由李敏主讲，我负责记录问题，麻烦提前发我演示稿。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0334",
+    "text": "这个月团队招聘的HC批下来了，先开一个后端一个测试岗位。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0335",
+    "text": "预算表里市场费用和差旅费都按实际发生额填，不用做分摊。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0336",
+    "text": "周会上提到的知识库整理，我来负责接口文档部分，周三前完成初稿。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0337",
+    "text": "【通知】下周三办公楼消防演练，下午3点开始，请各部门听从引导。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0338",
+    "text": "客户要求把交付时间提前两周，需要确认下测试资源够不够。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0339",
+    "text": "小王，上季度的销售提成表发你邮箱了，核对后明天找财务确认。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0340",
+    "text": "接口返回字段有变更，前端同事注意一下，旧版本本周五下线。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0341",
+    "text": "今天的站会改成异步，各自在文档里更新昨日完成和今日计划。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0342",
+    "text": "合同盖章件已经寄出，快递单号在OA里，预计周二到对方公司。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0343",
+    "text": "【人事】新同事陈晨周一入职，工位安排在四楼靠窗，请IT提前准备设备。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0344",
+    "text": "客户对报价没有异议，让咱们把交付清单再细化一下。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0345",
+    "text": "昨天线上故障的复盘会定在明天上午，负责人提前准备时间线。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0346",
+    "text": "这个活动的海报尺寸需要改成一比一，文案不变，今晚能出图吗？",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0347",
+    "text": "运营同学说优惠券接口返回得有点慢，排查看上去像数据库索引的问题。",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0348",
+    "text": "周末要不要来我家吃火锅？我买了新的鸳鸯锅，你带点青菜就行。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0349",
+    "text": "刚刚在地铁口看到一只超可爱的橘猫，一直跟着人走，差点想抱回家。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0350",
+    "text": "我妈让我问你，国庆回不回来吃饭，她说给你做你爱吃的糖醋排骨。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0351",
+    "text": "诶，你上次推荐的那家面馆叫什么名字来着？我找半天没找到。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0352",
+    "text": "明天早上能顺路捎我一段吗？我的车送去保养了，八点前到你楼下。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0353",
+    "text": "昨晚的球赛你看了吗？最后那个三分也太离谱了！",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0354",
+    "text": "我最近在学做面包，第一次烤出来像石头，第二次终于能吃了哈哈。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0355",
+    "text": "你快递到了放门口了，我帮你拿进屋了，回来记得开箱。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0356",
+    "text": "听说你中奖了？运气也太好了吧，这不得请我们喝奶茶！",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0357",
+    "text": "恭喜中奖！你手气一直可以，记得发个小红包庆祝一下。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0358",
+    "text": "恭喜恭喜，抽中那个蓝牙音箱了？请客请客，别装没看见。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0359",
+    "text": "真的假的，你居然刮刮乐中奖了，晚上必须搓一顿。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0360",
+    "text": "我妈说她在超市抽奖中了一袋米，开心得不行，非要给我送过来。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0361",
+    "text": "你年会抽到什么了？我啥也没中，就一盒坚果。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0362",
+    "text": "昨天填了个问卷居然中了杯咖啡，明天请你喝。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0363",
+    "text": "表姐孩子满月，周日中午在老家办酒，你有空一起去吗？",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0364",
+    "text": "最近那个剧你追了吗？我看到第六集，男主终于说实话了。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0365",
+    "text": "帮我看看我这条朋友圈文案行不行，总觉得哪里怪怪的。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0366",
+    "text": "我今天炖了排骨汤，太多了喝不完，要不你下班过来盛一碗？",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0367",
+    "text": "下午下雨，记得带伞，我这边已经阴沉一下午了。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0368",
+    "text": "你那个旧键盘还要吗？不要的话我拿回去给我弟用。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0369",
+    "text": "唉，最近天天收到贷款推广短信，烦死了，我压根没借过钱。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0370",
+    "text": "我手机现在开屏全是广告，点跳过还点进购物页面，服了。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0371",
+    "text": "刚才看视频弹出来一个卖课广告，老师讲得跟传销似的。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0372",
+    "text": "我妈老在直播间买一堆没用的东西，怎么劝都劝不住。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0373",
+    "text": "地铁站那个新开的奶茶店排了半小时，味道就那样吧。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0374",
+    "text": "今天去公园散步，桂花开了，一路都是香味。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0375",
+    "text": "我猫又把纸巾抓得满地都是，刚收拾完又开始了。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0376",
+    "text": "我爸学会用手机买菜了，今天还炫耀说比菜市场便宜两块钱。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0377",
+    "text": "上次你借我的雨伞一直忘了还，明天带给你。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0378",
+    "text": "你能帮我看看这段英文简历吗？我总觉得语法有点别扭。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0379",
+    "text": "楼下健身房又开始发传单了，路过都躲着走。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0380",
+    "text": "记得周五交房租啊，我等会儿把水电费也算一下发你。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0381",
+    "text": "奶奶生日你想送什么？我想给她买双软底鞋，走路舒服。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0382",
+    "text": "刚才差点在地铁上坐过站，还好旁边阿姨提醒我。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0383",
+    "text": "我在拼团买水果，还差一个人，你要不要一起？就是普通拼单。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0384",
+    "text": "今天加班到九点，公司楼下那家炒饭都卖完了。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0385",
+    "text": "表弟考上大学了，家里周末摆两桌，你来不来？",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0386",
+    "text": "刚看完电影回来，结尾有点仓促，不过整体还不错。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0387",
+    "text": "你家的多肉怎么养那么好？我那盆又快不行了。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0388",
+    "text": "早上路过那家新开的早点铺，豆浆挺浓的，下次一起。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0389",
+    "text": "我的会员快到期了，在纠结要不要续，感觉最近用得少。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0390",
+    "text": "今天心情不好，能陪我聊会儿吗？不想说大道理，就想有人听着。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0391",
+    "text": "我打算下个月搬新家了，到时候来帮忙呗，管饭。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0392",
+    "text": "刚才老板在群里说周五下午出去团建，你去吗？",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0393",
+    "text": "你记得关好门窗，今晚要降温到零下了。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0394",
+    "text": "这周追的综艺停更了，好无聊啊，有什么推荐的吗？",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0395",
+    "text": "我女儿今天第一次自己系鞋带，回来一直跟我显摆。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0396",
+    "text": "生日快乐！蛋糕我订好了，晚上七点老地方见。",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0397",
+    "text": "【安心快递】您的订单已从杭州仓发出，预计明日送达，可在App查看物流。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0398",
+    "text": "您的退款申请已通过，货款将按原支付方式退回，预计3个工作日到账。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0399",
+    "text": "【蓝鲸出行】司机已接单，车牌尾号9K2，预计6分钟后到达上车点。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0400",
+    "text": "您预约的空调安装师傅将于今天下午2点上门，请保持电话畅通。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0401",
+    "text": "【星野酒店】您的入住订单已确认，前台办理时请出示身份证和订单号。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0402",
+    "text": "您的售后服务单已完成维修，工程师更换了电源模块，保修期重新计算。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0403",
+    "text": "【城市水务】因管道检修，东湖小区今晚22:00至明晨6:00暂停供水。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0404",
+    "text": "您的外卖订单已由骑手取餐，预计18:45前送达，请留意电话。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0405",
+    "text": "您的账号已成功注销，所有个人数据将在30天内删除，如需恢复请联系客服。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0406",
+    "text": "【网络服务】您所在区域的宽带故障已修复，如仍无法上网请重启光猫。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0407",
+    "text": "您提交的发票信息有误，请补充税号和开户地址，以便财务重新开具。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0408",
+    "text": "您预约的车辆年检时间为12月23日上午9点，请携带行驶证和交强险副本。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0409",
+    "text": "【橙子英语】您的课程已从周六上午调至周日下午，学习顾问稍后与您确认。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0410",
+    "text": "酒店已为您保留房间至晚上20:00，如需延迟到店请提前告知前台。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0411",
+    "text": "您的会员自动续费已关闭，当前会员权益可用至到期日，期间不会扣款。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0412",
+    "text": "【禾丰生鲜】您的订单缺货2件，已为您安排部分退款，其余商品正常配送。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0413",
+    "text": "您报修的电梯已恢复运行，物业已更换门锁感应器，感谢您的耐心等待。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0414",
+    "text": "您购买的地铁卡已充值成功，金额50元，可在自助机查询余额。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0415",
+    "text": "【蓝鲸出行】您的行程已结束，本次费用已自动从预授权中扣除，明细见订单页。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0416",
+    "text": "您的挂号订单已取消，挂号费将原路退回，预计1到3个工作日到账。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0417",
+    "text": "【安心快递】快递员与您约定明天上午9点再次上门派送，请确认家中有人。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0418",
+    "text": "您预约的图书馆研读间已确认，时间周日下午2点到6点，房间号401。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0419",
+    "text": "您的手机卡补办申请已受理，请携带身份证到营业厅领取新卡。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0420",
+    "text": "【小满支付】您的提现申请已处理，到账银行卡尾号9026，请查收。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0421",
+    "text": "您参加的活动因场地维修延期，名额保留，具体日期后续短信通知。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0422",
+    "text": "您的宽带套餐已从169元调整为139元，下月账单生效，无需额外操作。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0423",
+    "text": "【星野酒店】退房成功，押金将在3个工作日内原路退回，感谢入住。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0424",
+    "text": "您反映的外卖少送问题已核实，平台将在24小时内退回差额。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0425",
+    "text": "您的燃气表更换预约在周四上午，工作人员会穿工装并出示证件。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0426",
+    "text": "【橙子英语】您预约的模考已安排到12月21日，请提前十分钟登录系统。",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0427",
+    "text": "我领的优惠券怎么用不了？结算页面一直提示不满足门槛。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0428",
+    "text": "订单实付89元，其中优惠券抵扣10元，积分抵扣3元，麻烦帮我核对一下。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0429",
+    "text": "退货以后那个满减优惠怎么算？客服说要按比例扣除，我没看懂。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0430",
+    "text": "双十一你购物车清空了吗？我啥也没买，感觉没啥需要的。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0431",
+    "text": "这句“限时优惠”放标题还是按钮上更合适？客户想今天定稿。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0432",
+    "text": "这次的广告文案太硬了，能不能把“立即抢购”换成温和点的说法？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0433",
+    "text": "客户希望把促销海报的红色改成深蓝，字号再小一号，整体别那么吵。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0434",
+    "text": "上季度投放报表出来了，信息流广告的点击率比搜索高一点。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0435",
+    "text": "我们检测到广告位被恶意点击，技术说要加一层频次限制。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0436",
+    "text": "那个“买一送一”的库存逻辑有bug，会把赠品数量算错，麻烦看下。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0437",
+    "text": "价格标签上的折扣写错了，顾客结账时才发现，店长正在处理。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0438",
+    "text": "我超市会员卡丢了，里面还有不少积分，要怎么补办？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0439",
+    "text": "信用卡积分过期了还能补回来吗？客服电话一直排队。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0440",
+    "text": "公司食堂这个月餐补打到卡里了，不是积分，别弄混了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0441",
+    "text": "健身房会员想退费，合同里写的冷静期到底怎么算？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0442",
+    "text": "你帮我看看这个积分规则，为什么消费了5000只有2000分？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0443",
+    "text": "医院停车免费两小时，记得结账时去服务台盖章。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0444",
+    "text": "社区周六有免费义诊，主要是量血压和测血糖，你要去吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0445",
+    "text": "酒店房费含双早，但机场接送另外收费，预订前注意看条款。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0446",
+    "text": "图书馆的讲座免费开放，不用报名，直接去三楼报告厅就行。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0447",
+    "text": "我们学校这学期课后服务是免费的，只收材料费。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0448",
+    "text": "年会抽奖结果出来了，三等奖是张小满，二等奖是刘工，一等奖空了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0449",
+    "text": "你帮我看看这张彩票中奖没有？我对着号码看了半天。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0450",
+    "text": "昨天买的刮刮乐中了二十块，老板说可以直接换一张。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0451",
+    "text": "婚礼红包一般包多少合适？我跟他是大学室友。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0452",
+    "text": "过年给侄子包红包，我妈说别比去年少，你说包多少好。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0453",
+    "text": "我把这次收的红包都记账了，以后还人情心里有数。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0454",
+    "text": "听说那个秒杀很难抢，你买到了吗？我刷新了十分钟都没进去。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0455",
+    "text": "昨晚整点那个键盘秒杀你抢到了吗？我结账时提示库存不足。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0456",
+    "text": "别信群里说超市要抢购食盐，我刚去看货架上满满的。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0457",
+    "text": "老师让十分钟限时完成这页练习，我第三题还没算完。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0458",
+    "text": "考场附近只允许限时停车二十分钟，记得把挪车电话留在车上。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0459",
+    "text": "周六的答题活动限时开放，题目不难，就是时间有点紧。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0460",
+    "text": "满减凑单到底怎么算才对？我加了两件反而比一件还贵。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0461",
+    "text": "外卖平台显示的立减和店铺满减能一起用吗？我结算时只减了一个。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0462",
+    "text": "刚才超市收银员说这个特价标签只限会员，我退了不买了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0463",
+    "text": "快递我让门卫帮忙领取了，单号发你，你回家记得拆。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0464",
+    "text": "准考证可以领取了，带上报名回执去教务处一楼。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0465",
+    "text": "社保卡换新后要去银行领取，别忘了带身份证。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0466",
+    "text": "这个免费试用装用完了，我想买正装，你们店里有货吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0467",
+    "text": "超市促销员把酸奶堆到过道了，推车都过不去。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0468",
+    "text": "市场监督管理局的人来讲广告法，重点是别用“最”字。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0469",
+    "text": "老师直播讲线性代数时卡住了，声音也断断续续的。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0470",
+    "text": "我昨晚跟着直播学做了一次红烧肉，糖色炒得有点苦。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0471",
+    "text": "群里发的那个抽奖链接是不是骗人的？点进去要填手机号。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0472",
+    "text": "我手机收到一条说中奖的短信，还让我填银行卡，肯定是骗子吧？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0473",
+    "text": "遇到电话说账户异常让我转账的，千万别信，先挂掉打官方电话。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0474",
+    "text": "优惠券页面太乱了，满屏幕都是弹窗，找半天找不到已过期的券。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0475",
+    "text": "我生日都过去半个月了，蛋糕店的生日券怎么还没发到我账户？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0476",
+    "text": "积分还有三天过期了，那我先把能换的换了吧。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0477",
+    "text": "这个“积分到期提醒”是官方发的吗？我点了链接好像不太好使。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0478",
+    "text": "刚才手滑下单了，还没付款，能帮我取消这个订单吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0479",
+    "text": "东西加了购物车但是没付款，为什么库存就被占了？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0480",
+    "text": "取消订阅通知后，我还能收到每月账单邮件吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0481",
+    "text": "孩子说学校要订报纸，这属于自愿订阅还是必须交钱？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0482",
+    "text": "那节编程体验课感觉一般，老师讲得太快了，我不打算报班。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0483",
+    "text": "我试听了两节那个公开课，觉得还行，但时间不凑巧。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0484",
+    "text": "招聘网站上的简历我能看到联系方式，这个是合规的吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0485",
+    "text": "面试官问我为什么离职，我还没想好怎么回答。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0486",
+    "text": "HR说下周把薪资方案发我，让我别着急做决定。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0487",
+    "text": "我们部门有个岗位一直招不到合适的人，简历倒是收了不少。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0488",
+    "text": "房贷是每月20号扣款吗？我怕余额不够影响征信。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0489",
+    "text": "公积金能用来还商业贷款吗？我去窗口问了说手续挺多的。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0490",
+    "text": "最近总有人打电话推销贷款，我直接挂掉还标记了骚扰。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0491",
+    "text": "朋友劝我不要碰年化超过百分之十的产品，说得挺有道理。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0492",
+    "text": "我这周基金又跌了，还是老老实实放着当长期储蓄吧。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0493",
+    "text": "投资书籍里讲的分散配置有道理，但做起来真引发深思。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0494",
+    "text": "医保报销比例是多少？我出院结算时自己付了三千多。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0495",
+    "text": "保险条款里的免赔额是什么意思，能帮我解释一下吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0496",
+    "text": "买的意外险每年自动续保，我今年想改成手动缴费。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0497",
+    "text": "你上次说的那本《免费》看完了吗？我借你的是原版。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0498",
+    "text": "公司停车位不免费，一个月要交三百块，还不一定有位置。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0499",
+    "text": "昨天那个满减活动把系统挤崩了，提交订单页面一直转圈。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0500",
+    "text": "平台上那个“限时秒杀”的计时器好像是假的，刷新后又重置了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0501",
+    "text": "这孩子才五岁就会背“清仓大甩卖”的广告词了，真是哭笑不得。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0502",
+    "text": "楼下超市的促销广播从早放到晚，中午想睡个午觉都难。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0503",
+    "text": "电视里那条“会员专享”的广告重复了五遍，太影响看球了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0504",
+    "text": "我妈说清楚得很，街边免费体检的仪器都是骗人的，别去。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0505",
+    "text": "社区那个旧衣回收箱是公益的，不收费也不给礼品。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0506",
+    "text": "学校义卖的所有收入都会捐给山区小学，现场不搞促销套路。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0507",
+    "text": "我把旧手机以旧换新了，补了八百块差价，新机用着挺顺手。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0508",
+    "text": "装修尾款是验收后付的，合同写得很清楚，别提前给。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0509",
+    "text": "那个开演唱会预售票退票要手续费吗？我行程有冲突。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0510",
+    "text": "买房交的定金能不能退？认购书上写的是“诚意金”，不一样。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0511",
+    "text": "家电补贴政策出来了，鼓励换掉高耗能的老冰箱，不是商家的广告。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0512",
+    "text": "刚那个推广链接是我手滑点开的，手机里就多装了个App，已经卸了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0513",
+    "text": "搜索引擎的竞价排名机制是什么？用户很难分清楚哪些是广告。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0514",
+    "text": "公司新规要求所有软文推广都要标注“广告”两个字。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0515",
+    "text": "昨天的复盘会上，老板说不要把用户提醒发成营销短信。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0516",
+    "text": "推送系统的到达率统计出来了，周五晚上推送失败了好几百条。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0517",
+    "text": "营销短信的退订功能必须保留，接口这块不能偷懒。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0518",
+    "text": "用户投诉我们推送太频繁，产品经理让把频控从每天三条改成一条。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0519",
+    "text": "这个会员体系的等级规则设计得太复杂了，用户根本看不懂。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0520",
+    "text": "优惠券的三套核销规则混在一起，财务对账对了一下午。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0521",
+    "text": "父亲节我给爸买了个按摩仪，他嘴上说浪费钱，其实挺高兴的。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0522",
+    "text": "母亲节那天花店涨价，我提前一周订的，省了四十多块。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0523",
+    "text": "你国庆去哪玩？我打算在家陪爸妈，不凑热闹。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0524",
+    "text": "同事说他老家新开了个商场，周末开业请了舞狮，还挺热闹。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0525",
+    "text": "我刚在楼下便利店买了瓶水，店员多收了一块钱，我提醒后退回来了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0526",
+    "text": "别在群里转那种“转发领奖品”的消息了，管理员会踢人的。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0527",
+    "text": "我同学在商场做活动执行，说周末布展要加班到凌晨。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0528",
+    "text": "元旦搞活动要用的桌牌，我今晚用Word排一下，你帮我看看版式。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0529",
+    "text": "公司年会让我主持抽奖环节，我把主持词写好了，麻烦你参谋参谋。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0530",
+    "text": "小区的跳蚤市场周末开放，我把闲置的台灯和书拿去卖，你来逛逛吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0531",
+    "text": "剧里的女主继承了一家快倒闭的咖啡店，用各种促销办法把它救活了。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0532",
+    "text": "书中写商业社会总想制造需求，但我觉得保持理性消费更重要。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0533",
+    "text": "我表弟在电商公司做活动运营，他说现在满减规则一年比一年复杂。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0534",
+    "text": "深夜刷到一条卖惨带货的视频，评论区说剧情都是编的。",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0535",
+    "text": "你上次说的那个“限时免费”的课程，现在还能看回放吗？",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "zh",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0536",
+    "text": "482913 is your verification code for City Bank online banking. It expires in 5 minutes.",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0537",
+    "text": "Your GreenLeaf login code is 729104. Do not share it with anyone.",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0538",
+    "text": "Use code 551820 to confirm your new payment card. Valid for 10 minutes.",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0539",
+    "text": "Vaultly: 308417 is your two-factor authentication code. If you didn't request it, ignore this message.",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0540",
+    "text": "Your sign-in code for Maple Travel is 194276. This code cannot be reused.",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0541",
+    "text": "628451 is the code to reset your account password. Valid for 3 minutes.",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0542",
+    "text": "Verification code 916302 for your Saffron account registration. Expires in 10 minutes.",
+    "label": 0,
+    "category": "locked_otp",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0543",
+    "text": "City Bank: $42.18 was debited from your checking account ending 5521 at FreshMart on Dec 18.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0544",
+    "text": "Your salary of $3,240.00 has been deposited into account ending 7740.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0545",
+    "text": "Payment of $86.50 to Riverside Energy was scheduled for Dec 22 from account ending 5521.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0546",
+    "text": "Your credit card statement is ready. Balance: $612.40, minimum payment $35, due Jan 8.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0547",
+    "text": "A transfer of $150.00 to account ending 0042 was completed. Reference: TR-99213.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0548",
+    "text": "We received your loan payment of $540.00. Your remaining balance is $8,210.55.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0549",
+    "text": "Your card ending 8890 was used for $19.99 at StreamBox. If this wasn't you, call us.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0550",
+    "text": "Your savings account interest of $18.72 was credited on Dec 1.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0551",
+    "text": "Your rent payment of $1,200.00 to Wells Property was processed successfully.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0552",
+    "text": "Deposit of $260.00 to account ending 7740 is on hold until Dec 21.",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0553",
+    "text": "Your package from Harbor Books arrived at the Eastside pickup point. Pickup code: 4412.",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0554",
+    "text": "Out for delivery: driver Ben will deliver your parcel between 2 and 4 pm today.",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0555",
+    "text": "Your parcel was left with the front desk. Signed for by: M. Chen.",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0556",
+    "text": "We missed you today. Your parcel will be held at the depot for 5 days.",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0557",
+    "text": "Delivery update: your order is delayed by one day due to road closures.",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0558",
+    "text": "Your locker code is 3358. Collect your parcel at the East Gate locker within 24 hours.",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0559",
+    "text": "Team sync moved to 3:00 pm Thursday in Room B. Agenda unchanged.",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0560",
+    "text": "Dentist appointment confirmed for Tuesday at 9:15 am with Dr. Lin.",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0561",
+    "text": "Your train to Bristol departs from Platform 6 at 11:42. Boarding closes 2 minutes before departure.",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0562",
+    "text": "Parent-teacher meeting for Mia is on Wednesday at 4:30 pm in the library.",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0563",
+    "text": "Reminder: submit your expense report by Friday, Dec 27.",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0564",
+    "text": "Your flight BA214 has been rescheduled to 18:05. Check-in opens at 15:05.",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0565",
+    "text": "Vet appointment for Luna is Saturday at 10:00 am. Please bring her vaccination record.",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0566",
+    "text": "Can you review the PR for the checkout page before tomorrow's release?",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0567",
+    "text": "Client wants the headline in sentence case and the logo a bit larger.",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0568",
+    "text": "Let's keep the ads budget at $3k this month and test the newsletter channel.",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0569",
+    "text": "The rollout is paused until QA signs off on the new sign-in flow.",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0570",
+    "text": "Please add the VAT breakdown to the invoice before sending it to finance.",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0571",
+    "text": "Standup is async today — post your updates in the thread.",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0572",
+    "text": "We need two more testers for the beta next week. Can your team spare anyone?",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0573",
+    "text": "Reminder: performance self-reviews are due Thursday at noon.",
+    "label": 0,
+    "category": "locked_work",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0574",
+    "text": "Are you coming over for dinner on Sunday? I'm making lasagna.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0575",
+    "text": "Congrats on winning the raffle! You definitely have to treat us now.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0576",
+    "text": "I got so lucky at the office raffle — won a free lunch voucher, haha.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0577",
+    "text": "My phone keeps showing me ads for shoes I already bought. So annoying.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0578",
+    "text": "Did you see the game last night? What a finish!",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0579",
+    "text": "Can you pick up some milk on your way home? We're out.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0580",
+    "text": "I'm stuck in traffic, might be 20 minutes late. Order without me.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0581",
+    "text": "Thanks for lending me your bike. I'll drop it off tomorrow.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0582",
+    "text": "My mum won a hamper at the supermarket raffle, she's thrilled.",
+    "label": 0,
+    "category": "locked_chat",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0583",
+    "text": "Your order #A8821 has been canceled and the $34.90 refund is on its way.",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0584",
+    "text": "Your repair visit is confirmed for Monday between 8 and 12.",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0585",
+    "text": "Your ticket has been updated and the new QR code is available in the app.",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0586",
+    "text": "Your automatic renewal has been turned off. Your plan stays active until Jan 14.",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0587",
+    "text": "The technician marked your repair as complete. Parts are covered for 90 days.",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0588",
+    "text": "Your support request #55120 has been received. We usually reply within one business day.",
+    "label": 0,
+    "category": "locked_service",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0589",
+    "text": "I tried to use the discount code but the checkout says it has expired. Can you check?",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0590",
+    "text": "The buy-one-get-one offer was applied to the cheaper item, not the one I wanted.",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0591",
+    "text": "Which is better for a landing page: 'limited time' or 'ends soon'? We're A/B testing.",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0592",
+    "text": "Our promo emails had a 12% open rate this week — lower than last month.",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0593",
+    "text": "Do not click links saying you've won a gift card. I got one and it was a phishing attempt.",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0594",
+    "text": "I returned the jacket, so how much of the $15 coupon gets deducted from my refund?",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0595",
+    "text": "The ice cream shop is giving free scoops today for its anniversary. Want to go after work?",
+    "label": 0,
+    "category": "locked_hardneg",
+    "lang": "en",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0596",
+    "text": "【玉山銀行】您的帳戶於12月20日轉出NT$3,200，如有疑問請洽客服。",
+    "label": 0,
+    "category": "locked_bank",
+    "lang": "zh-Hant",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0597",
+    "text": "您預約的牙科門診改至週四上午10:30，請回覆確認。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "zh-Hant",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0598",
+    "text": "您的包裹已放至管理室，取件編號820145。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "zh-Hant",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0599",
+    "text": "明日の会議は10時からに変更になりました。ご確認ください。",
+    "label": 0,
+    "category": "locked_schedule",
+    "lang": "ja",
+    "source": "locked_v5_handwritten"
+  },
+  {
+    "id": "L0600",
+    "text": "ご注文の商品を本日発送しました。追跡番号はメールをご確認ください。",
+    "label": 0,
+    "category": "locked_courier",
+    "lang": "ja",
+    "source": "locked_v5_handwritten"
+  }
+]

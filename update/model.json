@@ -1,0 +1,21 @@
+{
+  "version": "5.0.0",
+  "publishedAt": "2026-12-22T03:16:37Z",
+  "files": {
+    "ad_classifier.onnx": {
+      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.0.0/ad_classifier.onnx",
+      "sha256": "e0e48fdfdf0b040dea922cd5120a6f2efc382a1d7ea36651030bd7f847f87cee",
+      "sizeBytes": 2160544
+    },
+    "vocab.json": {
+      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.0.0/vocab.json",
+      "sha256": "193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75",
+      "sizeBytes": 14457
+    },
+    "model_meta.json": {
+      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.0.0/model_meta.json",
+      "sha256": "86bb5bdb0e58fdc80d6e3e3ba7a1374568515d85269ce93bec824f0d584c2c71",
+      "sizeBytes": 710
+    }
+  }
+}

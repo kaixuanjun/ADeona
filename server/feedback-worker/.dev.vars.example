@@ -1,0 +1,8 @@
+# Copy to .dev.vars for `npx wrangler dev` ONLY. Never commit .dev.vars.
+# Generate a real 32-byte key with: openssl rand -base64 32
+FEEDBACK_AES_KEY=REPLACE_WITH_STANDARD_BASE64_OF_32_RANDOM_BYTES
+# Fine-grained GitHub PAT with Contents: Read and write on the feedback repo.
+GITHUB_TOKEN=REPLACE_WITH_FINE_GRAINED_GITHUB_PAT
+# Optional overrides; defaults are shown.
+FEEDBACK_REPO=kaixuanjun/ADeona
+FEEDBACK_BRANCH=main

@@ -1,0 +1,10 @@
+# ADeona ML pipeline — exact versions used to produce the shipped artifacts
+# Python 3.13 (Windows x64), CPU only.
+#   python -m venv ml/.venv
+#   ml/.venv/Scripts/python.exe -m pip install -r ml/requirements.txt
+# torch: install the CPU wheel (PyPI default on Windows is CPU-only for 2.16.0).
+torch==2.16.0
+numpy==2.5.5
+onnx==1.24.0
+onnxruntime==1.32.0
+protobuf==7.37.1

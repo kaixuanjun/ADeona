@@ -1,0 +1,79 @@
+{
+  "seed": 20241221,
+  "curatedCount": 275,
+  "curatedExactNormalizedInTrain": 0,
+  "curatedExactNormalizedInVal": 0,
+  "curatedExactNormalizedInTest": 0,
+  "generatedValTestInTrain": 0,
+  "generatedTestInVal": 0,
+  "curatedMaxJaccard4Train": 0.5484,
+  "filterThreshold": 0.55,
+  "curatedHeavyOverlapCount_ge_0_8": 0,
+  "curatedMaxJaccard4OnCuratedTest": null,
+  "top10MostSimilar": [
+    {
+      "jaccard4": 0.5484,
+      "text": "链家 你看了好几次的那趟昆明航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "抖音 你看了好几次的那趟成都航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "天猫 你看了好几次的那趟北京航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "抖音 你看了好几次的那趟北京航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "链家 你看了好几次的那趟南京航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "自如 你看了好几次的那趟天津航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "慕思 你看了好几次的那趟昆明航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "自如 你看了好几次的那趟青岛航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "美团 你看了好几次的那趟北京航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    },
+    {
+      "jaccard4": 0.5484,
+      "text": "自如 你看了好几次的那趟郑州航班，今天有了更合适的时间。",
+      "category": "hard_positive"
+    }
+  ],
+  "templateOverlap": {
+    "train_val": 0,
+    "train_test": 1,
+    "val_test": 0,
+    "examples": [
+      "{title}{hook}：{prod}仅需{price}元，{cta}"
+    ]
+  },
+  "templateSplitCounts": {
+    "train": 496,
+    "val": 159,
+    "test": 159
+  },
+  "note": "Generated rows never equal a curated test row; train rows stay below the 4-gram Jaccard filter against curated test texts."
+}

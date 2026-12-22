@@ -1,0 +1,228 @@
+name: Release Client APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version name; leave blank to read app/build.gradle.kts. A supplied value must match that versionName."
+        required: false
+        default: ""
+        type: string
+      notes:
+        description: "Release notes (also written to update/client.json). Leave blank for a default."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-client
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish client release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION_INPUT: ${{ inputs.version }}
+      NOTES_INPUT: ${{ inputs.notes }}
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve versions from Gradle
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*$/\1/p' app/build.gradle.kts | head -n 1)"
+
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Could not read versionName/versionCode from app/build.gradle.kts" >&2
+            exit 1
+          fi
+          if ! [[ "$VERSION_NAME" =~ ^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$ ]]; then
+            echo "::error::Unsupported versionName: $VERSION_NAME" >&2
+            exit 1
+          fi
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Unsupported versionCode: $VERSION_CODE" >&2
+            exit 1
+          fi
+
+          REQUESTED="${VERSION_INPUT#v}"
+          if [ -n "$REQUESTED" ] && [ "$REQUESTED" != "$VERSION_NAME" ]; then
+            echo "::error::version input ($REQUESTED) does not match app/build.gradle.kts versionName ($VERSION_NAME). Bump the Gradle version first." >&2
+            exit 1
+          fi
+
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=client-v$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_name=ADeona-v$VERSION_NAME.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Stage APK and compute checksum
+        id: package
+        shell: bash
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          SRC="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -s "$SRC" ]; then
+            echo "::error::Expected APK not found at $SRC" >&2
+            exit 1
+          fi
+          mkdir -p dist/release
+          APK_PATH="dist/release/$APK_NAME"
+          cp "$SRC" "$APK_PATH"
+          SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          SIZE_BYTES="$(stat -c '%s' "$APK_PATH")"
+
+          if [ -z "$(printf '%s' "$NOTES_INPUT" | tr -d '[:space:]')" ]; then
+            NOTES="ADeona v$VERSION_NAME"
+          else
+            NOTES="$NOTES_INPUT"
+          fi
+          printf '%s' "$NOTES" > dist/release/release-notes.txt
+
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          echo "notes_path=dist/release/release-notes.txt" >> "$GITHUB_OUTPUT"
+
+      - name: Generate update/client.json
+        shell: bash
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          TAG: ${{ steps.version.outputs.tag }}
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
+          SHA256: ${{ steps.package.outputs.sha256 }}
+          SIZE_BYTES: ${{ steps.package.outputs.size_bytes }}
+          NOTES_PATH: ${{ steps.package.outputs.notes_path }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          version_name = os.environ["VERSION_NAME"]
+          version_code = int(os.environ["VERSION_CODE"])
+          tag = os.environ["TAG"]
+          apk_name = os.environ["APK_NAME"]
+          sha256 = os.environ["SHA256"].lower()
+          size_bytes = int(os.environ["SIZE_BYTES"])
+          notes = Path(os.environ["NOTES_PATH"]).read_text(encoding="utf-8").strip()
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          manifest_path = Path("update/client.json")
+          old = None
+          if manifest_path.exists():
+              try:
+                  old = json.loads(manifest_path.read_text(encoding="utf-8"))
+              except (OSError, ValueError) as exc:
+                  raise SystemExit(f"Cannot parse existing update/client.json: {exc}")
+          if isinstance(old, dict) and isinstance(old.get("versionCode"), int):
+              old_code = old["versionCode"]
+              old_sha = str(old.get("sha256", "")).lower()
+              if version_code < old_code:
+                  raise SystemExit(
+                      f"Refusing downgrade: built versionCode {version_code} is below published {old_code}."
+                  )
+              if version_code == old_code and old_sha and old_sha != sha256:
+                  raise SystemExit(
+                      "Refusing to replace a published APK with the same versionCode but a different sha256. "
+                      "Bump versionCode/versionName in app/build.gradle.kts."
+                  )
+
+          manifest = {
+              "versionCode": version_code,
+              "versionName": version_name,
+              "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/{apk_name}",
+              "sha256": sha256,
+              "sizeBytes": size_bytes,
+              "notes": notes,
+              "publishedAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+          }
+          manifest_path.parent.mkdir(parents=True, exist_ok=True)
+          rendered = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+          manifest_path.write_text(rendered, encoding="utf-8", newline="\n")
+          print(rendered)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("### update/client.json\n\n```json\n" + rendered + "```\n")
+          PY
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          TAG: ${{ steps.version.outputs.tag }}
+          APK_PATH: ${{ steps.package.outputs.apk_path }}
+          NOTES_PATH: ${{ steps.package.outputs.notes_path }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "ADeona v$VERSION_NAME" --notes-file "$NOTES_PATH"
+            gh release upload "$TAG" "$APK_PATH" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --target "$(git rev-parse HEAD)" \
+              --title "ADeona v$VERSION_NAME" \
+              --notes-file "$NOTES_PATH"
+          fi
+
+      - name: Commit and push update/client.json
+        shell: bash
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update/client.json
+          if git diff --cached --quiet; then
+            echo "update/client.json is unchanged."
+            exit 0
+          fi
+          git commit -m "chore(release): publish client manifest for v${VERSION_NAME} [skip ci]"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main

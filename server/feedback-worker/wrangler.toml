@@ -1,0 +1,18 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "adeona-feedback"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# 运行时 secrets（不要写进该文件）：
+#   npx wrangler secret put GITHUB_TOKEN
+#   npx wrangler secret put FEEDBACK_AES_KEY
+#
+# FEEDBACK_REPO / FEEDBACK_BRANCH 是可选的非敏感配置；不设置时分别默认
+# kaixuanjun/ADeona 与 main。可在 Cloudflare Dashboard 配置为 Variables，
+# 或取消下面注释后通过 wrangler.toml 配置。
+# [vars]
+# FEEDBACK_REPO = "kaixuanjun/ADeona"
+# FEEDBACK_BRANCH = "main"
+
+[observability]
+enabled = true

@@ -1,0 +1,791 @@
+# ADeona 独立 QA / 验收报告
+
+> 状态：**最终验收通过 — v4.1@0.79（2026-12-21 23:11 clean APK）**：源模型独立复算 89 PASS / 0 FAIL / 0 WARN；APK 内资产 + 源复算 92 PASS / 0 FAIL / 0 WARN；独立 Gradle 52 tests 全绿；最终模拟器 E2E **21 PASS / 0 FAIL / 0 UNVERIFIED**（1 WARN 为 API34 预期）；QA-14（v3.1 模拟器漏拦）已由 v4.1 修复并端到端复测通过。
+> 验收角色：qa-verify（独立于实现）。写入仅限 `scripts/qa/**`、`docs/QA_REPORT.md`、`app/src/androidTest/**`、`app/src/test/java/com/adeona/app/qa/**`，未修改生产代码、Gradle、Manifest。
+> 后续迭代（最终 APK 2026-12-22 01:15:21，`01DE11BE…3A77FC`）：常驻防护与漏拦导出验收通过；QA-G01 已关闭，QA-G02（SAF 导出实际文件名追加 `.txt`）已由 MIME 修复并在最终 APK 复测关闭。详见 §12 与 `scripts/qa/artifacts/feature_v2/report.md`。
+
+## 0. 结论摘要（最终，2026-12-21 23:15 +08:00）
+
+| 项目 | 结论 | 证据 |
+|---|---|---|
+| 模型资产完整性 / ONNX 契约（v4.1 fp32，阈值 0.79，275 条） | PASS（vocab 1,249 tokens 在契约推荐 1000–3000 内；opset 17；输入 `input_ids` INT64[1,160]，输出 `logits` FLOAT[1,2]；无 int8 计算算子；meta 自洽） | `model_verify_v10_v41_source.json` |
+| 模型独立复算指标与 `model_meta.metrics` 一致性 | PASS（8 项全部在 5e-4 容差内，实际差值 <5e-7） | `model_verify_v10_v41_source.json` |
+| 模型质量验收（275 条 @0.79：recall≥0.85、FPR≤0.05） | **PASS：TP105 / FP2 / TN160 / FN8；accuracy 0.963636、precision 0.981308、recall 0.929204、F1 0.954545、FPR 0.012346、AUC 0.998307** | `model_verify_v10_v41_source.json` |
+| 原 269 条 curated 回归（v4 增补不改原集） | PASS：TP101 / FP2 / TN158 / FN8，recall 0.926606、FPR 0.0125、F1 0.952830 | `metrics.original_baseline_regression` |
+| 边界用例（13 项） | PASS（空串、超长、URL、长数字、emoji、英文正常、纯数字 OTP、全角、Unicode 数字/空白、广告样例等；正常样本最大 p_ad=.5217 < .79） | `boundary_cases` |
+| 最终 APK 资产一致性（v4.1，23:11:18） | PASS：`--apk` **92 PASS / 0 FAIL / 0 WARN**，APK 内 onnx/vocab/meta 与源**字节级一致** | `model_verify_v11_final_apk_v41.json` |
+| 构建 / 独立 Gradle 单测 | PASS：`--no-daemon testDebugUnitTest --rerun-tasks`，BUILD SUCCESSFUL in 56s，24 tasks executed；7 suites **52 tests / 0 failures / 0 errors / 0 skipped** | `gradle_unit_test_final_v41_rerun.txt` |
+| 最终模拟器端到端（v4.1 APK） | **PASS：21 PASS / 0 FAIL / 0 UNVERIFIED / 1 WARN**（API34 预期） | `scripts/qa/artifacts/emulator_e2e_final_v41/result.json` |
+| 通知拦截 + SQLite + 撤销闭环 | PASS：扫描 5 / 拦截 2；广告 promo p_ad=.997821、coupon p_ad=.940641 均 `BLOCKED`（model_version 1.0.0）；3 条正常通知均保留 4200ms；新增 normal 朋友恭喜中奖也放行 | `db_dump.json`、`db_matches.json`、`logcat.txt` |
+| UI / 默认阈值 / Shizuku 降级 | PASS：设置页显示“当前阈值 0.79”“默认值 0.79”；首页“Shizuku 未安装 / 通知使用权 已连接”；四页导航正常（节点 52/56/68/50）；无 FATAL / fail-open / OrtException | `ui_settings.xml`、`02_settings.png`、`ui_*.xml`、`logcat_app.txt` |
+
+**阻断 / 未关闭项：无（最终验收范围内）。**
+
+1. **历史阻断已全部关闭**：QA-01 正则崩溃、QA-02 int8 `ConvInteger`、QA-03 v1 召回不足、QA-04 fp32 meta 失配、QA-05 旧 APK meta、QA-11/v2 数据分布、QA-12/v2 边界、QA-14/v3.1 模拟器漏拦均修复并复测。
+2. **残余风险（非阻断）**：模型 FN=8（hard_positive 5 条、english_ad 3 条）；hard_positive 召回 30/35、english_ad 17/20。v4.0 曾因召回 .849558 不足 .85 被否决（未打包）；v4.1 采用 275 条（原 269 + 6 条增补）后召回 .929204。v4.1 仍为构造集评测，见 §8。
+3. **未验证范围**：Shizuku 真实授权路径（模拟器无 Shizuku，仅降级 UI/进程存活）；真实第三方 App 通知（探针由 `com.android.shell` 发布）；物理机/其他 ROM；Android 15+ 敏感通知权限；长时保活与性能。
+
+## 1. 环境
+
+| 项 | 值 |
+|---|---|
+| OS | Microsoft Windows 11 专业版 Insider Preview 10.0.28020 |
+| Host | 风纹方尊 |
+| 工作目录 | `C:\Users\Kai_x\Downloads\ADeona` |
+| Java | OpenJDK 21.0.7 LTS (Microsoft) |
+| Gradle | 8.7（`.tools\gradle-8.7\bin\gradle.bat`） |
+| adb | 1.0.41 / 37.0.1-15733141 |
+| Android Emulator | 37.2.12.0 |
+| AVD | `mrr2`（android-34 default x86_64，API 34），headless：`-no-window -no-snapshot -gpu swiftshader_indirect -no-audio`，serial `emulator-5554` |
+| QA Python | 3.13.0；onnx 1.24.0；onnxruntime 1.32.0（CPUExecutionProvider）；numpy 2.5.5（`scripts/qa/.venv`） |
+| 训练 Python | `ml/.venv`，torch 2.16.0+cpu |
+| App ORT | `com.microsoft.onnxruntime:onnxruntime-android:1.18.0` |
+
+### 被测 APK 版本
+
+| 构建时间 | 大小 (B) | SHA256 | 内容 / 结果 |
+|---|---|---|---|
+| 22:01:33 | 68,386,109 | `f0586c092f2e49b2d23dcf6013977ee7d0f5ce7c78b34d6d1683c9c8a73247f4` | int8-dynamic ONNX；Android 加载失败（ConvInteger），fail-open；E2E 16 PASS / 2 FAIL / 1 UNVERIFIED |
+| 22:08:14 | 68,952,664 | `0f4b97742712ccc648e9466a396393cb89990c7c44ed2d154690880f815c4cc9` | 首个 fp32 APK；原始脚本 18 PASS / 0 FAIL / 2 UNVERIFIED（广告在首次轮询前已撤销）；旧 meta（recall 0.385321） |
+| 22:09:57 | 69,015,880 | `ec05518ab38df4dd48ddbcdafe6d63ef45c888de4037437dcc68490d77d9fc4d` | fp32 + 撤销确认；r2b **20 PASS / 0 FAIL / 0 UNVERIFIED**；APK 内 meta 仍为旧 1.0.1（见 P2） |
+| 22:46:40 | 68,972,162 | `8607a02d8ded897e2ce1b64e0e43887671a00dd5c2f449667b67d0b89e4bb591` | v3.1@.79 clean；APK 资产校验 90/0/0；E2E 19 PASS / 1 FAIL（QA-14 ad_coupon 漏拦） |
+| 23:11:18 | **68,974,270** | **`0f4640fd04058c9a0c30cb934c4f115e69e25650d54e9ef7e03a5f2c2accc82a`** | **最终 v4.1@.79 clean**；`verify_model --apk` **92/0/0**；Gradle 52 tests 全绿；E2E **21 PASS / 0 FAIL / 0 UNVERIFIED** |
+| 2026-12-22 00:48:42 | 69,333,551 | `c2e890d05529f0e4210ce8f74a6e5a5d30461af1c9441a977284fe48410be080` | 常驻防护（QA-G01 修复）+ 未拦截列表 / 漏拦文档导出清空；`verify_model --apk` 92/0/0；新功能 E2E 通过；发现低危 QA-G02（SAF 导出文件名追加 `.txt`），由后续 APK 修复；证据见 `scripts/qa/artifacts/feature_v2/` |
+| 2026-12-22 01:15:21 | **69,333,698** | **`01de11be98c7d2b66b38def12b52f240475498b85b47a67347e6ffc2523a77fc`** | **最终后续迭代 APK**：MIME 改为 `application/octet-stream`；`verify_model --apk` 92/0/0；SAF 导出实测落盘 `adeona_missed_20261221_171840.jsonl`（无 `.txt`）、2 行内容一致、pending 清空、新一轮标记通过；无 FATAL；证据见 `scripts/qa/artifacts/feature_v2_g02/` |
+
+更早的无模型预检 APK（21:44 等）仅用于验证 fail-open 与 UI；22:20–23:02 的 v2/v3/v4.0 源资产未作为最终 APK 交付（v4.0 因验证未过被否决，见 §11.2）。最终 APK 快照：`scripts/qa/artifacts/e2e_final_v41/app-debug.apk`（sha256 同上）。
+
+## 2. 可复现命令
+
+```powershell
+# 1) 模型 + APK 独立验证（QA venv；最终 v4.1，默认读 meta 阈值 0.79）
+scripts/qa/.venv/Scripts/python.exe -X utf8 scripts/qa/verify_model.py `
+  --apk scripts/qa/artifacts/e2e_final_v41/app-debug.apk `
+  --json-out scripts/qa/artifacts/model_verify_v11_final_apk_v41.json
+
+# 2) E2E 原句离线探针（ad 需 p_ad>=0.85，normal < 0.79）
+scripts/qa/.venv/Scripts/python.exe -X utf8 scripts/qa/probe_e2e_cases.py
+
+# 3) 模拟器 E2E（emulator-5554 已启动；-NoStart 复用；5 条通知：2 广告 + 3 正常）
+pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
+  -NoStart -Serial emulator-5554 `
+  -Apk scripts/qa/artifacts/e2e_final_v41/app-debug.apk `
+  -OutDir scripts/qa/artifacts/emulator_e2e_final_v41 `
+  -PythonExe scripts/qa/.venv/Scripts/python.exe
+
+# 4) 独立单测（与 lead 协调后单一执行者；强制真正执行，排除 FROM-CACHE）
+.tools\gradle-8.7\bin\gradle.bat --no-daemon testDebugUnitTest --rerun-tasks
+```
+
+相关脚本（均在 QA 写入范围）：
+
+- `scripts/qa/verify_model.py`：资产存在性、ONNX 检查（输入/输出/opset/dtype/shape/量化算子）、SHA256/大小/vocab 一致性、Python 等价归一化+分词+推理、指标与 `model_meta.metrics` 复算（abs 容差 5e-4）、阈值扫描、边界用例、泄漏/重复检查、原 269 条回归、`--apk` 包内资产字节级对比；阈值默认从 meta 读取；模型缺失时退出码 2 并列出缺失文件；`--json-out` 输出机器可读结果。
+- `scripts/qa/probe_e2e_cases.py`：独立复算 smoke 原 4 条通知 + 新增 normal“朋友恭喜中奖”句的 p_ad，作为 E2E 探针门禁（ad p_ad≥0.85，normal < meta 阈值）。
+- `scripts/qa/smoke_emulator.ps1`：AVD 启动/复用、`sys.boot_completed`、安装 APK、`pm clear`、通知使用权授权、启动 MainActivity、uiautomator/截图、`cmd notification post` 5 条通知、logcat、`run-as` 拉取 SQLite（含 WAL）解析、Shizuku 降级证据、JSON 报告；广告判定“通知在首次轮询前已撤销且 DB 有对应 BLOCKED 行”，仍存在则 FAIL。
+- `scripts/qa/inspect_db.py`：在设备端用 sqlite3 读取各表行，输出 JSON 供 smoke 脚本关联。
+
+> 说明：§3–§8 保留 v1-fp32 / v3.1 早期阶段完整记录（含当时失败项与修复过程）；§9 为 v2，§10 为 v3/v3.1，§11 为最终 APK/单测/E2E 与 v4.1 验收结论。当前最终结论以 §0 与 §11.2 为准。
+
+## 3. 模型独立验证（v1-fp32，meta 22:09:42 更新后）
+
+结果文件：`scripts/qa/artifacts/model_verify_v3.json`、`scripts/qa/artifacts/model_verify_v3_stdout.txt`。
+整体：**PASS 83 / FAIL 1 / WARN 1**；唯一 FAIL 为 `acceptance_recall_ge_0.85@0.78`。
+
+### 3.1 资产与 ONNX 契约
+
+| 项 | 实测 | 判定 |
+|---|---|---|
+| `ad_classifier.onnx` | 824,722 B，SHA256 `c16126eb71367e0bfe94480955b582b07e53d4e61c305e87408cf8584afb7b5f`，与 meta 一致 | PASS |
+| 资产总大小 | 0.799 MiB（目标 <4 MiB；ONNX 0.787 MiB <3 MiB） | PASS |
+| `vocab.json` | 11,771 B，1072 tokens，唯一，固定 token `['<pad>','<unk>','<url>','<num>']`，maxLength=160 与 meta 一致 | PASS |
+| `model_meta.json`（源） | 707 B；version 1.0.0；quantization=fp32；name=AdeonaTinyCNN；embeddingDim=64；threshold=0.78；labels=[normal, ad] | PASS |
+| ONNX checker / opset | onnx.checker 通过；ai.onnx opset 17（<=17） | PASS |
+| 输入 | `input_ids`，INT64，`[1,160]` | PASS |
+| 输出 | `logits`，FLOAT，`[1,2]` | PASS |
+| 量化算子 | 无 `ConvInteger`/`MatMulInteger` 等 int8 计算算子（纯 fp32 图） | PASS（Android 实测见 §4） |
+| 推理后端 | onnxruntime 1.32.0 CPUExecutionProvider，269 条全部成功、0 error | PASS |
+| vocabSize | 1072（契约推荐 3500–6000，非硬性） | WARN |
+
+### 3.2 复算方法（与 docs/CONTRACTS.md 1.4 对应的 Python 等价实现）
+
+- 文本：Unicode NFKC → 小写 → 连续空白/Unicode 空白折叠为单空格并 strip。
+- 归一化后匹配 URL（`(?i)\b(?:https?://|www\.)[^\s]+`）→ `<url>`；连续 ≥4 个 Unicode 数字 → `<num>`；正则替换在 Python 中按空白切分后用 `re.sub` 实现与 Kotlin 等价（分词边界差异已在 19 项边界断言中覆盖）。
+- 其余逐 Unicode code point 查 vocab（缺失 → `<unk>`），最大 160，`<pad>` 补足到 160；输入 shape `[1,160]` INT64。
+- 概率：`softmax(logits)[1]`，阈值取 `model_meta.threshold=0.78`；混淆矩阵正类=广告（label=1）。
+- 指标容差：`model_meta.metrics` 通常保留 6 位小数，绝对容差 `5e-4`；超出即判不一致。AUC 用秩和法（Mann-Whitney）独立计算。
+
+边界用例全部 PASS（19 项断言）：空串（p_ad=0.5177 判正常）、超长（截断 160 且补齐）、仅 URL（→`<url>`）、长数字（→`<num>`）、emoji（逐 code point `<unk>`）、英文正常文本（逐字符，p_ad=0.4188 判正常）、纯数字验证码（→`<num>` 后 0.5177 判正常）、空白/符号、全角拉丁（NFKC 后转小写）、CJK 紧邻 URL、阿拉伯-印度数字、NEL 空白等；广告短信样例 p_ad=0.9829 判广告。
+
+### 3.3 真实指标 @ 0.78（269 条：160 正常 / 109 广告）
+
+| 指标 | 独立复算 | model_meta 声明 | 差值 | 容差 5e-4 |
+|---|---|---|---|---|
+| accuracy | 0.7434944 | 0.743494 | <1e-6 | PASS |
+| precision | 0.9761905 | 0.97619 | <1e-6 | PASS |
+| recall | 0.3761468 | 0.376147 | <1e-6 | PASS |
+| F1 | 0.5430464 | 0.543046 | <1e-6 | PASS |
+| macroF1 | 0.6823759 | 0.682376 | <1e-6 | PASS |
+| FPR | 0.0062500 | 0.00625 | 0 | PASS |
+| FNR | 0.6238532 | 0.623853 | <1e-6 | PASS |
+| AUC | 0.9582569 | 0.958257 | <1e-6 | PASS |
+
+**混淆矩阵（阈值 0.78）**：TP=41，FP=1，TN=159，FN=68。即 109 条广告仅识别出 41 条（漏 68 条），160 条正常仅误判 1 条。
+
+**分类型广告召回（fp32）**：`hard_positive` 2/35、`ad_push` 13/28、`ad_sms` 15/26、`english_ad` 11/20。高置信漏判集中在“携程…早鸟可以订了”“瑞幸…生椰拿铁第二杯”“拼多多…水果店…到货”等无显式促销词但语义为营销的硬正例；唯一误判为 `normal_sms`: “【豆瓣】你关注的小组「都市夜跑」有新回复，点击查看。” p_ad=0.8397（阈值 0.78）。
+
+**阈值扫描（fp32）**
+
+| 阈值 | TP/FP/TN/FN | Precision | Recall | F1 | FPR |
+|---|---|---|---|---|---|
+| 0.22 | 95/13/147/14 | 0.8796 | 0.8716 | 0.8756 | 0.0813 |
+| 0.30 | 88/8/152/21 | 0.9167 | 0.8073 | 0.8585 | 0.0500 |
+| 0.50 | 75/5/155/34 | 0.9375 | 0.6881 | 0.7937 | 0.0313 |
+| 0.78（默认） | 41/1/159/68 | 0.9762 | 0.3761 | 0.5430 | 0.0063 |
+
+说明：在 0.78 下无任何阈值能同时达到 recall>=0.85 与 FPR<=0.05（0.30 时 recall 0.807、FPR 0.050；0.22 时 recall 0.872 但 FPR 0.081）。仅调阈值无法同时满足两项验收；需重训/增强 hard positive 或产品确认放宽 FPR。
+
+### 3.4 数据集质量与泄漏
+
+- `ml/test_cases.json`：269 条，269 唯一文本，13 类齐全；标签 160 normal / 109 ad（满足 ≥80 条与双类要求）。
+- 与训练/验证池的完全重复/包含关系扫描：**0 重叠**（QA 独立脚本，只对 train 侧文件；早期一次 269 误报是扫描把 `ml/curated_test_cases.json`（测试副本）误当训练池，已修正）。
+- 局限：测试集为模板化/手工构造的分布（含 35 hard_positive），非真实设备通知分布；hard_positive 模板化明显，存在过拟合/分布外风险；测试集本身未做对抗改写或跨模板留出评估。
+- 无独立隐藏测试集，所有结论均基于开发方提供的 `test_cases.json`；本报告不假设其代表线上分布。
+
+### 3.5 模型迭代历史（QA 发现）
+
+1. **int8-dynamic v1**（221,963 B，sha `5232c24e…`）：桌面 ORT 1.32 正常，独立复算指标与 meta 一致；但 Android ORT 1.18.0 报 `ORT_NOT_IMPLEMENTED: Could not find an implementation for ConvInteger(10) node '/inner/convs.0/Conv_quant'`，运行时 fail-open，所有通知放行（详见 §4 缺陷 QA-02）。
+2. **fp32 v1**（824,722 B，sha `c16126eb…`，即当前 v3 验证对象）：张量数值与 int8 有轻微差异，TP 42→41，因此 meta 指标必须按 fp32 重算；ai-model 更新前旧 meta 有 6 项指标超出容差；22:09:42 更新后全部一致。
+3. **v2**：待交付。
+
+## 4. 构建与单元测试
+
+- 构建/单测由 lead 统一执行，QA 未并发运行 Gradle（遵守协调要求）。
+- lead 回报：21:49 一次 `testDebugUnitTest assembleDebug` BUILD SUCCESSFUL，**52 tests，0 failures**；22:01、22:08、22:09 重建均回报全绿（含 22:09:57 撤销确认版本）。
+- 本文档不将 lead 回报表述为 QA 独立执行结果；如最终轮 QA 独立复跑，将在本节追加命令原始输出摘要与耗时。
+- 构建命令（由 lead 执行）：`.tools\gradle-8.7\bin\gradle.bat --no-daemon testDebugUnitTest assembleDebug`。
+- 已知构建问题：增量构建后 APK 内 `assets/ai/model_meta.json` 为旧版本（P2，见 §6）；最终构建应 clean 并解包校验三项资产 SHA256 与源一致。
+
+## 5. 模拟器端到端（mrr2 / Android 14 API 34）
+
+### 5.1 脚本流程
+
+1. 检查 `emulator-5554` 在线且 `sys.boot_completed=1`（-NoStart 时复用已启动的 headless mrr2；脚本也支持启动 AVD：`-no-window -no-snapshot -gpu swiftshader_indirect -no-audio`，等待 boot 完成）。
+2. `adb install -r` 安装被测 APK；`pm clear com.adeona.app` 清数据；`cmd notification allow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService` 授权；尝试 `appops set … RECEIVE_SENSITIVE_NOTIFICATIONS allow`。
+3. `am start -W -n com.adeona.app/.MainActivity`，等 6s；`uiautomator dump` + `screencap`；检查首页/四页 Tab 文本。
+4. 用 `adb shell cmd notification post -S bigtext -t '标题' <tag> '正文'` 依次发 4 条通知（2 正常、2 广告），每条约 1.2s 后查 `dumpsys notification --noredact` 是否仍在，广告最多轮询 6s；记录模板/DB。
+5. 点按四个底部 Tab 截图、dump；检查 `FATAL EXCEPTION`、`PatternSyntaxException`、`OrtException`、`模型加载失败`、`fail-open` 等 logcat 关键字。
+6. `run-as com.adeona.app` 复制 `databases/adeona.db{,-wal,-shm}` 到本机，`inspect_db.py` 解析 SQLite 全表；按 title/body 关联测试通知；读取 `shared_prefs`。
+7. 检查 Shizuku 包不存在时的降级 UI 与存活状态。
+8. 广告用例判定（最终规则）：通知在首次轮询前已不在 dumpsys **且** SQLite 有对应 `BLOCKED` 行 → PASS；若通知仍存在（`still_present`）→ FAIL。正常通知需在 dumpsys 中保留 ≥4.2s。
+
+### 5.2 v1-fp32（22:09:57 APK，sha `ec05518a…`）最终结果
+
+证据目录：`scripts/qa/artifacts/emulator_e2e_v1fp32_r2b/`（原始 `r2` 保留：18 PASS / 0 FAIL / 2 UNVERIFIED，仅因广告在首次轮询前已撤销），被测 APK 快照：`scripts/qa/artifacts/e2e_v1fp32_r2/app-debug-fp32-r2.apk`。
+
+**汇总：20 PASS / 0 FAIL / 0 UNVERIFIED（1 WARN：API 34 不支持 `RECEIVE_SENSITIVE_NOTIFICATIONS` AppOp，系统预期，非缺陷）。**
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| APK 安装 / `pm clear` / 通知使用权授权 | PASS | `result.json`：`apk_install`、`listener_granted_settings` PASS |
+| 首页前台 + 关键文本（ADeona/保护中/Shizuku 未安装/通知使用权 已连接） | PASS | `01_home.png`、`ui_home.xml`（52 nodes） |
+| 正常通知 `normal_lunch`（午休提醒） | PASS：dumpsys 中存在，4200ms 后仍 present | `notifications[]` |
+| 正常通知 `normal_otp`（验证码 482913） | PASS：dumpsys 中存在，4200ms 后仍 present | `notifications[]` |
+| 广告 `ad_promo`（限时特惠，含 URL/促销词） | PASS：首次轮询前已撤销（未出现在 dumpsys）；DB `history` id=1 `action=BLOCKED`，package `com.android.shell`，p_ad=0.980881，reason “AI 判定为广告营销 (p=0.98)”，model_version 1.0.1 | `db_matches.json`、`result.json` |
+| 广告 `ad_coupon`（恭喜中奖，回复参与） | PASS：首次轮询前已撤销；DB id=2 `BLOCKED`，p_ad=0.963572，reason “AI 判定为广告营销 (p=0.96)” | `db_matches.json` |
+| 模型加载 / 运行时失败日志 | PASS：logcat 0 条 `模型加载失败`/`模型未就绪`/`fail-open`/`OrtException`/`FATAL EXCEPTION`（注：加载成功时应用无正向日志，依据为无 fail-open 且 DB 出现模型概率与 BLOCKED） | `logcat.txt`、`logcat_app.txt` |
+| 四页 UI 导航 | PASS：实验室 56 nodes、记录 68 nodes、设置 50 nodes、回首页 52 nodes | `02_lab.png`、`02_history.png`、`02_settings.png`、`02_home2.png` 及对应 `ui_*.xml` |
+| 拦截记录页显示 | PASS（目视）：共 2 条拦截记录，显示“恭喜中奖 96%”“限时特惠 98%”、Shell、模型 1.0.1、准确/误拦按钮 | `02_history.png` |
+| Shizuku 不可用降级 | PASS：`moe.shizuku.privileged.api` 未安装；首页显示“Shizuku 未安装/未检测到 Shizuku…”，无崩溃 | `result.json` |
+| SQLite 全表 | PASS：表 `android_metadata,daily_stats,history`；`history` 2 行；正常通知未入库（按设计 `storeAllowedHistory=false`） | `db_dump.json` |
+| AppOp `RECEIVE_SENSITIVE_NOTIFICATIONS` | WARN：`Error: Unknown operation string`（API 34 无此 AppOp，Android 15 才引入；系统预期，不是应用缺陷） | `result.json` |
+
+分类链路说明：`adb shell cmd notification post` 发出的通知包名是 `com.android.shell`，而应用默认监控全部应用，因此 `com.android.shell` 通知被模型分类；DB 中 `package_name=com.android.shell`、`app_label=Shell` 符合此事实，不是缺陷。两条正常通知未出现在 `history` 是因为默认仅记录拦截项（`storeAllowedHistory=false`），其“未被撤销”由 dumpsys 持续存在证明。
+
+### 5.3 历史轮次（缺陷定位证据）
+
+- **无模型预检 APK**（21:44 等，assets/ai 缺失）：应用 fail-open、广告通知全部放行、首页显示模型不可用；发现并推动修复 `PatternSyntaxException` 类正则崩溃（见 QA-01）。证据：`scripts/qa/artifacts/emulator_prebuild_r2/`。
+- **int8 v1 APK**（22:01:33）：`OnnxAdClassifier` 初始化抛 `ORT_NOT_IMPLEMENTED … ConvInteger(10) node '/inner/convs.0/Conv_quant'` → 模型未就绪 fail-open，两条广告均放行；E2E 16 PASS / 2 FAIL / 1 UNVERIFIED（QA-02）。证据：`scripts/qa/artifacts/emulator_e2e_v1/`。
+- **fp32 首版 APK**（22:08:14）：ad 通知撤销过快，旧脚本规则把“首次轮询已不在”判为 UNVERIFIED；DB 已有 2 条 BLOCKED，后改为“通知不再出现 + DB BLOCKED → PASS”。证据：`scripts/qa/artifacts/emulator_e2e_v1fp32/`。
+- **fp32 最新版 APK**（22:09:57，r2b）：最终 20 PASS / 0 FAIL / 0 UNVERIFIED；证据：`scripts/qa/artifacts/emulator_e2e_v1fp32_r2b/`。
+
+### 5.4 截图路径
+
+- `scripts/qa/artifacts/emulator_e2e_v1fp32_r2b/01_home.png`（首页/保护中/Shizuku 未安装/通知使用权已连接）
+- `scripts/qa/artifacts/emulator_e2e_v1fp32_r2b/02_lab.png`（实验室：文本输入、示例、离线判断）
+- `scripts/qa/artifacts/emulator_e2e_v1fp32_r2b/02_history.png`（拦截记录：2 条，96% / 98%）
+- `scripts/qa/artifacts/emulator_e2e_v1fp32_r2b/02_settings.png`（设置：阈值 0.78、监控全部应用、白名单）
+- `scripts/qa/artifacts/emulator_e2e_v1fp32_r2b/02_home2.png`（返回首页）
+- 早期轮次截图各自保留在 `scripts/qa/artifacts/emulator_e2e_v1/`、`emulator_e2e_v1fp32/`、`emulator_prebuild*/`。
+
+## 6. 缺陷 / 观察清单
+
+| ID | 级别 | 状态 | 描述 | 证据 / 负责 |
+|---|---|---|---|---|
+| QA-01 | P0 | 已修复并复测 | 无模型/解析路径下部分通知文本触发 `PatternSyntaxException`（正则转义/数字模式问题）导致应用崩溃/异常初始化；android-core 修复 `NotificationPolicy.kt` 空白正则与 `TextTokenizer.kt` 数字处理 | 无模型预检 r1 `FATAL EXCEPTION`；r2 0 FATAL / 0 PatternSyntaxException；lead 构建 + QA r2 复测 PASS |
+| QA-02 | P0 | 已修复并复测 | int8 ONNX 使用 `ConvInteger(10)`，Android ORT 1.18.0 无此 kernel → 模型加载失败 → fail-open 全部放行 | `emulator_e2e_v1/logcat.txt`；改 fp32 后 r2b 无 OrtException/ fail-open，2 条广告 BLOCKED |
+| QA-03 | P1 | 已关闭（v3） | v1-fp32 默认 0.78 下 recall 0.3761（<0.85）；v2 主指标达标（recall 0.944954 / FPR .05）但 english_normal 边界误判；v3 独立复算 recall 0.917431 / precision 0.990099 / FPR 0.00625 / AUC 0.996846，所有边界通过 | `model_verify_v3.json`、`model_verify_v4.json`、`model_verify_v5_v3.json` |
+| QA-04 | P1 | 已修复 | fp32 模型替换 int8 后 meta 仍沿用 int8 指标（6 项超 5e-4 容差）；22:09:42 重算后 v3 一致 | `model_verify_v2_stdout.txt` vs `model_verify_v3_stdout.txt`；ai-model 负责 |
+| QA-05 | P2 | **CLOSED**（v4.1 clean APK 复验） | 早期增量构建 APK 内 `assets/ai/model_meta.json` 曾落后于源资产（22:09:57 为旧 861B/1.0.1；v3.1 v1.0.1 → v1.0.0 也出现过旧 meta）。最终 v4.1 APK 经 `verify_model.py --apk` 核验三项资产与源字节级一致（onnx 870,034B / vocab 13,714B / meta 709B） | `model_verify_v11_final_apk_v41.json`、`apk_asset_check`；lead 负责 clean 构建 |
+| QA-06 | P3 | CLOSED | v1 的 vocabSize 1072 曾低于旧契约推荐 3500–6000；lead 修订契约为 1000–3000（以语料统计为准），v2 vocabSize=1226、v3 1239 均在区间内，WARN 关闭 | `model_verify_v4.json`、`model_verify_v5_v3.json`；docs/CONTRACTS.md |
+| QA-11 | P1 | 已修复并复验（v3） | v2 训练数据分布问题：train 2,376 条 normal_chat 100% 使用冒号（curated 为空格），`点击查看` 487 条全部 label=1，而 `新增了`/`有新回复`/`New episode` 在 train/val/test 均 0 条；导致 8 条正常 FP 中多条高置信误判。v3 数据已改为冒号/空格混合、`点击查看` 正常样本 261、社交更新正常样本 384；v3 这 8 条 FP 全部消失 | QA 独立统计 `ml/data/*.jsonl` + `model_verify_v4.json` / `model_verify_v5_v3.json` |
+| QA-12 | P1 | 已关闭（v3） | v2 边界 FAIL：english_normal 英文正常句 p_ad=0.8007@0.78；v3 降至 0.1120，边界全过，默认阈值 0.78 保持不变 | `model_verify_v4.json` → `model_verify_v5_v3.json` |
+| QA-13 | P2 | **CLOSED（v4.1）** | v3 唯一 FP 为药房取药提醒（.8562）；v3.1 修掉但出现边际 FP 空调以旧换新（.7842），v3.1@.79 通过阈值排除；v4.1 在 275 条上 FP=2：normal_chat 小猫 .8429、hard_negative 王经理广告投放预算 .7918；均低于 1.0、可通过后续数据增强 | `model_verify_v5_v3.json` / `model_verify_v11_final_apk_v41.json` |
+| QA-14 | P1 | **CLOSED（v4.1，E2E 复测通过）** | v3.1@.79 最终 APK 的 `ad_coupon` 通知（“恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！”）在设备上漏拦：独立复算 p_ad=.588247（title+body），低于 .79；应用已扫描（scanned=4）但判正常，非脚本/运行时错误。v4 增补 6 条（4 ad + 2 normal，原 269 逐条不动），v4.0 因全量 recall=.849558（<.85，TP96/FP0/TN162/FN17）被否决、未打包；v4.1 复算 ad_coupon=.940641 ≥.79、E2E DB `BLOCKED`（p=.9406409859657288），正常朋友恭喜中奖句 .039750 放行 | `emulator_e2e_final_v31/`（FAIL 现场）、`model_verify_v11_final_apk_v41.json`、`probe_e2e_v41_source.json`、`emulator_e2e_final_v41/db_dump.json` |
+| QA-07 | WARN | 预期 | API 34 无 `RECEIVE_SENSITIVE_NOTIFICATIONS` AppOp，设置命令报 Unknown operation；非应用缺陷 | `result.json`；Android 15 才引入该 AppOp |
+| QA-08 | P3 | 已修复（QA 脚本） | smoke 旧规则把“广告在首次轮询前被撤销”误判 UNVERIFIED；已改为“不在 dumpsys + DB BLOCKED → PASS，仍在才 FAIL” | `smoke_emulator.ps1`；r2b 20/0/0 |
+| QA-09 | 观察 | — | 2 条历史记录的 model_version 显示 1.0.1（源于 APK 内旧 meta，见 QA-05）；源 meta 更新后需最终构建确认显示 1.0.0 | `db_matches.json`、`02_history.png` |
+| QA-10 | 观察 | — | 成功加载模型时应用只静默成功、无显式 “loaded” 日志；QA 以无 fail-open + 模型推理结果落库 + BLOCKED 行为间接证明加载成功 | `logcat_app.txt`；建议 android-core 增加一条 info 日志便于运维 |
+
+## 7. 通过 / 失败 / 未验证总览（v1-fp32 阶段）
+
+**通过**
+- 模型资产完整性、ONNX 契约（输入/输出/opset/dtype/shape/无量化算子/大小）、tokenizer 等价性与 19 项边界断言。
+- fp32 指标与 model_meta 8 项一致性；AUC 0.9583、FPR 0.00625。
+- 模拟器安装/启动/授权/四页 UI/正常通知放行/广告通知即拦即撤 + SQLite BLOCKED/无崩溃/Shizuku 降级。
+- QA 脚本可复现、模型缺失时清晰失败（`verify_model.py` 退出码 2）、产物全量证据归档。
+
+**失败**
+- 模型质量验收 `recall>=0.85@0.78`（实际 0.3761）；hard_positive 2/35。属 v1-fp32 权重能力，v2 待复测。
+- （已关闭）int8 Android 运行时 `ConvInteger`；旧 meta 指标不一致；APK 内旧 meta（最终构建需消除）。
+
+**未验证 / 限制**
+- Shizuku 真机授权路径（无 Shizuku 环境的模拟器仅验证了“未安装”降级状态与 UI 文案，未验证授权、受限设置、Shizuku binder 调用、Android 15+ 敏感通知权限）。
+- 真实第三方应用通知与真实用户文本分布（仅 4 条 shell 通知；模型评测集为构造集）。
+- 其他 Android 版本/厂商 ROM/物理机、低内存/后台杀进程/长时保活、电池白名单/自启动路径。
+- 无障碍/通知读取在系统“勿扰/频道被禁/折叠通知”等边界下的行为。
+- 实验室页面交互式离线判断（本次仅验证页面渲染与 Tab 文本，未自动化点击“离线判断”并核对结果展示；模型推理通过通知链路与独立 Python 评测验证）。
+- Gradle 单测未由 QA 独立执行（lead 回报全绿，52 tests / 0 failures）。
+
+## 8. 遗留风险（最终 v4.1）
+
+1. **构造测试集局限**：`ml/test_cases.json` 现 275 条（v4 在末尾增补 4 ad + 2 normal；原 269 条逐条未改），仍为模板化/手工构造分布，非真实设备通知分布；无独立隐藏测试集。`v4.1@0.79` 全量 R=.929204 / FPR=.012346，但不代表线上分布。
+2. **类别不均衡召回**：FN=8，其中 hard_positive 5/35（网易严选 .7654、快手 .6056、拼多多 .7773、京东 .3380、携程早鸟 .6706）、english_ad 3/20（job alerts .5238、Deal of the day .6130、VIP .7881）；hard_positive 召回 30/35、english_ad 17/20，仍是后续增强重点。
+3. **误拦边界**：FP=2（normal_chat 小猫 .8429、hard_negative 广告预算 .7918）；阈值 0.79 对边际样本敏感，阈值调到 0.85 时 R=.8938/FPR=0、0.90 时 R=.8496 略低于验收线。
+4. **泛化 / 过拟合**：QA-14 暴露模型对模板外措辞漏判；v4.1 修复了该 E2E 原句（探针 p_ad=.940641），但训练/评测仍同源风格，真实 App 通知/新广告话术泛化未验证。
+5. **构建一致性**：本次最终 clean APK 已通过包内三项资产字节级校验；资产替换务必先写临时文件再原子替换，避免出现 v4.1 测试中“meta 与 onnx 短暂不同版本”的半写状态。
+6. **运行时证据边界**：`cmd notification post` 以 `com.android.shell` 发布、默认监控全部应用故被分类，无法完全代表第三方 App 的重要性/分组/前台/常驻通知；判定依赖 DB 证据是因为撤销可能在首次 dumpsys 之前发生。
+7. **未验证范围**：Shizuku 真机授权链路（模拟器仅验证“未安装”降级 UI/存活）；Android 15+ 敏感通知权限；其他 ROM/物理机/长时保活/性能与内存峰值；实验室页面交互式离线判断（仅验证渲染/Tab 文本）。
+8. **API34 WARN**：`appops set … RECEIVE_SENSITIVE_NOTIFICATIONS` 返回 `Unknown operation string`（该 AppOp 为 Android 15 引入）；不影响通知使用权监听链路的实际拦截，需在 Android 15+ 镜像补测。
+
+## 9. v2 独立复测记录（历史阶段）
+
+### 9.1 v2 源资产（22:20:08/19 落盘，fp32）
+
+| 文件 | 大小 | SHA256 | 说明 |
+|---|---:|---|---|
+| `ad_classifier.onnx` | 864,146 B | `343fde75234818ecf6bd7b84525f3b6bc44615aef07d4a5c06b375ca93b5622c` | fp32；ONNX checker / opset 17 / 输入 `input_ids` INT64 [1,160] / 输出 `logits` FLOAT [1,2] 均 PASS；无 int8 计算算子 |
+| `vocab.json` | 13,462 B | `7acb161187624892436606105ded85a8ee07a761048d92cbc0f3b262b178d5be` | vocabSize 1226（契约新推荐 1000–3000 内） |
+| `model_meta.json` | 705 B | `31361e38805b2bdd30b16ef0e8cd0fe7f30fc24c6bd2589bd883610aea53f14f` | version 1.0.0；quantization fp32；threshold 0.78；modelSha256/sizeBytes 一致 |
+
+`verify_model.py` v4（源资产，不含 `--apk`）：**84 PASS / 1 FAIL / 0 WARN**（`scripts/qa/artifacts/model_verify_v4.json`）。
+另对旧 APK（22:09:57）执行 `verify_model.py --apk`（`model_verify_v3_apk_stdout.txt`）：APK 内 3 项资产哈希均与当前源不匹配（旧 onnx 824,722B / vocab 11,771B / meta 861B），属预期（APK 尚未含 v2）。
+
+### 9.2 v2 指标 @ 0.78（269 条：160 正常 / 109 广告）
+
+| 指标 | 独立复算 | model_meta 声明 | 差值 | 容差 5e-4 |
+|---|---|---|---|---|
+| accuracy | 0.9479554 | 0.947955 | +3.9e-7 | PASS |
+| precision | 0.9279279 | 0.927928 | -7.2e-8 | PASS |
+| recall | 0.9449541 | 0.944954 | +1.3e-7 | PASS |
+| F1 | 0.9363636 | 0.936364 | -3.6e-7 | PASS |
+| macroF1 | 0.9461692 | 0.946169 | +2.4e-7 | PASS |
+| FPR | 0.0500000 | 0.05 | 0 | PASS |
+| FNR | 0.0550459 | 0.055046 | -1.3e-7 | PASS |
+| AUC | 0.9776376 | 0.977638 | -3.9e-7 | PASS |
+
+混淆矩阵：**TP=103，FP=8，TN=152，FN=6**。分类型广告召回：hard_positive 31/35、ad_push 27/28、ad_sms 26/26、english_ad 19/20。
+
+**阈值扫描（v2）**
+
+| 阈值 | TP/FP/TN/FN | Precision | Recall | F1 | FPR |
+|---|---|---|---|---|---|
+| 0.50 | 107/24/136/2 | 0.8168 | 0.9817 | 0.8917 | 0.1500 |
+| 0.70 | 103/10/150/6 | 0.9115 | 0.9450 | 0.9279 | 0.0625 |
+| 0.78（默认） | 103/8/152/6 | 0.9279 | 0.9450 | 0.9364 | 0.0500 |
+| 0.79（best F1） | 103/7/153/6 | 0.9364 | 0.9450 | 0.9406 | 0.0438 |
+| 0.80 | 101/6/154/8 | 0.9439 | 0.9266 | 0.9352 | 0.0375 |
+| 0.85 | 97/6/154/12 | 0.9417 | 0.8899 | 0.9151 | 0.0375 |
+
+**8 条正常误判 @0.78（高置信异常已定位为数据分布问题，见 QA-11）**
+- normal_chat `妈妈 冰箱里给你留了汤，回来热一下就能喝。` p=.9615；`王老师 孩子最近上课很认真，这次数学小测进步挺大的。` p=.7861
+- normal_sms `【豆瓣】你关注的小组「都市夜跑」有新回复，点击查看。` p=.98；`【知乎】你关注的「机器学习」话题下新增了 3 条回答。` p=.9538
+- normal_schedule `日历 每周三晚上 7 点 瑜伽课，教练临时换成 Lily，课程时间不变。` p=.8556
+- hard_negative `健身房教练 你上次问的年卡现在有活动，老会员推荐可以减 300，不过你确定要办的话我再帮你问。` p=.9242；`王经理 这个季度的广告投放预算砍了 15%，你把投放计划重新排一下。` p=.7969
+- english_normal `Netflix: New episode of Your Show S8E1 is now available to stream.` p=.9083
+
+**6 条广告漏判 @0.78**：hard_positive 快手手工挂面 .6107、携程昆明早鸟 .5356、Uber Eats ramen .2728、Airbnb Kyoto $89 .6051；ad_push 拼多多百亿补贴 iPhone .2841；english_ad Premium $0.99 .6883。
+
+### 9.3 边界用例
+
+19 项断言中 **18 PASS / 1 FAIL**；唯一 FAIL 为 `boundary.label.english_normal`：`Hey, are we still meeting for lunch tomorrow at noon?` p_ad=0.8007 → 判广告（期望正常，阈值 0.78）。其余空串/超长/URL/长数字/emoji/纯数字验证码/CJK 紧邻 URL/全角拉丁等全过。阈值 0.80 时该例 p_ad<0.80，可通过。
+
+### 9.4 数据分布独立统计（QA，22:23）
+
+对 `ml/data/{train,val,test}.jsonl`：
+- train normal_chat 2,376 条 **全部含冒号（：或 :）**；val 236 条、test 237 条同样全部含冒号。curated normal_chat 为 `sender 文本` 空格格式（无冒号），构成格式分布差异。
+- `点击查看`：train 487 条全部 label=1（ad_sms 249 / ad_push 233 / hard_positive 5）；val 52 条、test 52 条也全部 label=1。
+- `新增了`、`有新回复`、`New episode`：train/val/test 均 **0 条**。
+- 结论：v2 的 8 条正常 FP 与上述两个训练分布缺口一致；lead 已让 ai-model 做 v3（不动 curated test）修复格式分布、补社交内容更新 normal 家族与对话式促销 hard negative。
+
+## 10. v3 / v3.1 独立复算记录（历史阶段）
+
+### 10.1 v3 源资产（22:30:36/41 落盘，fp32）
+
+| 文件 | 大小 | SHA256 | 说明 |
+|---|---:|---|---|
+| `ad_classifier.onnx` | 867,474 B | `5d0d9c64701513acc57baa2954b5dcdfe1596737477a6348359901ca0ba70486` | fp32；ONNX checker / opset 17 / 输入 `input_ids` INT64 [1,160] / 输出 `logits` FLOAT [1,2] 全 PASS；无 int8 计算算子 |
+| `vocab.json` | 13,604 B | `cbd2cd1dbab3149e…`（完整值见 `model_verify_v5_v3.json`） | vocabSize 1239（契约推荐 1000–3000 内） |
+| `model_meta.json` | 708 B | `72d4d0eb30c7ddba…`（完整值见 `model_verify_v5_v3.json`） | version 1.0.0；quantization fp32；threshold 0.78；modelSha256/sizeBytes 一致 |
+
+`verify_model.py`（源资产，不含 `--apk`）：**85 PASS / 0 FAIL / 0 WARN，exit 0**（`scripts/qa/artifacts/model_verify_v5_v3.json`、`model_verify_v5_v3_stdout.txt`）。
+
+### 10.2 v3 指标 @ 0.78（269 条：160 正常 / 109 广告）
+
+| 指标 | 独立复算 | model_meta 声明 | 差值 | 容差 5e-4 |
+|---|---|---|---|---|
+| accuracy | 0.9628253 | 0.962825 | +2.8e-7 | PASS |
+| precision | 0.9900990 | 0.990099 | +9.9e-9 | PASS |
+| recall | 0.9174312 | 0.917431 | +1.9e-7 | PASS |
+| F1 | 0.9523810 | 0.952381 | -4.8e-8 | PASS |
+| macroF1 | 0.9609466 | 0.960947 | -4.3e-7 | PASS |
+| FPR | 0.0062500 | 0.00625 | 0 | PASS |
+| FNR | 0.0825688 | 0.082569 | -1.9e-7 | PASS |
+| AUC | 0.9968463 | 0.996846 | +3.3e-7 | PASS |
+
+混淆矩阵：**TP=100，FP=1，TN=159，FN=9**。分类型广告召回：hard_positive 32/35、ad_push 27/28、ad_sms 25/26、english_ad 16/20。
+
+**阈值扫描（v3）**
+
+| 阈值 | TP/FP/TN/FN | Precision | Recall | F1 | FPR |
+|---|---|---|---|---|---|
+| 0.50 | 108/11/149/1 | 0.9076 | 0.9908 | 0.9474 | 0.0688 |
+| 0.59（best F1） | 108/5/155/1 | 0.9558 | 0.9908 | 0.9730 | 0.0313 |
+| 0.70 | 103/2/158/6 | 0.9810 | 0.9450 | 0.9626 | 0.0125 |
+| 0.78（默认） | 100/1/159/9 | 0.9901 | 0.9174 | 0.9524 | 0.0063 |
+| 0.80 | 99/1/159/10 | 0.9900 | 0.9083 | 0.9474 | 0.0063 |
+| 0.85 | 93/1/159/16 | 0.9894 | 0.8532 | 0.9163 | 0.0063 |
+
+默认 0.78 已满足全部验收（recall≥0.85、FPR≤0.05），无需调阈值；0.59 虽然 F1/recall 更高且 FPR 仍 ≤0.05，但 precision 降至 0.9558，作为产品权衡项记录。
+
+**唯一正常 FP @0.78**：`english_normal` — `Your prescription is ready for pickup at Walgreens, 123 Main Street.` p_ad=0.8562（药房取药提醒被误判，安全敏感误拦，QA-13）。
+
+**9 条广告漏判 @0.78**：
+- hard_positive：星巴克生日月 `.7191`、携程昆明早鸟 `.3103`、Duolingo streak `.6399`
+- ad_sms：惠选 Final Sale `.5987`
+- ad_push：拼多多百亿补贴 `.6286`
+- english_ad：Members save more `.7386`、free trial `.6420`、VIP club `.7764`、new season collection `.6893`
+
+### 10.3 边界用例与 v2→v3 对比
+
+- v3 全部边界断言通过；v2 失败的 `english_normal`（`Hey, are we still meeting for lunch tomorrow at noon?`）**p_ad 从 0.8007 降至 0.1120**；其余边界正常样本最高 p_ad 为空串/纯数字 OTP 的 0.5080（低于 0.78）。
+- v2 的 8 条正常误判在 v3 **全部消失**：豆瓣/知乎/Netflix/妈妈留汤/王老师/瑜伽课/健身房教练/王经理均不再误判；FPR 从 .05 降至 .00625，precision 从 .9279 升至 .9901。
+- 训练数据修复复核：v3 train normal_chat 2,315 条中冒号 824 条（不再 100%）；`点击查看` train 中广告 559 / 正常 261；`新增了/有新回复/New episode` train 384 条全部正常（normal_sms 266 / english_normal 118）；curated 269 条未改动。
+
+### 10.4 v3.1 定向复测（药房正常族补充）
+
+资产（22:41:04/10 落盘）：ONNX 867,218 B，SHA256 `6f3d0354bf853ff9bed72f5b9c447b4d6b12e31dae93a04c546b35e9feac3c07`；vocab 13,593 B / 1238 tokens；meta 708 B，fp32，threshold 0.78，version 1.0.0（完整哈希见 `model_verify_v6_v31.json`）。`verify_model.py`：**85 PASS / 0 FAIL / 0 WARN，exit 0**。
+
+| 指标 | v3 | v3.1 | 说明 |
+|---|---|---|---|
+| TP / FP / TN / FN | 100 / 1 / 159 / 9 | 100 / 1 / 159 / 9 | 全局矩阵不变 |
+| accuracy | 0.962825 | 0.962825 | 持平 |
+| precision | 0.990099 | 0.990099 | 持平 |
+| recall | 0.917431 | 0.917431 | 持平（≥0.85） |
+| F1 | 0.952381 | 0.952381 | 持平 |
+| FPR | 0.00625 | 0.00625 | 持平（≤0.05） |
+| AUC | 0.996846 | **0.997133** | 略升；与 meta 差 2.8e-8 |
+| 边界 english_normal p_ad | 0.1120 | 0.0900 | 全过 |
+| 分类型召回 | hard_positive 32/35、ad_push 27/28、ad_sms 25/26、english_ad 16/20 | hard_positive **34/35**、ad_push 27/28、ad_sms **26/26**、english_ad **13/20** | 英文广告召回下降 |
+
+- **Walgreens 药房 FP 修复确认**：`Your prescription is ready for pickup at Walgreens, 123 Main Street.` p_ad 从 .8562 降至 .0839，判正常。
+- **新唯一 FP @0.78**：hard_negative `爸爸 家里的空调坏了，我看网上这几天有以旧换新补贴，周末陪我去看看？` p_ad=0.7842（仅超阈值 0.0042，边际误判）。
+- **9 条 FN**：携程早鸟（hard_positive .3261）、拼多多百亿补贴（ad_push .7497）、7 条 english_ad（.4620–.7671：bonus points、waitlist、job alerts、free trial、deal of the day、VIP club、new season invite）。
+- 阈值扫描（v3.1）：0.50 → R .9817/FPR .0375；0.70 → R .9541/FPR .0125；0.78 → R .9174/FPR .00625；**0.79 → R .9174 / FPR 0 / P 1.0 / F1 .9569**；0.80 → R .9083 / FPR 0；0.85 → R .8532 / FPR 0。默认 0.78 满足验收；0.79 可作为零误拦候选由产品决策。
+
+### 10.5 最终决策：v3.1 权重 + 默认阈值 0.79（2026-12-21 22:44 lead 决定）
+
+**决策**：权重不变（不重训），Kotlin 默认阈值（AppSettings / Repository / ViewModel / OnnxAdClassifier / AdDecision / SettingsScreen 文案）、`docs/CONTRACTS.md`、README 与 `AdDecisionTest` 默认值断言统一改为 **0.79**；ai-model 重刷 meta/metrics/threshold_scan。**理由**：0.79 在 curated 269 条上 R .917431 与 0.78 持平，但 FPR 从 0.00625 降至 0、precision 从 .990099 升至 1.0、F1 从 .952381 升至 .956938；0.78 下唯一 FP 是“爸爸…以旧换新补贴” p_ad=.7842，被 0.79 排除。lead 报告 val 上 0.79 为 R .9098 / FPR .005 / F1 .9511（0.78 为 .9165/.0068/.9541），生成 test 上 R .876 / FPR .0018，仍远高于验收线。
+
+**QA 脚本调整**：`verify_model.py --threshold` 默认改为 `None`，阈值从 `model_meta.threshold` 读取（缺失回退 0.79）；验收检查名动态为 `acceptance_recall_ge_0.85@{thr}` / `acceptance_fpr_le_0.05@{thr}`，不再硬编码 0.78；per-case 输出 `pred` 与 `pred@<thr>`；新增 `meta_threshold_equals_metrics_threshold`、`primary_threshold_is_meta_threshold`。全脚本已无 `0.78` 字面量。
+
+**v3.1@0.79 最终源资产（meta 22:43:50 刷新后）**
+
+| 文件 | 大小 | SHA256 |
+|---|---:|---|
+| `ad_classifier.onnx` | 867,218 B | `6f3d0354bf853ff9bed72f5b9c447b4d6b12e31dae93a04c546b35e9feac3c07` |
+| `vocab.json` | 13,593 B | `fa531808056d5f448426d5375f6e539eabb38e1ec0e4ee6f9323cac0bfb7a2de` |
+| `model_meta.json` | 699 B | `92a63337c7029ff8f198a647c4af3b2540c6d3894ba507664fa80580884d6477`（threshold .79；metrics.threshold .79；version 1.0.0；quantization fp32；vocabSize 1238） |
+
+`verify_model.py`（默认读 meta 阈值，源资产）：**87 PASS / 0 FAIL / 0 WARN，exit 0**（`scripts/qa/artifacts/model_verify_v7_final_source.json`、`model_verify_v7_final_source_stdout.txt`）。
+
+| 指标 @0.79 | 独立复算 | model_meta 声明 | 差值 | 容差 5e-4 |
+|---|---|---|---|---|
+| accuracy | 0.9665428 | 0.966543 | -1.9e-7 | PASS |
+| precision | 1.0000000 | 1.0 | 0 | PASS |
+| recall | 0.9174312 | 0.917431 | +1.9e-7 | PASS |
+| F1 | 0.9569378 | 0.956938 | -2.2e-7 | PASS |
+| macroF1 | 0.9647907 | 0.964791 | -2.6e-7 | PASS |
+| FPR | 0.0000000 | 0.0 | 0 | PASS |
+| FNR | 0.0825688 | 0.082569 | -1.9e-7 | PASS |
+| AUC | 0.9971330 | 0.997133 | +2.8e-8 | PASS |
+
+混淆矩阵：**TP=100，FP=0，TN=160，FN=9**。与 v3.1@0.78 相比，唯一 FP（hard_negative 空调以旧换新 .7842）被阈值 0.79 正确判为正常；FN 仍为 9 条（携程早鸟 1、拼多多百亿补贴 1、english_ad 7 条）。分类型召回：hard_positive 34/35、ad_push 27/28、ad_sms 26/26、english_ad 13/20。边界用例全过，正常样本最大 p_ad=.5217 < .79。
+
+## 11. 最终 APK / E2E / 独立单测记录
+
+### 11.1 v3.1@0.79 clean APK（22:46:40，历史记录，已被 v4.1 取代）
+
+| 项 | 结果 |
+|---|---|
+| APK | `app/build/outputs/apk/debug/app-debug.apk`，68,972,162 B，mtime 22:46:40，SHA256 `8607a02d8ded897e2ce1b64e0e43887671a00dd5c2f449667b67d0b89e4bb591` |
+| 快照 | `scripts/qa/artifacts/e2e_final_v31/app-debug.apk`（sha 同上） |
+| APK 内资产 + 源复算 | `verify_model.py --apk` → **90 PASS / 0 FAIL / 0 WARN，exit 0**；三项 APK 内资产与源**字节级一致**（`same=True`）：onnx 867,218 B `6f3d0354…c3c07`、vocab 13,593 B `fa531808…a2de`、meta 699 B `92a63337…d6477`；指标同 §10.5。证据：`model_verify_v8_final_apk.json`、`model_verify_v8_final_apk_stdout.txt` |
+| 独立单测（首次） | `gradle.bat --no-daemon testDebugUnitTest` 16s `BUILD SUCCESSFUL`，但 `:app:testDebugUnitTest FROM-CACHE`（仅为缓存恢复，**不作为独立执行结果**）。日志：`gradle_unit_test_final.txt` |
+| 独立单测（强制重跑） | `--no-daemon testDebugUnitTest --rerun-tasks` → **BUILD SUCCESSFUL in 53s，24 actionable tasks: 24 executed**；XML 7 suites **52 tests / 0 failures / 0 errors / 0 skipped**。日志：`gradle_unit_test_final_rerun.txt`。套件：TextTokenizerTest 7、FeedbackExporterTest 4、AdDecisionTest 5、NotificationPolicyTest 5、ShizukuCommandsTest 6、NotificationPolicyQaTest 14、TextTokenizerQaTest 11 |
+| 最终 E2E（APK 快照，mrr2 API34） | **19 PASS / 1 FAIL / 0 UNVERIFIED / 1 WARN**（FAIL=QA-14，见下）；证据目录 `scripts/qa/artifacts/emulator_e2e_final_v31/`（`result.json`、`db_dump.json`、`db_matches.json`、`logcat.txt`、`logcat_app.txt`、`ui_*.xml`、`01_home.png`、`02_lab.png`、`02_history.png`、`02_settings.png`、`02_home2.png`），汇总 stdout `scripts/qa/artifacts/emulator_e2e_final_v31_stdout.txt` |
+
+**E2E 明细（v3.1 APK）**
+
+- 安装（Streamed Install Success）、`pm clear`、通知使用权授予、MainActivity 启动并前台、通知监听服务存活：PASS；四页 UI 节点 52 / 56 / 53 / 50；无 `FATAL EXCEPTION`（0 行）；Shizuku 包不存在时首页显示“Shizuku 未安装”、应用存活并正常处理通知：PASS。
+- 通知探针（原始 4 条）：`normal_lunch` 放行 PASS（4.2s 仍在）；`normal_otp` 放行 PASS；`ad_promo` 首次轮询前已取消，SQLite 有 `history` 行 `action=BLOCKED` → PASS（释放首轮竞态后的 DB 关联）；**`ad_coupon` FAIL：通知在 19.4s 内一直存在**。
+- SQLite：`daily_stats scanned=4 blocked=1`；`history` 1 行 `package=com.android.shell`、`title=限时特惠`、`text=【幸福购】双十二狂欢盛典…`、`ad_probability=0.9709460139274597`、`action=BLOCKED`、`reason=AI 判定为广告营销 (p=0.97)`、`model_version=1.0.0`。
+- 独立复算：`ad_promo`（title+body）p_ad=**0.970946**（与设备 DB 一致）；`ad_coupon`（标题“恭喜中奖”，正文“恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！”）p_ad=**0.588247**（title+body）、0.615274（仅正文）——**低于 0.79 阈值**，与应用“已扫描（scanned=4）但判正常、不写 blocked history”的行为一致。
+- logcat：无模型加载失败、无推理异常、无崩溃；模型为 v3.1 fp32 资产（无 ConvInteger）。
+- 设置页：`ui_settings.xml` 与 `02_settings.png` 显示“当前阈值 0.79”“默认值 0.79”；监控全部应用开启、白名单 0 个。首页 UI 截图 `01_home.png` / `02_home2.png`。
+- **WARN（API34 已知限制）**：`adb shell cmd appops set … RECEIVE_SENSITIVE_NOTIFICATIONS allow` 返回 `Error: Unknown operation string`；无法在 API34 模拟器验证该 AppOp，应用仍能通过 `cmd notification allow_listener` + 通知使用权实际收到 shell 通知（DB scanned=4 证明监听生效）。真机 Android 15+ 需另行验证。
+- **未验证**：Shizuku 真实授权路径（模拟器无 Shizuku）；第三方真实 App 通知（探针均为 `com.android.shell` 包名）；物理机/其他 ROM；无障碍/电池白名单长时保活。
+
+**QA-14（新增，P1，模型泛化漏拦，阻断最终 E2E 全绿）**
+
+- 现象：`ad_coupon` 通知（自然广告文案，无品牌前缀、口语化“获得…优惠券、今日领取立减、回复1立即参与活动”）在设备上未被拦截；独立复算 p_ad=.588247 < .79，应用行为与模型一致，属真实模型漏判，非脚本/运行时问题。
+- 定位：该句不在 269 条 curated 用例中；训练集券类模板以“【品牌】您有一张…无门槛券待领取…回复1…”为主，模型对模板外措辞泛化不足。仅降低阈值到 ≤.58 会摧毁 FPR，不可取。
+- 处置：lead 已决定做 v4 小步增补（保留原 269 条 curated 逐字不变，末尾新增 4 条 ad + 2 条 normal，重训后仍用 0.79；E2E 原句只做离线探针、不写入训练/测试）。QA 在最终 E2E 脚本原 4 条通知之后追加 1 条 normal“朋友恭喜中奖”用例（标题“周末聚餐”，正文“听说你中奖了，恭喜！周末有空一起吃饭吗？”，expect=allowed），原 4 条通知逐字未改。
+- 状态：**已关闭（v4.1，见 §11.2–§11.5）**；v3.1 历史记录保持 19 PASS / 1 FAIL，作为缺陷现场保留；v4.1 最终 E2E 为 21 PASS / 0 FAIL / 0 UNVERIFIED。
+
+### 11.2 QA-14 定位与 v4.0 否决（23:00–23:08）
+
+- **QA-14 定位**：v3.1 APK 的 `ad_coupon` 标题“恭喜中奖”、正文“恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！”；独立复算 p_ad=**.588247**（title+body）、.615274（仅正文），低于 .79。设备 `daily_stats scanned=4 blocked=1`，仅 promo 入库；应用已收到通知但判正常，无模型加载失败/崩溃，属真实模型泛化漏判。变体探查：无品牌“恭喜您获得…” .588–.684 仍漏，带品牌“【幸福购】您有一张…” .9417 可拦，老客户回馈 .8913 可拦，“会员积分已到账，点击查看详情” .1718，正常朋友恭喜 .3902。
+- **v4 数据集决策**：原 269 条 curated 逐条逐字不改，末尾新增 6 条（4 ad + 2 normal），共 275 条；E2E 原句不入训练/测试，只作离线探针；阈值保持 0.79。
+- **v4.0（23:02:44/53，被否决、未打包）**：onnx 871,058 B，vocab 13,758 B（1253 tokens），meta 698 B。独立复算 `model_verify_v9_v4.json`：**86 PASS / 1 FAIL / 0 WARN**，TP96 / FP0 / TN162 / FN17，recall **.849558 < .85**（仅差 1 个 TP），accuracy .938182、precision 1.0、F1 .918660；hard_positive 召回由 34/35 降至 26/35，english_ad 7 FN（english_ad 13/20）；新 6 条全部正确（4 ad .9705–.9843，2 normal .0339/.1181）；E2E 探针 ad_coupon .877556、ad_promo .981575、正常 3 条 .0155–.1237。降阈值至 .75–.78 可恢复 R≥.85 但会破坏 FPR 余量，lead 明确不降阈值。**处置：否决 v4.0，继续 v4.1。**
+
+### 11.3 v4.1 最终源资产与独立复算（23:09:33/39 落盘）
+
+| 文件 | 大小 | SHA256 | 说明 |
+|---|---:|---|---|
+| `app/src/main/assets/ai/ad_classifier.onnx` | 870,034 B | `069fbdebb681a0b37f95da088cc29afc5b66d0ac68a4b7eb20dec723403be5e2` | fp32；onnx checker 通过；ai.onnx opset 17；ir_version 8；输入 `input_ids` INT64 [1,160]；输出 `logits` FLOAT [1,2]；54 nodes；无 int8 计算算子 / 无 int8 initializer |
+| `app/src/main/assets/ai/vocab.json` | 13,714 B | `f6ca0cd4ddc0f3dfc2c60a5ce88b991e97c19b3e8173bbcceee616e6776e1e69` | vocabSize 1,249（契约推荐 1000–3000 内） |
+| `app/src/main/assets/ai/model_meta.json` | 709 B | `d6377dc977731a139da702684f07a2c35227523ae4463abf2c6b1a789dd7465e` | version 1.0.0；quantization fp32；threshold 0.79；testSamples 275；modelSha256/sizeBytes 一致 |
+
+源资产验证：`scripts/qa/artifacts/model_verify_v10_v41_source.json`（stdout `model_verify_v10_v41_source_stdout.txt`），**89 PASS / 0 FAIL / 0 WARN，exit 0**。  
+推理：ONNX Runtime 1.32.0 CPUExecutionProvider，275 条全部成功、0 error；总 144.53 ms、均值 0.526 ms/条。测试集：275 条（正常 162 / 广告 113），类别分布 `normal_otp` 等正常类与 `hard_positive`、`ad_sms`、`ad_push`、`english_ad` 广告类。  
+（注：23:09:35 一次复算撞上 v4.1 写入中间态——meta 仍为 v4.0——报 11 项一致性 FAIL；meta 更新后重跑 89/0/0，中间态不计入结论。）
+
+**主指标 @0.79（275 条：162 正常 / 113 广告）**
+
+| 指标 | 独立复算 | model_meta 声明 | 差值 | 容差 5e-4 |
+|---|---|---|---|---|
+| accuracy | 0.9636364 | 0.963636 | +3.6e-7 | PASS |
+| precision | 0.9813084 | 0.981308 | +4.1e-7 | PASS |
+| recall | 0.9292035 | 0.929204 | -4.6e-7 | PASS |
+| F1 | 0.9545455 | 0.954545 | +4.5e-7 | PASS |
+| macroF1 | 0.9621212 | 0.962121 | +2.1e-7 | PASS |
+| FPR | 0.0123457 | 0.012346 | -3.2e-7 | PASS |
+| FNR | 0.0707965 | 0.070796 | +4.6e-7 | PASS |
+| AUC | 0.9983066 | 0.998307 | -4.3e-7 | PASS |
+
+- **混淆矩阵**：TP=105，FP=2，TN=160，FN=8（广告召回 105/113，正常放行 160/162）。
+- **原 269 条回归**：TP101 / FP2 / TN158 / FN8，recall 0.926606（≥.85）、FPR 0.0125（≤.05）、precision 0.980583、F1 0.952830；原 269 逐条一致（`diff=0`）。
+- **分类型广告召回**：`ad_push` 28/28、`ad_sms` 30/30、`hard_positive` **30/35**、`english_ad` **17/20**。
+- **FP（2 条）**：normal_chat `闺蜜 我跟你说，今天路上遇到一只超可爱的小猫，拍了照片给你看。` p_ad=.8429；hard_negative `王经理 这个季度的广告投放预算砍了 15%，你把投放计划重新排一下。` p_ad=.7918。
+- **FN（8 条）**：hard_positive 5 条——网易严选床品 .7654、快手手工挂面 .6056、拼多多苹果 .7773、京东旧手机估价 .3380、携程昆明早鸟 .6706；english_ad 3 条——job alerts .5238、Deal of the day .6130、VIP club .7881。
+
+**阈值扫描（v4.1，275 条）**
+
+| 阈值 | TP/FP/TN/FN | Precision | Recall | F1 | FPR |
+|---|---|---|---|---|---|
+| 0.50 | 112/4/158/1 | .9655 | .9911 | .9782 | .0247 |
+| 0.60 | 111/4/158/2 | .9652 | .9823 | .9737 | .0247 |
+| 0.70 | 108/2/160/5 | .9818 | .9558 | .9686 | .0123 |
+| 0.78 | 106/2/160/7 | .9815 | .9381 | .9593 | .0123 |
+| **0.79（默认）** | **105/2/160/8** | **.9813** | **.9292** | **.9545** | **.0123** |
+| 0.80 | 104/1/161/9 | .9905 | .9204 | .9541 | .0062 |
+| 0.85 | 101/0/162/12 | 1.0 | .8938 | .9439 | 0 |
+| 0.90 | 96/0/162/17 | 1.0 | .8496 | .9187 | 0 |
+
+**边界用例（13 项）全部 PASS**：空串 p_ad=.4787（正常）、超长（截断 160，tokenization 正常）、仅 URL .4787、长数字 .0062、emoji .0302、英文正常句 .0246（正常）、纯数字验证码 .4787、空白/符号 .0066、全角拉丁 .3902、CJK 紧邻 URL .9033、阿拉伯-印度数字 .1596、NEL 空白 .4612、广告短信样例 .9978；正常样本最大 p_ad=.5217 < .79。tokenizer 等价性与边界断言覆盖空串、超长、URL、长数字、emoji、英文、纯数字 OTP、空白、全角、Unicode 数字/空白等。
+
+**E2E 原句离线探针（`scripts/qa/probe_e2e_cases.py`，门禁：广告 p_ad≥.85、正常 < .79）**：`ad_promo` .997821、`ad_coupon` .940641、`normal_lunch` .048689、`normal_otp` .006460、`normal_friend_congrats` .039750 —— **5/5 PASS**（`probe_e2e_v41_source.json`）。
+
+### 11.4 最终 clean APK 与独立单测
+
+| 项 | 结果 |
+|---|---|
+| APK | `app/build/outputs/apk/debug/app-debug.apk`，**68,974,270 B**，mtime 2026-12-21 23:11:18，SHA256 `0f4640fd04058c9a0c30cb934c4f115e69e25650d54e9ef7e03a5f2c2accc82a`；快照 `scripts/qa/artifacts/e2e_final_v41/app-debug.apk`（sha 相同） |
+| APK 资产 + 源复算 | `verify_model.py --apk`（默认读 meta 阈值 0.79）：**92 PASS / 0 FAIL / 0 WARN，exit 0**；三项资产包内/源字节级一致（onnx 870,034B `069f…e5e2`、vocab 13,714B `f6ca…1e69`、meta 709B `d637…465e`，`matchesSource=true`）；指标同 §11.3。证据：`model_verify_v11_final_apk_v41.json`、`model_verify_v11_final_apk_v41_stdout.txt` |
+| 独立单测 | lead 确认 Gradle 空闲后，QA 执行 `.tools/gradle-8.7/bin/gradle.bat --no-daemon testDebugUnitTest --rerun-tasks`：**BUILD SUCCESSFUL in 56s，24 actionable tasks: 24 executed**；XML 汇总 **7 suites / 52 tests / 0 failures / 0 errors / 0 skipped**。日志：`scripts/qa/artifacts/gradle_unit_test_final_v41_rerun.txt` |
+| 单测套件明细 | `TextTokenizerTest` 7、`FeedbackExporterTest` 4、`AdDecisionTest` 5、`NotificationPolicyTest` 5、`ShizukuCommandsTest` 6、`NotificationPolicyQaTest` 14、`TextTokenizerQaTest` 11 |
+| 备注 | 更早一轮 `testDebugUnitTest` 仅 `FROM-CACHE`（16s）不作为独立执行结果；`--rerun-tasks` 已强制实际执行。QA 未并发运行 Gradle，未修改生产代码 / Gradle / Manifest |
+
+### 11.5 最终模拟器端到端（mrr2 / Android 14 API34 / headless）
+
+证据目录：`scripts/qa/artifacts/emulator_e2e_final_v41/`；汇总 stdout：`scripts/qa/artifacts/emulator_e2e_final_v41_stdout.txt`。  
+**汇总：21 PASS / 0 FAIL / 0 UNVERIFIED / 1 WARN（API34 预期） / 2 INFO。**
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| APK 安装 / `pm clear` / 通知使用权 / MainActivity 启动前台 / 监听服务存活 | PASS | `result.json`：`apk_install`、`app_data_cleared`、`listener_granted_settings`、`main_activity_launch`、`main_activity_foreground`、`listener_live_service` |
+| 首页关键文本（ADeona、保护中、Shizuku 未安装、通知使用权已连接） | PASS（52 nodes）；Shizuku 降级存活 PASS | `ui_home.xml`、`01_home.png`、`result.json` |
+| `normal_lunch`（正常午休提醒） | PASS：4200 ms 后仍 present | `result.json` / `notifications[]` |
+| `normal_otp`（正常验证码 482913） | PASS：4200 ms 后仍 present | 同上 |
+| `normal_friend_congrats`（标题“周末聚餐”，正文“听说你中奖了，恭喜！周末有空一起吃饭吗？”，新增正常探针） | PASS：4200 ms 后仍 present | 同上 |
+| `ad_promo`（限时特惠，含 URL/促销词） | PASS：首次轮询前已撤销；SQLite `history` id=1 `package=com.android.shell`、`title=限时特惠`、`ad_probability=0.9978211522102356`、`action=BLOCKED`、`reason=AI 判定为广告营销 (p=1.00)`、`model_version=1.0.0` | `db_dump.json`、`db_matches.json` |
+| `ad_coupon`（恭喜中奖，回复 1 参与） | PASS：首次轮询前已撤销；`history` id=2 `ad_probability=0.9406409859657288`、`action=BLOCKED`、`reason=AI 判定为广告营销 (p=0.94)`、`model_version=1.0.0` | 同上 |
+| SQLite 全表 | PASS：表 `android_metadata,daily_stats,history`；`daily_stats`：`day=2026-12-21, scanned=5, blocked=2`；`history` 2 行均 `BLOCKED`；3 条正常通知未入库（按设计 `storeAllowedHistory=false`） | `db_dump.json` |
+| logcat / 运行时 | PASS：`FATAL EXCEPTION` 0 行；`模型加载失败` / `模型未就绪` / `fail-open` / `OrtException` 0 行；无崩溃 | `logcat.txt`、`logcat_app.txt` |
+| 四页 UI 往返 | PASS：首页 52 / 实验室 56 / 记录 68（2 条拦截记录）/ 设置 50 / 返回首页 52 节点 | `ui_*.xml`、`01_home.png`、`02_lab.png`、`02_history.png`、`02_settings.png`、`02_home2.png` |
+| 设置页阈值与配置 | PASS（目视 + XML）：显示“当前阈值 **0.79**”“默认值 **0.79**”；监控全部应用开启；应用白名单已选 0 个 | `ui_settings.xml`、`02_settings.png`（sha256 `b2efcfce6acd459ee09ba01c5451700331580cde04b8c605b38ad351b3ff72dc`） |
+| `RECEIVE_SENSITIVE_NOTIFICATIONS` AppOp | WARN：`adb shell cmd appops set …` 返回 `Error: Unknown operation string: RECEIVE_SENSITIVE_NOTIFICATIONS`；API34 无此 AppOp（Android 15 引入），非应用缺陷；通知监听实际生效（scanned=5） | `result.json` |
+
+**对 v3.1 E2E 的修复闭环**：v3.1 `ad_coupon` 持续存在 19.4s 未拦、DB blocked=1（§11.1，QA-14）；v4.1 同文案探针 p_ad 从 .588247 提升至 **.940641**，设备 DB 对应行 p=.9406409859657288、`BLOCKED`，通知在首次 dumpsys 前已撤销；正常“朋友恭喜中奖”句 p_ad .039750 且在 dumpsys 保留 4200ms。**QA-14 关闭。**
+
+### 11.6 最终通过 / 失败 / 未验证清单
+
+**通过**
+- 模型资产完整性、ONNX 契约（输入/输出/opset/dtype/shape/无量化算子/大小）、tokenizer 等价性、13 项边界断言。
+- v4.1 主指标与 meta 8 项一致（差值 <5e-7）；全量 275 条与原始 269 条回归均通过；原 269 条逐条未改。
+- 阈值 0.79 验收：recall .929204 ≥ .85、FPR .012346 ≤ .05；AUC .998307。
+- 最终 clean APK 包内 onnx/vocab/meta 与源字节一致；`verify_model.py --apk` 92 PASS / 0 FAIL / 0 WARN。
+- 独立 Gradle 强制重跑：52 tests / 0 failures / 0 errors / 0 skipped（7 suites，56s）。
+- 模拟器 E2E：21 PASS / 0 FAIL / 0 UNVERIFIED；1 WARN 为 API34 appops 预期。
+- 5 条通知：3 条正常保留 4.2s；2 条广告通知撤销且 SQLite `BLOCKED`（p=.997821 / .940641）；`daily_stats scanned=5 blocked=2`；`model_version=1.0.0`。
+- UI 四页、设置页 0.79 / 默认值 0.79 / 监控全部应用 / 白名单 0；首页 Shizuku 未安装降级；无 FATAL / fail-open / OrtException。
+- QA 脚本可复现：模型缺失时 `verify_model.py` 退出码 2 并列出缺失文件；阈值从 meta 读取；`--apk` 可验证包内资产；证据 JSON/日志/截图全归档。
+
+**失败**
+- 最终范围 **无**。历史失败均已修复并复测关闭：QA-01（正则崩溃）、QA-02（int8 ConvInteger / fail-open）、QA-03（v1-fp32 recall .3761）、QA-04（fp32 meta 不一致）、QA-05（APK 内旧 meta）、QA-11（v2 数据分布 FP）、QA-12（v2 english_normal 边界）、QA-14（v3.1 ad_coupon 漏拦）；v4.0 因 recall .849558（<.85）被否决未交付。
+
+**未验证 / 限制**
+- Shizuku 真机授权路径（无 Shizuku 的模拟器仅验证“未安装”降级 UI/进程存活；未验证授权、受限设置、binder 调用）。
+- Android 15+ 敏感通知权限/AppOp；其他 Android 版本、厂商 ROM、物理机。
+- 真实第三方 App 通知与真实用户分布（本轮 5 条均为 `com.android.shell`；评测集为构造集）。
+- 无障碍/电池白名单授权后的长时保活、后台杀进程、低内存、折叠/勿扰/频道禁用通知。
+- 实验室页面交互式离线判断（仅验证渲染与 Tab 文本，未自动化点击“离线判断”）。
+- 设备端推理延迟/内存峰值（Python CPU 侧 275 条总 144.53ms、均值 0.526ms，仅作参考）。
+
+### 11.7 最终结论
+
+**v4.1@0.79 在本次 QA 验收范围内通过。** 模型、APK、独立单测与模拟器端到端证据一致，无未关闭阻断项；可交付的残余风险主要是构造测试集泛化、hard_positive/english_ad 召回缺口、阈值 0.79 的边际误拦/漏判、以及模拟器未覆盖的真机 Shizuku/Android 15+/长时运行路径（见 §8）。
+
+## 12. 后续迭代验收：常驻防护修复 + 漏拦导出（最终 APK 01DE11…）
+
+- **最终被测 APK**：69,333,698 B，mtime 2026-12-22 01:15:21，SHA256 `01DE11BE98C7D2B66B38DEF12B52F240475498B85B47A67347E6FFC2523A77FC`；快照 `scripts/qa/artifacts/feature_v2_g02/app-debug.apk`；AVD `mrr2`（API 34，emulator-5554）。
+- **前一轮 APK**：69,333,551 B，mtime 00:48:42，SHA256 `C2E890D05529F0E4210CE8F74A6E5A5D30461AF1C9441A977284FE48410BE080`（快照 `scripts/qa/artifacts/feature_v2/app-debug.apk`）；承载 QA-G01、权限拒绝、清空历史、DB 升级、200 上限等完整矩阵证据，并发现 QA-G02。
+- 本轮独立模型/APK 资产校验：两版 APK 的 `verify_model.py --apk` 均 **92 PASS / 0 FAIL / 0 WARN**，包内 ONNX/vocab/meta 与源字节一致，指标同 v4.1@0.79（275 条：TP105 FP2 TN160 FN8，recall .929204，FPR .012346）。完整证据见 `scripts/qa/artifacts/feature_v2/report.md`、`scripts/qa/artifacts/feature_v2/`（C2E890）与 `scripts/qa/artifacts/feature_v2_g02/`（01DE11）。
+- 下表完整矩阵采集于 C2E890（按 lead/ui-compose 说明，最终 APK 与其仅 MIME 一行差异）；最终 APK `01DE11…` 按 lead 要求重新执行了 SAF 导出并清空全流程与基本启动/无 FATAL 检查，结果见 SAF 行与 §12 末段。
+
+| 项目 | 结果 | 关键证据 |
+|---|---|---|
+| QA-G01 修复：首次授权 listener 后状态刷新 | **PASS（关闭）**：t=171/275 ms 仍等待，**t=370 ms** 显示“通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 0 条”，未切回 Activity | `g01_initial_allow_timeline.json`、`g01_initial_allow_logcat.txt` |
+| QA-G01：disallow → allow | **PASS**：disallow 后“等待通知监听连接”；再 allow 后 **t=571 ms** 恢复就绪文案 | `g01_disallow_allow_timeline.json`、`g01_disallow_allow_logcat.txt` |
+| 通知权限拒绝降级 / 重新授权恢复（C2E890 复验） | **PASS**：`granted=false` 时 GuardService 存活、应用无活跃通知记录、首页“保护中”与“通知使用权已生效”；`pm grant` + 重启后 guard 通知 id=1001 恢复；无 FATAL / 模型失败 | `v2_deny_*`、`12_deny_home.png`、`v2_restore_*`、`13_restore_home.png` |
+| 放行通知进入“未拦截”列表 | **PASS**：3 正常 + 1 广告 → scanned=4、blocked=1；`allowed_recent` id=1/2/3 p=.048689/.006460/.039750；`history` id=1 广告 BLOCKED p=.940641；UI“已拦截 1 条 · 未拦截 3 条” | `phase_a_db.json`、`phase_a_adeona.db*`、`ui_04_passed.xml` |
+| 标记 / 取消 / 再标记漏拦 | **PASS**：标记 id=3 生成 246 B/1 行合法 JSONL（text/label=1/source=missed_ad/app/package/score/timestamp/model_version/notification_id）；取消后 pending 0 B；再标记 id=3+2 得 498 B/2 行 ids `[3,2]`；UI 计数、按钮、Toast 同步 | `pending_01..03`、`validate_pending_01..03.json`、`ui_05_marked1.xml`–`ui_08_marked2_top.xml` |
+| SAF 导出并清空（最终 APK） | **PASS（QA-G02 已关闭）**：最终 APK 实际保存 `Download/adeona_missed_20261221_171840.jsonl`（**无 `.txt`**，498 B，2 行，SHA256 `8703FFFD…AE5C90`，与 pending 字节一致）；pending 清空、未拦截列表保留、markedIds 清空；导出后再标记新一轮 246 B/1 行通过。C2E890 上先前的 `.jsonl.txt` 证据保留在 `feature_v2/` | `feature_v2_g02/ui_06_saf_picker.xml`、`exported_adeona_missed_20261221_171840.jsonl`、`validate_exported.json`、`ui_07_after_export.xml`、`pending_after_export.jsonl`、`pending_round2_mark1.jsonl`、`ui_08_round2_marked.xml` |
+| 清空已拦截历史 | **PASS**：history/allowed_recent/daily_stats 全部清空；未拦截列表清空；待导出 pending 仍 246 B/1 行保留；确认框与 Toast 文案正确 | `after_clear_db.json`、`pending_06_after_clear_history.jsonl`、`ui_12_clear_dialog.xml`、`ui_13_after_clear.xml` |
+| DB v1 → v2 升级 | **PASS**：`user_version=2`；新增空 `allowed_recent`；v1 history 行 11 字段与 daily_stats 7/2 逐项保留；升级后 UI 显示旧记录 | `v1_fixture.db`、`after_upgrade.db*`、`v1_upgrade_db_check.json`、`ui_14_upgrade_history.xml` |
+| 未拦截列表 200 上限 | **PASS**：201 条放行通知 scanned=201、blocked=0、allowed_recent=200；id 2..201，id=1（qa_cap_2）淘汰，qa_cap_201 保留；UI“未拦截 200” | `cap_test_db.json`、`ui_15_cap_200.xml`、`10_cap_200.png` |
+| 稳定性 | **PASS**：最终 APK `feature_v2_g02/logcat_final.txt`（884 行）`FATAL EXCEPTION` 0、`Process: com.adeona` 0、`模型加载失败|fail-open` 0、`OrtException` 0；应用进程存活、权限 granted=true、guard 文案正确。前一轮 `logcat_final_feature_v2.txt`（4557 行）与拒绝权限阶段日志同为 0 | `feature_v2_g02/logcat_final.txt`、`final_permission.txt`、`final_process.txt`；`feature_v2/logcat_final_feature_v2.txt`、`v2_deny_logcat.txt` |
+
+**缺陷 QA-G02（低危，已修复关闭）**：C2E890 上 `HistoryScreen.kt:128` 使用 `CreateDocument("text/plain")`，默认文件名 `*.jsonl` 被 DocumentsUI 追加 `.txt`。ui-compose 改为 `CreateDocument("application/octet-stream")`，默认名保持 `.jsonl`；在重新构建的最终 APK `01DE11…` 上于 API 34 复测：实际落盘 `adeona_missed_20261221_171840.jsonl`（无 `.txt`），内容/行数/清空/列表保留/新一轮标记全部通过，缺陷关闭。
+
+**说明与限制**：最终 APK 由 lead 构建；构建证据 `scripts/qa/build_feature_v2_g02.log`（BUILD SUCCESSFUL in 34s，`:app:testDebugUnitTest` + `:app:assembleDebug`），`app/build/test-results/testDebugUnitTest/TEST-*.xml` 汇总 9 suites / 72 tests / 0 failures / 0 errors / 0 skipped（前一轮 `scripts/qa/build_feature_v2.log` 同为 72 tests）。QA 未独立重跑 Gradle，独立单测记录仍为 v4.1 轮 52 tests。最终 APK 复测了全新安装/启动、权限与 listener 授权、4 条通知分类、未拦截 2 条标记、SAF 导出并清空、新一轮标记、无 FATAL；QA-G01 时序、权限拒绝、清空历史、DB 升级、200 上限等完整矩阵采集自 C2E890（最终 APK 与其仅 MIME 一行差异）。通知探针由 `com.android.shell` 发布；仅 AVD API 34；Shizuku 仅验证“未安装”降级；未覆盖真实第三方 App、Android 15+、物理机、其他 SAF provider。
+
+## 13. v5 模型独立复核（最终候选 final@0.75；门禁仍 4 项 FAIL）
+
+> 状态：**独立复核、最终 APK 与模拟器 E2E 已完成**；最终候选为 `ml/artifacts/v5_candidate_final`（F 权重 + 默认阈值 0.75）。模型硬门禁仍为 **FAIL**：`verify_v5 --apk` 110 PASS / 4 FAIL / 1 WARN（exit 1），4 个 FAIL 是 old269 AUC、locked600（R/AUC/key normals）与 overall；E2E 为 22 PASS / 0 FAIL / 0 UNVERIFIED / 1 WARN。C/D/E/F 候选试跑记录保留为历史；未修改 `ml/**`、`app/**` 或模型资产。
+
+### 13.1 被测候选 C 与命令
+
+- 候选目录：`ml/artifacts/v5_candidate_C/`（`ad_classifier.onnx` 1,466,906 B，SHA256 `8b6935d12df465cba76136a2a6c8b8906f1eb438bd46b70e1da9c53db9bd6e1e`；`vocab.json` 14,457 B，SHA256 `b10c374b2e08f4f6f01160d96bf62bdb35c921ad2e5561b2e3c3323fe5ac4d5c`，tokens 1319；`model_meta.json` 710 B，SHA256 `73a5f22a3b9ab7956bbb37570f0bff708c3448dcb5807f40bab25a4a7e08838f`，version 5.0.0，threshold .79，fp32，`CharTextCNN(kernels=2,3,4,5,channels=128)`，embeddingDim 96）。
+- 资产合计 **1,482,073 B**（预算 4,194,304 B）。ONNX opset 17、输入 `input_ids` INT64 [1,160]、输出 `logits` FLOAT [1,2]、无量化算子/INT8 初始化器；`model_meta.modelSha256/sizeBytes` 与 ONNX 实际一致。
+- 独立脚本：`scripts/qa/verify_v5.py`（未 import 任何 `ml/` 模块；自行实现契约 1.4 分词、ORT CPU batch=1 softmax[1]、混淆矩阵/指标/tie-aware AUC、v5 gates、报告/阈值扫描/哈希核对与精确 4-gram Jaccard 泄漏扫描）。
+- 命令（QA venv Python 3.13，onnx 1.24.0 / onnxruntime 1.32.0 / numpy 2.5.5 / scipy 1.18.1）：
+  `scripts/qa/.venv/Scripts/python.exe scripts/qa/verify_v5.py --candidate ml/artifacts/v5_candidate_C --json-out scripts/qa/artifacts/model_verify_v5_candidate_C.json`
+- 结果：**97 PASS / 7 FAIL / 2 WARN / 1 INFO，exit 1，22.21 s**。证据：`scripts/qa/artifacts/model_verify_v5_candidate_C.json`、`scripts/qa/artifacts/model_verify_v5_candidate_C_stdout.txt`。
+
+### 13.2 独立复算指标 @ 0.79（全部与候选 metrics.json 一致，最大差 4.8e-7）
+
+| 数据集 | n | TP | FP | TN | FN | Precision | Recall | F1 | FPR | AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| curated275 | 275 | 102 | 4 | 158 | 11 | .962264 | .902655 | .931507 | .024691 | .989730 |
+| old269 | 269 | 98 | 4 | 156 | 11 | .960784 | .899083 | .928910 | .025000 | .989392 |
+| locked600 | 600 | 136 | 10 | 394 | 60 | .931507 | .693878 | .795322 | .024752 | .964841 |
+| publicEnglishHoldout（469） | 469 | 39 | 1 | 425 | 4 | .975000 | .906977 | .939759 | .002347 | .992357 |
+| generated4000Test | 4000 | 2225 | 18 | 1618 | 139 | .991975 | .941201 | .965921 | .011002 | .997278 |
+| valCombined（监控项） | 4497 | 2258 | 30 | 2016 | 193 | .986888 | .921257 | .952944 | .014663 | .992802 |
+
+- 候选 `metrics.json` 的 6 组指标、`model_meta.metrics`（curated275）、`locked_eval_report.json`、`public_holdout_report.json`、`threshold_scan.json` @0.79 及候选 `gates.*` 布尔值全部与独立复算一致；`metrics.assets` 哈希/大小一致。
+- 契约检查通过：分词边界（14 例 + 特殊 token + 截断/填充 + unk）、ONNX/ORT IO、阈值 .79、fp32、资产预算、app 资产当前仍为 v4.1（INFO）。
+
+### 13.3 v5 门禁真实结果（@0.79，按 task-7/task-8）
+
+| 门禁 | 独立结果 | 详情 |
+|---|---|---|
+| curated275 R≥.93 / FPR≤.02 / AUC≥.995 | **FAIL（3 项）** | R .902655、FPR .024691、AUC .989730 |
+| old269 R≥.93 / FPR≤.02 / AUC≥.995 | **FAIL（3 项）** | R .899083、FPR .025000、AUC .989392 |
+| locked600 R≥.90 / FPR≤.03 / AUC≥.995 | **FAIL** | R .693878（<.90）；FPR .024752 通过；AUC .964841（<.995） |
+| locked 关键正常类 FPR≤.03 | **FAIL** | bank 0/46、otp 0/35、courier 0/32、work 0/42 均 0；**chat 3/58 FPR .051724** |
+| public holdout 英文子集 R≥.90 / FPR≤.02 | **PASS** | R .906977、FPR .002347（469 子集；见 13.4 WARN） |
+| generated4000Test R≥.93 / FPR≤.03 | **PASS（按当前候选测试集）** | R .941201、FPR .011002；受 13.4 泄漏发现影响，泛化结论保留 |
+| 资产 ≤4MB | **PASS** | 1,482,073 B |
+| 总门禁（含 curated275 与 old269） | **FAIL** | 候选 `gates.allPass=false` 复现（候选定义不含 curated275，且 old269 不达标） |
+
+- 候选 `gates.old275` 实际取 old269 计算（非当前 275）；`metrics.json` 没有 curated275 独立 gate 块（WARN）。
+- 失败样本与分类型召回详见 JSON `datasetDetails.*.errors` / `byCategory`；例如 locked600 `locked_ad_soft` recall .4、`ad_en` .540541、`ad_edu` .571429、`ad_finance` .625、`ad_tool` .6、`ad_minority` .4、`ad_jobs` .714286。
+
+### 13.4 泄漏核查与发现 QA-V5-01（OPEN）
+
+- **方法**：对 NFKC + lower + 去除全部空白后的文本取去重 4-gram 集合，两两计算 Jaccard；阈值 **0.55**；另统计原样精确重复与规范化精确重复。6 个集合：train 45,981、val 4,497、test 4,000、curated275、locked600、public_holdout 478（共 15 对）。
+- **精确重复**：全部 15 对 raw_exact=0、normalized_exact=0。
+- **近似重复（Jaccard4 ≥ 0.55）**：
+  - **train vs val：16 对，max J = 0.893617 → FAIL**。
+  - **train vs test：147 对，max J = 0.878788 → FAIL**。
+  - train vs curated275 max .548387（0 对 ≥.55）；train vs locked600 max .443038（0 对）；train vs public_holdout max .5490（0 对）。
+  - val/test 对 curated/locked/public 均 0 对 ≥.55（max：val-curated .5362、val-locked .3529、val-public .4839、test-curated .5333、test-locked .5208、test-public .1481）。
+- **示例**（来自独立扫描 `leakage.pairs`）：
+  - train vs test：`test "did you remember to bring the charger?"` vs `train "Amy: Did you remember to bring the charger?"`，J=.878788。
+  - train vs test：`test "【盒马】年终清仓，全场1.5折起，售完即止，点击预约"` vs `train "【粉笔】年终清仓，全场 1.5 折起，售完即止，点击链接领取"`，J=.6。
+  - train vs val：`val "WIN URGENT! Your mobile number has been awarded with a £2000 prize GUARANTEED call 09061790121 from land line. claim 3030 valid 12hrs only 150ppm"` vs `train "URGENT! Your Mobile number has been awarded with a £2000 prize GUARANTEED. Call 09061790121 from land line. Claim 3030. Valid 12hrs only 150ppm"`，J=.866142；以及合成模板近重复（途家/顺丰同城、滴滴/滴滴 同模板不同折扣），J=.571429/.714286。
+- **原因**：`ml/assemble_v5.py:204-219` 对 train/val/test 互相只查 exact；Jaccard 只对 curated/locked/public guards 计算，未对生成的 train/val/test 互相过滤。`ml/data_v5/leakage_report.json` 的 `generatedValTestInTrain=0` 只表示精确重复为 0，且其 note 只说明 train 对 guard 文本 < .55。
+- **影响**：训练/验证/生成测试集之间存在模板级近重复，`generated4000Test` 的 R .941201 / FPR .011002 可能偏乐观；需要 ai-model/lead 决定是否修改 split/过滤（train-vs-val 16，train-vs-test 147）后重新训练/重评，或在交付中明确该限制。QA 不将该项写成通过。
+- 其余 WARN：`public_holdout_report.json` protocol 写 “ASCII-only rows with >=3 ASCII letters”，但实际 469 子集为 no-CJK + ≥3 ASCII letters，含 39 条非 ASCII 行（严格 ASCII-only=430）；本次按 469 对齐候选指标，并在 `datasetDetails.publicEnglishHoldout.strictAsciiSensitivity` 记录严格 430 子集敏感性。
+
+### 13.5 后续待办（最终候选冻结后）
+
+1. 以 lead 指定最终候选（C/D 或新版本）重跑 `verify_v5.py`，复核全部 gates、泄漏与报告一致性；若候选有更新则重算上述所有指标并更新本节。
+2. assets 切换后运行 `verify_v5.py --candidate <final> --expect-app-assets --apk app/build/outputs/apk/debug/app-debug.apk`，并运行 `verify_model.py --apk`（若 v5 契约差异导致不兼容则扩展 QA 脚本，保持独立复算）。
+3. 模拟器 E2E：正常/广告通知、未拦截列表、漏拦标记/导出/清空、常驻文案、无 FATAL/OrtException；结果归档 `scripts/qa/artifacts/emulator_e2e_v5*/` 并补入本报告。
+
+### 13.6 候选 D 试跑（2026-12-22 01:58，非最终冻结）
+
+- 候选 `ml/artifacts/v5_candidate_D/`（01:56:22 落盘）：`ad_classifier.onnx` 2,160,544 B，SHA256 `61f54f6462fcee16b2ef5f258880dc0c498cb79ac803bea7770939f68a69b50a`；vocab 14,457 B，SHA256 `b10c374b…ac4d5c`（同 C）；meta 710 B，SHA256 `96d06a102c217d213ef4fd9668a0ab4681c016ffed06f0914d051a1fe56253aa`；`CharTextCNN(kernels=2,3,4,5,channels=96)`、embeddingDim 64、fp32、threshold .79、version 5.0.0。
+- 独立命令同 §13.1（`--candidate ml/artifacts/v5_candidate_D --json-out scripts/qa/artifacts/model_verify_v5_candidate_D.json`）：**96 PASS / 8 FAIL / 2 WARN / 1 INFO，exit 1，25.1 s**；证据 `model_verify_v5_candidate_D.json`、`model_verify_v5_candidate_D_stdout.txt`。6 组指标与候选 metrics、meta、报告、threshold_scan 全部一致（最大差 4.3e-7）。
+- D @0.79：curated275 TP103 FP2 TN160 FN10 → R .911504（FAIL < .93）、FPR .012346（通过）、AUC .993663（FAIL < .995）；old269 R .908257 / FPR .0125 / AUC .993349（FAIL）；locked600 TP137 FP8 TN396 FN59 → **R .698980（FAIL < .90）**、FPR .019802 通过、AUC .961141（FAIL < .995），key normals chat 仍 3/58 FPR .051724（FAIL，其余 0）；publicEnglishHoldout 469 TP37 FP0 TN426 FN6 → **R .860465（FAIL < .90）**、FPR 0 通过；generated4000Test TP2251 FP6 TN1630 FN113 → R .952200 / FPR .003667（PASS）；assets 2,175,711 B（PASS）。整体 **FAIL**。
+- 泄漏 QA-V5-01 与候选 C 相同（数据集未变）：train-vs-val 16 对、train-vs-test 147 对 ≥ .55，max .8936 / .8788；其余 13 对 0 近似。两项 WARN 同 C（public 469 口径、无 curated275 gate）。D 尚不满足 task-8 门禁，不写成通过。
+
+### 13.7 候选 E 独立复核（2026-12-22 02:19，非最终冻结）
+
+- 被测 `ml/artifacts/v5_candidate_E/`（02:15 落盘）：`ad_classifier.onnx` 2,160,544 B，SHA256 `29eeff31d99abe5a3367247e55467786b76dbb87d5952d3976bf5ae5cb552e15`；vocab 14,457 B，SHA256 `b3e4a4ca0e3e8e720709e9dd72b3b660e3ab2346f69f8b1643d8521f591e4f3d`；meta 712 B，SHA256 `b1b89eedc5a74db803faa54589458f83492e604c76cb1780e6ba44477fd82b15`。meta/ONNX 核对 embeddingDim=128、CharTextCNN 4 层 channels=160、kernels 2/3/4/5、fp32、threshold .79、version 5.0.0、vocabSize 1319、maxLength 160、`input_ids [1,160] int64 → logits [1,2] float`、opset≤17；meta.metrics 与独立复算最大差 4.6e-7；6 组指标与候选 metrics/报告/阈值扫描一致；assets 合计 2,175,713 B（<4 MB）。
+- 独立命令：`scripts/qa/.venv/Scripts/python.exe scripts/qa/verify_v5.py --candidate ml/artifacts/v5_candidate_E --json-out scripts/qa/artifacts/model_verify_v5_candidate_E.json`：**102 PASS / 6 FAIL / 2 WARN / 1 INFO，exit 1，55.7 s**；证据 `model_verify_v5_candidate_E.json`、`model_verify_v5_candidate_E_stdout.txt`。6 个 FAIL 全部是门禁项，其余资产/哈希/元数据/报告一致性/泄漏检查全过。
+- E @0.79 指标：curated275 TP101 FP1 TN161 FN12 → acc .952727 / P .990196 / **R .893805（FAIL < .93）** / F1 .939535 / FPR .006173（过）/ AUC .993609（FAIL < .995）；old269 R .889908 / FPR .00625 / AUC .993291；locked600 TP142 FP14 TN390 FN54 → **R .724490（FAIL < .90）**、**FPR .034653（FAIL > .03）**、AUC .949674（FAIL < .995）；key normals bank 0/46、otp 0/35、work 0/42 过，**courier 1/32 FPR .03125 FAIL、chat 4/58 FPR .068966 FAIL**；publicEnglishHoldout 469 TP34 FP1 TN425 FN9 → **R .790698（FAIL < .90）**、FPR .002347（过）、AUC .992630；generated4000Test TP2229 FP20 TN1616 FN135 → R .942893 / FPR .012225 / AUC .996518（PASS）；valCombined 4000 TP2024 FP16 TN1795 FN165 → R .924623 / FPR .008835 / AUC .993069；**总门禁 FAIL**（curated275/old269/locked600/key normals/public English FAIL；generated4000 与 assets 预算 PASS）。
+- 数据/泄漏：`ml/data_v5/` 最终 split 行数 train 54,863 / val 4,000 / test 4,000，与 `assemble_report.splits` 一致（styleDebias 新增 12,863，train byOrigin synthetic_debiased=12,863）。独立 15 对 4-gram Jaccard（阈值 .55；NFKC+lower+URL/num 占位符规范化）**全部 raw exact=0 / normalized exact=0 / near≥.55=0**；最大 .5484（train-vs-curated）、.5476（train-vs-test）、.5429（train-vs-val）、.5474（train-vs-public）、.4545（train-vs-locked）。12/12 对 `assemble_report.leakage` 的 exactPairs/similarPairs_geThreshold/maxJaccard4 与独立扫描一致；`leakage_report.json` 与 assemble_report 一致（curated exact 0、filterThreshold .55、curatedMaxJaccard4Train .5484）。
+- QA 脚本口径修正（不涉及候选改动）：v5 脚本原先硬编码 old 数据行数 45,981/4,497，改为读取 `assemble_report.splits.*.total`；泄漏压缩函数由仅 NFKC+lower+去空白 对齐为合同含 URL/num 占位符归一化（首轮因此与 assemble maxJ 不一致，修正后 12/12 一致），并新增 `independent_leakage_matches_assemble_report`、`legacy_leakage_report_matches_assemble_report` 检查。首轮缺失/中间态不纳入结论。
+- 保留 WARN（非阻塞）：public_holdout_report protocol 仍写 “English subset = ASCII-only rows with >=3 ASCII letters”，但 469 子集实际含 39 条非 ASCII 行（严格 ASCII 430 行），指标按 469 复现一致；metrics.gates 无 curated275 块，仅报 old275/old269（QA 独立算 curated275 FAIL）。E 相对 D：FPR 更低、locked 召回 .7245 但 FPR 升到 .03465、public 英文 R .7907；数据泄漏已转为 0 近似对，但核心门禁仍未过，现状不能作为发布候选。
+
+### 13.8 候选 F 独立复核（2026-12-22 02:34，非最终冻结）
+
+- 被测 `ml/artifacts/v5_candidate_F/`（02:31:45 落盘）：`ad_classifier.onnx` 2,160,544 B，SHA256 `E0E48FDFDF0B040DEA922CD5120A6F2EFC382A1D7EA36651030BD7F847F87CEE`；`vocab.json` 14,457 B，SHA256 `193B6479DEA2525F9B0E740EFFC8EF49BB634237C04C2213149064BD9BC89B75`；`model_meta.json` 707 B，SHA256 `1580986C54A6CEDE1C3A3A6ADF7675E8C0FF6A684A3A51A48A7B5AB587261890`。meta：version 5.0.0、embeddingDim 128、CharTextCNN(kernels=2,3,4,5,channels=160)、fp32、threshold .79、vocabSize 1319、maxLength 160、sizeBytes 2160544；meta.metrics 与独立复算最大差 4.69e-7；6 组指标与候选 metrics/报告/阈值扫描一致；assets 合计 2,175,708 B（<4 MB）。
+- 训练 split 以候选 `metrics.json → training.args.data_dir = "data_v5_nodebias"` 为准：`ml/data_v5_nodebias/` train 42,000 / val 4,000 / test 4,000；`styleDebias.enabled=false`、added=0；与 `assemble_report.splits` 一致。首轮脚本误扫 `ml/data_v5`（E 的 54,863 行训练集），已改为按候选记录动态选择 split 后重跑；本节只引用重跑结果。
+- 独立命令：`scripts/qa/.venv/Scripts/python.exe scripts/qa/verify_v5.py --candidate ml/artifacts/v5_candidate_F --json-out scripts/qa/artifacts/model_verify_v5_candidate_F.json` → **104 PASS / 5 FAIL / 2 WARN / 1 INFO，exit 1，24.05 s**；证据 `model_verify_v5_candidate_F.json`、`model_verify_v5_candidate_F_stdout.txt`。5 个 FAIL 全部是门禁（curated275、old269、locked600、locked key normals、overall），数据/泄漏/资产/一致性检查均 PASS。
+- F @0.79 指标：curated275 TP104 FP2 TN160 FN9 → acc .952727 / P .981132 / **R .920354（FAIL < .93）** / F1 .949772 / FPR .012346（通过）/ AUC .995029（通过）；old269 R .917431（FAIL）/ FPR .0125（通过）/ AUC .994782（FAIL < .995）；locked600 TP141 FP10 TN394 FN55 → **R .719388（FAIL < .90）** / FPR .024752（通过）/ AUC .964677（FAIL < .995）；key normals bank 0/46、otp 0/35、work 0/42 通过，**courier 1/32 FPR .03125 FAIL、chat 3/58 FPR .051724 FAIL**；publicEnglishHoldout 469 TP39 FP0 TN426 FN4 → R .906977 / FPR 0 / AUC .994432（PASS）；generated4000Test TP2254 FP4 TN1632 FN110 → R .953469 / FPR .002445 / AUC .998776（PASS）；valCombined 4000 TP2057 FP17 TN1794 FN132 → R .939698 / FPR .009387 / AUC .995403；**总门禁 FAIL**。
+- F 泄漏（`data_v5_nodebias`）：独立 15 对 4-gram Jaccard（阈值 .55，NFKC+lower+URL/num 占位符规范化）全部 raw exact=0 / normalized exact=0 / near≥.55=0；max：train-val .5217、train-test .5476、train-curated275 .5484、train-locked600 .4545、train-public_holdout .5474；其余对同 §13.7。`independent_leakage_matches_assemble_report` 12/12 一致、legacy leakage 一致。F 无 QA-V5-01 型近似泄漏。
+- 保留 WARN 同 E（public holdout 469 子集口径、metrics.gates 无 curated275 块）。
+- 资产状态（02:34 快照）：`app/src/main/assets/ai/` 三文件当前与候选 F 字节/哈希一致（ONNX E0E48F…F87CEE、vocab 193B64…89B75、meta 158098…261890）；此时 `app/build/outputs/apk/debug/app-debug.apk` 不存在。最终发布候选尚未冻结，本节 F 结果不作为最终 APK 验收结论。
+
+### 13.9 最终候选 final@0.75 独立复核（2026-12-22 02:38 冻结）
+
+- **最终候选**：`ml/artifacts/v5_candidate_final/`，采用 F 的权重/vocab（字节未变），仅将默认阈值改为 **0.75** 并重算 meta/metrics/report：
+  - `ad_classifier.onnx` 2,160,544 B，SHA256 `E0E48FDFDF0B040DEA922CD5120A6F2EFC382A1D7EA36651030BD7F847F87CEE`；
+  - `vocab.json` 14,457 B，SHA256 `193B6479DEA2525F9B0E740EFFC8EF49BB634237C04C2213149064BD9BC89B75`（1,319 tokens）；
+  - `model_meta.json` 712 B，SHA256 `EC9A23687479871D94FE3DAD622390AA3BE227124E822A7A5832ABD9DD75CA24`；version 5.0.0、embeddingDim 128、`CharTextCNN(kernels=2,3,4,5,channels=160)`、fp32、threshold 0.75；
+  - 资产合计 2,175,713 B（预算 4,194,304 B）；ONNX opset 17、`input_ids` INT64 [1,160] → `logits` FLOAT [1,2]，无量化算子/INT8 初始化器。
+  - 训练 split 取 `ml/data_v5_nodebias/`：train 42,000 / val 4,000 / test 4,000（`styleDebias.enabled=false`，added=0）。
+- **泄漏核查（独立 15 对）**：raw exact=0、normalized exact=0、near(Jaccard4≥0.55)=0，全部通过；max Jaccard：train-val .5217、train-test .5476、train-curated275 .5484、train-locked600 .4545、train-public_holdout .5474，其余对同 §13.7；与 `nodebias` 的 `assemble_report`/`leakage_report` 12/12 一致。
+- **源资产命令与结果**：`scripts/qa/.venv/Scripts/python.exe scripts/qa/verify_v5.py --candidate ml/artifacts/v5_candidate_final --json-out scripts/qa/artifacts/model_verify_v5_final.json` → **105 PASS / 4 FAIL / 1 WARN / 1 INFO，exit 1，25.7 s**（`model_verify_v5_final.json`、`model_verify_v5_final_stdout.txt`）。6 组指标/阈值扫描与候选 metrics/meta 一致（最大绝对差 3.76e-7，≤1e-5）；4 个 FAIL 全部为门禁。首轮 02:37 快照早于候选 metrics 写入完成，已弃用并以稳定后重跑为准。
+- **final@0.75 独立指标**：
+
+| 数据集 | n | TP | FP | TN | FN | P | R | F1 | FPR | AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| curated275 | 275 | 107 | 2 | 160 | 6 | .981651 | .946903 | .963964 | .012346 | .995029 |
+| old269 | 269 | 103 | 2 | 158 | 6 | .980952 | .944954 | .962617 | .012500 | .994782 |
+| locked600 | 600 | 148 | 12 | 392 | 48 | .925000 | .755102 | .831461 | .029703 | .964677 |
+| publicEnglishHoldout（469） | 469 | 39 | 0 | 426 | 4 | 1.000000 | .906977 | .951220 | .000000 | .994432 |
+| generated4000Test | 4,000 | 2,271 | 6 | 1,630 | 93 | .997365 | .960660 | .978668 | .003667 | .998776 |
+| valCombined（监控项） | 4,000 | 2,083 | 25 | 1,786 | 106 | .988140 | .951576 | .969514 | .013805 | .995403 |
+
+- **门禁真实结果（@0.75，不修改阈值/测试集/标签）**：
+  - curated275：R .946903 ≥ .93、FPR .012346 ≤ .02、AUC .995029 ≥ .995 → **PASS**（TP107 FP2 TN160 FN6）。
+  - old269：R .944954 通过、FPR .0125 通过、**AUC .994782 < .995 → FAIL**（仅差 .000218）。
+  - locked600：FPR .029703 ≤ .03 通过，但 **R .755102 < .90**、**AUC .964677 < .995 → FAIL**（TP148 FP12 TN392 FN48；196 条正例漏 48 条）。
+  - locked 关键正常类：bank 0/46、otp 0/35、work 0/42 通过；**courier 1/32 FPR .031250 FAIL**、**chat 3/58 FPR .051724 FAIL**（keyNormalsPass=false）。
+  - publicEnglishHoldout 469：R .906977 ≥ .90、FPR 0 ≤ .02 → **PASS**。
+  - generated4000Test：R .960660 ≥ .93、FPR .003667 ≤ .03 → **PASS**（泄漏检查 0 近似对）。
+  - 资产 ≤4MB → **PASS**；**总门禁 overall → FAIL**（4 FAIL 项：gate_old269、gate_locked600、gate_locked_key_normals、gate_overall_v5）。保留 WARN：public holdout 469 子集口径与报告 protocol 文字不符（严格 ASCII 430 条，按 469 对齐候选指标）。
+
+### 13.10 最终 APK 与独立校验（clean 构建）
+
+- **最终被测 APK**：`app/build/outputs/apk/debug/app-debug.apk`，70,224,166 B，mtime 2026-12-22 02:38:06，versionName 1.1.0 / versionCode 2，SHA256 `E4AD232EDDE302D7CE4AA1A10DC2A2FCB7221BDA7BCFAC679BB2F6CED96F69C8`；快照 `scripts/qa/artifacts/v5_final/app-debug-final-v5-t075.apk` 与 `dist/ADeona-v1.1.0-debug.apk` 同大小/同 SHA256；`dist/SHA256SUMS.txt` 中 v1.1.0 条目一致。lead 构建日志 `scripts/qa/artifacts/gradle_final_v5_t075.txt`：`clean :app:testDebugUnitTest :app:assembleDebug` BUILD SUCCESSFUL in 50s（27 executed / 17 cache / 1 up-to-date）；当前测试结果 9 suites / 72 tests / 0 failures / 0 errors / 0 skipped。
+- **`verify_v5.py --apk`（不传 `--threshold`）**：`scripts/qa/.venv/Scripts/python.exe scripts/qa/verify_v5.py --candidate ml/artifacts/v5_candidate_final --expect-app-assets --apk scripts/qa/artifacts/v5_final/app-debug-final-v5-t075.apk --json-out scripts/qa/artifacts/model_verify_v5_final_apk.json` → **110 PASS / 4 FAIL / 1 WARN / 0 INFO，exit 1，24.29 s**。artifact 显示 `threshold=0.75`、`thresholdSource=model_meta.threshold`；`app_assets_match_candidate` PASS；APK 内 `assets/ai/ad_classifier.onnx`、`vocab.json`、`model_meta.json` 3 项均与源/候选逐字节一致（ONNX E0E48F…、vocab 193B64…、meta EC9A23…）；4 FAIL 同 §13.9 门禁项，其余全 PASS（含 APK 资产、ONNX IO、分词边界、泄漏 15 对、报告一致性）。
+- **旧脚本兼容复核**：`scripts/qa/verify_model.py --apk scripts/qa/artifacts/v5_final/app-debug-final-v5-t075.apk` → **92 PASS / 0 FAIL / 0 WARN，exit 0**（`model_verify_v5_final_oldscript_apk.json`、`_stdout.txt`）；旧脚本的 13 个边界用例/资产/元数据检查对 v5 兼容并读取 meta threshold .75。
+
+### 13.11 最终 APK 模拟器 E2E（mrr2 / Android 14 API 34 / emulator-5554）
+
+#### 13.11.1 首轮 `emulator_e2e_v5_final` 的“活跃 23.6s”与 DB BLOCKED 冲突——根因是 QA 脚本误报，不是 app 缺陷
+
+- 首轮结果：20 PASS / 3 FAIL，ad_promo/ad_coupon 的 `notify_*` 被报 `allowed(present)` 持续 23.6s，但同一轮 DB 明明有 2 条 BLOCKED（见 `emulator_e2e_v5_final/result.json`、`db_dump.json`、`logcat.txt`）。初看像“通知未被撤销”，需要解释。
+- 根因（QA 侧，已用 dumpsys 原文和脚本复核）：
+  1. `smoke_emulator.ps1` 当时用 `$dump0 -match [regex]::Escape($tag)` 在整个 `dumpsys notification --noredact` 输出里找 tag；该输出除了活跃的 `NotificationRecord`，还永久保留通知管理器历史行（`intercepted: 0|com.android.shell|...|tag=...`）。广告通知被 app 正确 cancel 后，其 tag 仍命中历史行，脚本误判为“仍活跃”。实际上后续 dumpsys 中只有 3 条正常通知的活跃 NotificationRecord，广告 tag 没有活跃 Record；同一轮 `daily_stats` scanned=5 blocked=2，history 两条 BLOCKED（promo p=.9833009、coupon p=.9579009），`allowed_recent` 3 条正常；无 FATAL/OrtException。**app 的撤销确认路径未出现失败证据**，不是时钟/设备状态，也不是撤销确认偶发缺陷。
+  2. 首轮 3 个 FAIL 还包括 `db_pull_and_parse`：QA 脚本对 `allowed_recent` 行无条件取 `.reason`，该表无 reason 列，PowerShell StrictMode 抛 `The property 'reason' cannot be found on this object`；属脚本健壮性问题。
+- 修复（仅 QA 脚本）：(a) 活跃通知判定改为仅匹配 `NotificationRecord\([^\r\n]*tag=<tag>(?:\s|$)`（三处统一）；(b) reason 通过 `$row.PSObject.Properties['reason']` 空安全读取；(c) 启动前先 `pm grant POST_NOTIFICATIONS` 以保证自动化可重复。修复后重跑 r2 通过，未改 app 代码。
+- 首轮证据保留：`scripts/qa/artifacts/emulator_e2e_v5_final/`（含 `result.json`、`db_dump.json`、`logcat.txt`），仅作 harness 误报复盘，不作为最终结果。
+
+#### 13.11.2 r2 运行：22 PASS / 0 FAIL / 0 UNVERIFIED / 1 WARN
+
+- 绑定 APK：`scripts/qa/artifacts/v5_final/app-debug-final-v5-t075.apk`，70,224,166 B，SHA256 `E4AD232EDDE302D7CE4AA1A10DC2A2FCB7221BDA7BCFAC679BB2F6CED96F69C8`；证据目录 `scripts/qa/artifacts/emulator_e2e_v5_final_r2/`，`result.json` 汇总 **PASS 22 / FAIL 0 / UNVERIFIED 0 / WARN 1**，stdout `scripts/qa/artifacts/emulator_e2e_v5_final_r2_stdout.txt`。
+- 环境：AVD mrr2（Android 14 / API 34，headless，emulator-5554），`smoke_emulator.ps1 -NoStart -Serial emulator-5554 -Apk <snapshot> -OutDir ... -PythonExe scripts/qa/.venv/Scripts/python.exe -ResultTimeoutSec 25`。
+- 五条通知（shell 发布，app 数据先 `pm clear`）：
+  - `normal_lunch`（午休提醒/下午三点一起去楼下吃午饭吗？）PASS，4.2s 保留，模型 p_ad=.031933；`allowed_recent` id1；
+  - `normal_otp`（验证码/您的登录验证码是 482913…）PASS，4.2s 保留，p_ad=.016102；`allowed_recent` id2；
+  - `normal_friend_congrats`（周末聚餐/听说你中奖了，恭喜！…）PASS，4.2s 保留，p_ad=.039662；`allowed_recent` id3；
+  - `ad_promo`（限时特惠/全场满300减100，点击立即抢购，仅限今天！）PASS（预期 blocked）：首次轮询前已撤销，DB `history` id1 BLOCKED p=.983300924，reason `AI 判定为广告营销 (p=0.98)`；
+  - `ad_coupon`（恭喜中奖/恭喜您获得100元无门槛优惠券，今日领取立减，回复1立即参与活动！）PASS（预期 blocked）：首次轮询前已撤销，DB `history` id2 BLOCKED p=.957900941，reason `AI 判定为广告营销 (p=0.96)`；即上一版漏拦的券文案在 final@.75 下被正确拦截。
+- DB（`db_dump.json`）：`allowed_recent` 3 行（model 5.0.0）、`history` 2 行 BLOCKED（model 5.0.0）、`daily_stats` 2026-12-21 scanned=5 blocked=2；四个页面（首页/实验室/记录/设置）均渲染，节点数 52/56/68/50；设置页显示“当前阈值 0.75”“默认值 0.75”。常驻 guard 通知 id=1001 的 `android.text` 为“通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 2 条”。
+- 唯一 WARN：`appops set com.adeona.app RECEIVE_SENSITIVE_NOTIFICATIONS allow` 在 API 34 返回 `Error: Unknown operation string: RECEIVE_SENSITIVE_NOTIFICATIONS`（exit 255）；属 API 34 命令/权限模型预期 WARN，不影响 listener 授权与监听（`enabled_notification_listeners`、绑定服务、通知拦截均证实）。
+- 稳定性：`logcat.txt` 0 条 `FATAL EXCEPTION`、无 `Process: com.adeona.app`、无 `OnnxAdClassifier: 模型加载失败` / `OrtException` / fail-open；Shizuku 未安装时首页显示“未安装”且保护/监听正常工作。
+
+#### 13.11.3 最终 APK 功能回归（`scripts/qa/artifacts/v5_feature_e2e/`）
+
+| 项目 | 结果 | 关键证据 |
+|---|---|---|
+| 未拦截列表读取 | **PASS**：记录页“已拦截 2 条 · 未拦截 3 条”；未拦截 tab 显示周末聚餐(4%,模型5.0.0)、验证码(2%)、午休提醒(3%)，卡片有“标记为漏拦” | `ui_history_initial.xml`、`ui_passed.xml`、`history_initial.png`、`passed_list.png` |
+| 漏拦标记 / JSONL 写入 | **PASS**：标记周末聚餐(id3) → pending 247 B/1 行；再标记验证码(id2) → 500 B/2 行 ids [3,2]，字段 `text/label=1/source=missed_ad/app=Shell/package=com.android.shell/score/timestamp/model_version=5.0.0/notification_id` 全部合法，score .039662/.016102；UI“待导出 2 条 · 本机 JSONL”、按钮“已记为漏拦”、Toast 正确 | `pending_01_mark_friend.jsonl`、`pending_02_mark_two.jsonl`、`validate_pending_01.json`、`validate_pending_02.json`、`ui_marked_two.xml` |
+| SAF 导出（QA-G02 回归） | **PASS**：picker 建议文件名 `adeona_missed_20261221_184847.jsonl`，实际保存 `/sdcard/Download/adeona_missed_20261221_184847.jsonl`（**无 `.txt`**），500 B，2 行，SHA256 `FD62CF167858A17F0254B4C7ECABBF1E28F6B1EF5F322AAA91DEADB307835C7B`，与 pending 文件字节一致；导出后 Toast“已导出 2 条漏拦记录，原文档已清空”，pending 0 B、未拦截列表仍 3 条、卡片按钮恢复“标记为漏拦” | `ui_saf_picker.xml`、`exported_01_adeona_missed_20261221_184847.jsonl`、`validate_exported_01.json`、`ui_after_export.xml`、`after_export.png` |
+| 导出后新一轮 | **PASS**：导出后重新标记 id3 → pending 247 B/1 行；再次导出 `adeona_missed_20261221_184957.jsonl` 247 B 成功，pending 0 B、UI 待导出清空 | `ui_round2_marked_one.xml`、`ui_saf_picker_round2.xml`、`ui_final_history.xml` |
+| 清空历史保留 pending | **PASS**：留 pending 1 条时清空拦截记录；确认框写明将删除 2 条已拦截 + 3 条未拦截、漏拦文档保留；确认后 UI“已拦截 0 条 · 未拦截 0 条”、Toast“已清空全部拦截记录”；DB `history/allowed_recent/daily_stats` 行数均 0，pending 仍 247 B/1 行；之后导出该 1 条成功 | `ui_clear_dialog.xml`、`ui_after_clear.xml`、`db_after_clear.json`、`after_clear_adeona.db*`、`ui_final_history.xml` |
+| 常驻通知与前台服务 | **PASS**：通知 id=1001、pkg=com.adeona.app、flags=0x6a、importance=2、channel `adeona_guard`；标题“ADeona 常驻防护运行中”，展开文案“通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 0 条”+隐藏说明；GuardService `isForeground=true foregroundId=1001 types=40000000` | `dumpsys_notification_after_clear.txt`、`guard_shade.png`、`ui_guard_shade.xml` |
+| 设置页阈值/常驻卡片排版 | **PASS**：设置页“当前阈值 0.75”“默认值 0.75”；滚动后“常驻状态与后台”卡片完整显示，副标题“状态栏可见 · 通常不出现在最近任务列表”，两段说明与“打开通知设置”按钮完整、无覆盖/截断（目视 `settings_guard_card.png` 核对） | `ui_settings_top.xml`、`ui_settings_guard_card.xml`、`settings_guard_card.png`、`settings_top.png` |
+| 最近任务隐藏 + 进程/FGS 存活 | **PASS**：返回桌面打开最近任务只显示“Screenshot”入口；打开系统 Settings 后最近任务只显示 Settings 卡片、无 ADeona（目视 `recents_with_settings.png` 核对）；此时 `pidof com.adeona.app`=13270，GuardService 仍 `isForeground=true foregroundId=1001`；`dumpsys activity recents` 仍可能缓存该任务条目（已在上一轮确认以真实 Recents UI + `excludeFromRecents=true` 为准） | `ui_recents_home.xml`、`recents_home.png`、`ui_recents_with_settings.xml`、`recents_with_settings.png` |
+| 稳定性（功能回归全程） | **PASS**：`logcat_feature_e2e.txt` 2,341 行，`FATAL EXCEPTION` 0、`Process: com.adeona.app` 0、`模型加载失败|fail-open` 0；UI 状态与 Toast 文案正确 | `logcat_feature_e2e.txt` |
+
+- 限制：本轮 E2E 为 AVD API 34 headless + `com.android.shell` 通知，未覆盖物理机、Android 15+、真实第三方 App、真实 Shizuku 授权/暂停/长时保活；权限拒绝降级、DB v1→v2、200 条上限、通知“暂停保护”动作的完整矩阵采集于前序 APK 轮（§12 与 `feature_v2/report.md`），本轮未重复运行；`pm grant` 代替了系统权限弹窗流程（弹窗路径见 `guard_feature_v1/report.md`）。
+
+### 13.12 最终结论与残余风险（QA 独立意见）
+
+- **可用性/功能**：最终 APK `E4AD232E…F69C8` 启动、监听授权、正常通知放行、广告拦截、未拦截记录、漏拦 JSONL 标记/导出/清空/新一轮、常驻通知、阈值 0.75 展示、最近任务隐藏、无 FATAL/OrtException 均通过实测（E2E r2 **22 PASS / 0 FAIL / 0 UNVERIFIED / 1 WARN**；功能回归矩阵全 PASS）。
+- **模型门禁（OPEN / FAIL）**：按 task-8 的严格 v5 门禁，`final@0.75` 仍 **4 FAIL**：old269 AUC .994782（阈值 .995）、locked600 R .755102（阈值 .90）/AUC .964677（阈值 .995）、locked key normals（courier .03125、chat .051724）、overall。`locked600` 196 条广告仅召回 148 条（漏 48 条）；这不是脚本误报，已在 `verify_v5 --apk` 与源资产两次独立复算中复现。不得在发布说明中写成“全部门禁通过”。
+- **决策记录**：lead 于 02:36 决定采用 F 权重、将默认阈值由 .79 调至 .75（依据 val F1 而非 locked/holdout/curated 拟合），并据此构建最终 APK；独立 QA 按要求复算并记录真实门禁结果，交付与否由 lead/验收方基于上述残余风险决定。若交付，应将 locked600 召回缺口、关键正常类误拦（courier/chat）与 old269 AUC 边际未达写入 release note / 模型卡。
+- **证据归档**：最终证据目录 `scripts/qa/artifacts/v5_final/`（APK、校验 JSON/stdout、`README.md`、`SHA256SUMS.txt`）；E2E 原始证据 `scripts/qa/artifacts/emulator_e2e_v5_final_r2/`（以及首轮误报复盘 `emulator_e2e_v5_final/`）；功能回归 `scripts/qa/artifacts/v5_feature_e2e/`。最终 APK 与 `dist/ADeona-v1.1.0-debug.apk`、build 输出三者 SHA256 相同。
+
+## 14. Lead 补验：v1.1.1 最近任务移除兜底（实现方自测，2026-12-22 09:04 +08:00）
+
+> 性质：实现方（lead）在 **API 34 AVD 模拟器** 上的补充验证，不是独立 QA 复验；模型、数据、v1.1.0 的 QA 结论（§13）不变。
+
+- 变更：Manifest 保留 `excludeFromRecents="true"`；`MainActivity` 运行时对任务 `setExcludeFromRecents(true)`，并在 `onTopResumedActivityChanged(false)`、`onPause`、`onUserLeaveHint`、`onStop` 中调用 `finishAndRemoveTask()`；`ExternalFlowGuard` 保护通知权限、Shizuku 授权、SAF 导出流程，`isInMultiWindowMode` 时保留界面；`onResume` 重置保护并再次标记任务。
+- 根因：Android 14 Quickstep 上，直接从应用界面打开最近任务时任务先失去 top-resumed 状态，不会等待 `onPause`/`onUserLeaveHint`；仅声明 `excludeFromRecents` 或只在这几个旧回调中结束任务时仍能看到卡片。
+- 版本：versionCode 3 / versionName 1.1.1，模型与 AI 资产同 v1.1.0（v5.0.0 @ 0.75，三项资产字节一致）。最终 APK 70,233,100 B，SHA256 `a78a4d1f77b1606a2f9de11c6750e0092175bad2f1c3d89862af2c106b5a5999`。
+- 单测：`:app:testDebugUnitTest :app:assembleDebug --console=plain --no-daemon` BUILD SUCCESSFUL（37s），10 suites / 76 tests / 0 failures / 0 errors / 0 skipped；新增 `ExternalFlowGuardTest` 4 条。日志 `scripts/qa/artifacts/gradle_taskhide_v111_final.log`。
+- 模拟器复验（安装 1.1.1 后）：
+  - 启动等待 8s → 按最近任务：`topResumedActivity` 变为 launcher，Recents dump/截图无 `ADeona`/`adeona` 卡片；进程仍存活，`GuardService` `isForeground=true foregroundId=1001`。证据 `taskhide_recents_final_v111.xml/.png`。
+  - 启动 → 按 Home → 打开最近任务：Recents dump 无 ADeona；进程仍存活。证据 `taskhide_recents_home_v111.xml/.png`（该组为同一代码逻辑的带日志构建验证）。
+  - 记录页未拦截列表：发布一条正常通知，标记为漏拦，待导出 1 条；点“导出并清空”进入 DocumentsUI，任务未被结束（`ExternalFlowGuard` 生效）；点 SAVE 回到 App，提示“已导出 1 条漏拦记录，原文档已清空”，`files/missed_ads_pending.jsonl` 为 0 字节，导出 JSONL 1 行（`label=1, source=missed_ad, model_version=5.0.0`）；随后打开最近任务仍无 ADeona，进程存活、前台服务仍在。证据 `taskhide_final_{history,passed,passed2,marked,saf,after}.xml`、`taskhide_recents_final_v111_after_export.xml/.png`。
+- 未验证/限制：仅 API 34 AVD；真实 Shizuku 授权弹窗路径仅按 `ExternalFlowGuard` 代码逻辑推断，未装 Shizuku 真机验证；分屏保留、极低内存/厂商 ROM 行为未测；v1.1.1 未重跑完整 22 项 E2E 与 `verify_v5 --apk`（模型资产未变化）。

@@ -1,0 +1,239 @@
+name: Retrain model from feedback
+
+# Weekly (Monday low-traffic UTC window) + manual dispatch.
+# Pipeline: decrypt feedback/inbox/** -> validate/dedupe/quarantine -> merge feedback into the
+# baseline v5 training data -> warm-start fine-tune -> FP32 ONNX export -> release gates ->
+# only when every gate passes: GitHub Release model-v<ver> + app assets + update/model.json +
+# THANKS.md, committed with [skip ci]. Gate failures never publish; they open/update an issue.
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      min_samples:
+        description: "本轮最少可用新反馈条数（不足则跳过重训并保留 inbox）"
+        required: false
+        default: "20"
+      epochs:
+        description: "微调 epoch 数"
+        required: false
+        default: "3"
+      threads:
+        description: "torch CPU 线程数"
+        required: false
+        default: "4"
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: retrain-model
+  cancel-in-progress: false
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  retrain:
+    name: Consume feedback, retrain and gate the candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ml/requirements-ci.txt
+
+      - name: Install CPU dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r ml/requirements-ci.txt
+          python - <<'PY'
+          import torch, onnx, onnxruntime, numpy, cryptography
+          print("torch", torch.__version__, "onnx", onnx.__version__, "ort", onnxruntime.__version__,
+                "numpy", numpy.__version__, "cryptography", cryptography.__version__)
+          PY
+
+      - name: Consume encrypted feedback inbox
+        id: consume
+        env:
+          FEEDBACK_AES_KEY: ${{ secrets.FEEDBACK_AES_KEY }}
+        run: |
+          set +e
+          mkdir -p ml/artifacts
+          ROUND="$(date -u +%Y%m%dT%H%M%SZ)"
+          echo "round=${ROUND}" >> "$GITHUB_OUTPUT"
+          python ml/consume_feedback.py \
+            --inbox-dir feedback/inbox \
+            --processed-dir feedback/processed \
+            --quarantine-dir feedback/quarantine \
+            --out-dir ml/data \
+            --stats-out ml/artifacts/feedback_round_stats.json \
+            --min-samples "${{ inputs.min_samples || '20' }}" \
+            --round-id "${ROUND}" 2>&1 | tee ml/artifacts/consume_feedback.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "consume_exit=${rc}" >> "$GITHUB_OUTPUT"
+          if [ "$rc" = "10" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### 本轮反馈不足，跳过重训"
+              echo ""
+              echo "- 通过校验并去重/隔离后的可用新样本少于阈值（默认 20），inbox 文件保留到下一轮，未写训练文件。"
+              echo "- stats：\`ml/artifacts/feedback_round_stats.json\`（已作为 workflow artifact 上传）。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$rc" != "0" ]; then
+            echo "consume_feedback.py exited with ${rc}" >&2
+            exit "${rc}"
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Retrain from feedback and check release gates
+        id: retrain
+        if: steps.consume.outputs.skip != 'true'
+        run: |
+          set +e
+          python ml/retrain_from_feedback.py \
+            --baseline-dir app/src/main/assets/ai \
+            --feedback ml/data/feedback_round.jsonl \
+            --data-dir ml/data_v5_nodebias \
+            --out-dir ml/artifacts/release_candidate \
+            --work-dir ml/artifacts/release_work \
+            --epochs "${{ inputs.epochs || '3' }}" \
+            --threads "${{ inputs.threads || '4' }}" 2>&1 | tee ml/artifacts/retrain.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "retrain_exit=${rc}" >> "$GITHUB_OUTPUT"
+          case "${rc}" in
+            0) echo "retrain_ok=true" >> "$GITHUB_OUTPUT"; echo "gate_failed=false" >> "$GITHUB_OUTPUT" ;;
+            3) echo "retrain_ok=true" >> "$GITHUB_OUTPUT"; echo "gate_failed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "retrain_from_feedback.py exited with ${rc}" >&2; exit "${rc}" ;;
+          esac
+
+      - name: Render candidate summary
+        id: summary
+        if: steps.retrain.outputs.retrain_ok == 'true'
+        run: |
+          set -euo pipefail
+          python ml/ci_summary.py \
+            --candidate-dir ml/artifacts/release_candidate \
+            --summary-out "${RUNNER_TEMP}/retrain_summary.md" \
+            --issue-body-out "${RUNNER_TEMP}/gate_issue_body.md" \
+            --version-out "${RUNNER_TEMP}/model_version.txt"
+          cat "${RUNNER_TEMP}/retrain_summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update gate failure issue
+        if: steps.retrain.outputs.gate_failed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VER="$(cat "${RUNNER_TEMP}/model_version.txt")"
+          TITLE="[retrain] 自动重训门禁未通过：model-v${VER}"
+          NUM="$(gh issue list --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title | contains("自动重训门禁未通过")) | .number' | head -n 1 || true)"
+          if [ -n "${NUM}" ]; then
+            gh issue comment "${NUM}" --body-file "${RUNNER_TEMP}/gate_issue_body.md"
+            echo "updated existing gate failure issue #${NUM}"
+          else
+            gh issue create --title "${TITLE}" --body-file "${RUNNER_TEMP}/gate_issue_body.md"
+          fi
+          echo "::error::Retrain gates failed for model-v${VER}; nothing was published."
+          exit 1
+
+      - name: Prepare release (assets, manifest, thanks, notes)
+        if: steps.retrain.outputs.retrain_ok == 'true' && steps.retrain.outputs.gate_failed != 'true'
+        run: |
+          set -euo pipefail
+          VER="$(cat "${RUNNER_TEMP}/model_version.txt")"
+          TAG="model-v${VER}"
+          python ml/prepare_release.py \
+            --candidate-dir ml/artifacts/release_candidate \
+            --assets-dir app/src/main/assets/ai \
+            --update update/model.json \
+            --thanks THANKS.md \
+            --stats ml/artifacts/feedback_round_stats.json \
+            --repo "${{ github.repository }}" \
+            --tag "${TAG}" \
+            --notes-out ml/artifacts/release_candidate/release_notes.md
+          python ml/prepare_release.py --verify-only \
+            --candidate-dir ml/artifacts/release_candidate \
+            --assets-dir app/src/main/assets/ai \
+            --update update/model.json
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
+
+      - name: Create GitHub Release with model artifacts
+        if: steps.retrain.outputs.retrain_ok == 'true' && steps.retrain.outputs.gate_failed != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          C=ml/artifacts/release_candidate
+          TAG="${TAG}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" \
+              "${C}/ad_classifier.onnx" "${C}/vocab.json" "${C}/model_meta.json" --clobber
+          else
+            gh release create "${TAG}" \
+              "${C}/ad_classifier.onnx" "${C}/vocab.json" "${C}/model_meta.json" \
+              --title "${TAG}" --notes-file "${C}/release_notes.md"
+          fi
+
+      - name: Commit release state and push
+        if: steps.retrain.outputs.retrain_ok == 'true' && steps.retrain.outputs.gate_failed != 'true'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          VER="$(cat "${RUNNER_TEMP}/model_version.txt")"
+          TAG="model-v${VER}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # inbox files were moved to feedback/processed|quarantine; plaintext ml/data/feedback_round*.jsonl
+          # and ml/artifacts/ are gitignored and never committed.
+          git add -A feedback app/src/main/assets/ai update/model.json THANKS.md
+          if git diff --cached --quiet; then
+            echo "no tracked changes to commit"
+            exit 0
+          fi
+          git commit -m "chore(model): release ${TAG} from feedback retrain [skip ci]"
+          for attempt in 1 2 3; do
+            if git pull --rebase origin "${DEFAULT_BRANCH}" && git push origin "HEAD:${DEFAULT_BRANCH}"; then
+              echo "pushed ${TAG}"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            echo "push attempt ${attempt} failed; retrying"
+            sleep 10
+          done
+          echo "unable to push release state after 3 attempts" >&2
+          exit 1
+
+      - name: Upload reports and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrain-${{ github.run_id }}
+          if-no-files-found: ignore
+          path: |
+            ml/artifacts/feedback_round_stats.json
+            ml/artifacts/consume_feedback.log
+            ml/artifacts/retrain.log
+            ml/artifacts/release_candidate/metrics.json
+            ml/artifacts/release_candidate/gate_report.json
+            ml/artifacts/release_candidate/release_notes.md
+            ml/artifacts/release_work/train_history.json

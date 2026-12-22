@@ -1,0 +1,15 @@
+{
+  "name": "adeona-feedback-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ADeona feedback intake Worker: validates marked missed-ad feedback, encrypts it with AES-256-GCM, and commits an envelope to a GitHub repository.",
+  "scripts": {
+    "test": "node --test test/*.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

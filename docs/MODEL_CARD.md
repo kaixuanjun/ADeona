@@ -1,0 +1,284 @@
+# ADeona 端侧广告分类模型卡（v5.0 发布定稿，候选 F @ 0.75）
+
+> 状态：**v5 发布定稿（2026-12-22 lead 决策 + QA 复核；权重候选 F 冻结，不再训练）**。权重与结构未变，发布默认阈值由 0.79 调整为 **0.75**：唯一选择依据是 val（合成 + 公开 val，4,000 行）上的 F1——0.75 时 val F1 **0.969514**（R 0.951576 / FPR 0.013805）高于 0.79 的 0.965047（R 0.93970 / FPR 0.00939）；锁定 600、公开 holdout、手写 275 均**未**参与阈值选择，阈值也未在 locked/holdout 上拟合。`ml/common.py` 的 `DEFAULT_THRESHOLD` 已改为 0.75。发布产物在 `ml/artifacts/v5_candidate_final/`，由 lead 用 `evaluate_v5.py --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias` 生成；`app/src/main/assets/ai/` 三资产与 `v5_candidate_final` 逐字节一致（见 §1，最终 APK 已由 lead 构建，assets 不再改动）；最终独立验收以 QA 报告为准。
+>
+> **初始 stretch 门禁未达（如实记录，不改数字、不改测试集、不拟合阈值）**：@0.75 下 old269 recall 0.944954 PASS / FPR 0.0125 PASS / **AUC 0.994782 < 0.995 FAIL**；curated275（275 行口径）R 0.946903 / FPR 0.012346 / AUC 0.995029 **全部 PASS**（stretch）；locked600 **recall 0.755102 < 0.90 FAIL、AUC 0.964677 < 0.995 FAIL**、FPR 0.029703 PASS，关键正常类 chat FPR 0.051724、courier 0.03125 超过 0.03 **FAIL**；publicEnglishHoldout PASS；generated4000 PASS；资产预算 PASS。`metrics.json.gates.allPass = false`，56 点阈值扫描（0.40–0.95）无任何阈值能让全部门禁同时通过。**`0.79` 下的旧口径指标保留在 §5 对照表（历史基线），发布后以本卡 @0.75 数字为准。**
+
+## 1. 定位与产物
+
+- 端侧离线通知文本二分类器：输入通知标题 + 正文拼接文本（规范化后按 Unicode code point 为单位、词表截断 160），输出 `[normal, ad]` 两类 logits；运行时 `softmax(logits)[1] >= 0.75` 判为广告。无关键词规则、无网络依赖。
+- 发布产物目录 `ml/artifacts/v5_candidate_final/`（与 lead/QA 验收的 App 资产逐字节一致）：
+
+| 文件 | 大小（字节） | SHA256 |
+|---|---|---|
+| `ad_classifier.onnx` | 2,160,544 | `e0e48fdfdf0b040dea922cd5120a6f2efc382a1d7ea36651030bd7f847f87cee` |
+| `vocab.json` | 14,457（1,319 tokens） | `193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75` |
+| `model_meta.json` | 712 | `ec9a23687479871d94fe3dad622390aa3be227124e822a7a5832abd9dd75ca24` |
+| 三资产合计 | **2,175,713**（预算 4,194,304 = 4 MiB） | — |
+| `metrics.json` | 42,068 | `63a22ed63c8dcab0a2fbcfce6652b6884457bfc4716d82ac5bab8b2d18ded96e` |
+| `threshold_scan.json` | 163,983 | `df5db1f1ac65fd7061933ece42147f1724b1a2e50bde75fc66e7daaf4871cd02` |
+| `locked_eval_report.json` | 26,145 | `f7573dc0984766c182385e3a04bec4518d6f1f12623a5738c513a45985767458` |
+| `public_holdout_report.json` | 3,921 | `de45c3a578c32c658aaa4338d599b42d93834117599a030bd57b4248a79511dc` |
+
+- `model_meta.json` 字段：`name=AdeonaTinyCNN`、`version=5.0.0`、`maxLength=160`、`vocabSize=1319`、`embeddingDim=128`、`architecture=CharTextCNN(kernels=2,3,4,5,channels=160)`、`quantization=fp32`、`threshold=0.75`、`inputName=input_ids`、`outputName=logits`、`labels=["normal","ad"]`、`modelSha256=e0e48fd…`、`sizeBytes=2160544`，`metrics` = 手写 275 @0.75（acc 0.970909 / precision 0.981651 / recall 0.946903 / F1 0.963964 / macroF1 0.969787 / FPR 0.012346 / FNR 0.053097 / AUC 0.995029 / threshold 0.75 / testSamples 275）。架构字段由 `evaluate_v5.py` 从 ONNX 图解析（Gather 权重 → embeddingDim，Conv 权重 → channels / kernels）并与训练 ckpt 交叉校验（修复了候选 D 曾写死 64/96 的元数据缺陷）。
+- 导出试验产物（**不随发布交付**）：`ml/artifacts/v5_export_F/` 下的 `ad_classifier_fp32.onnx`（与发布 ONNX 同图）与 `ad_classifier_int8.onnx`（556,717 B，动态 int8，含 `ConvInteger`，在 Android ORT 1.18 上会加载失败，不得打包）。
+- 历史目录：`ml/artifacts/v5_candidate_F/`（同一权重在 @0.79 的指标/报告，保留对照）、`ml/artifacts/v5_candidate/`（F@0.79 的旧副本）、`v5_candidate_A..E/`（迭代候选）均不再作为发布口径。旧候选 A–D/noV5 的 `public_holdout_report.json` 中 protocol 文案已统一为实际口径（仅改文案，未改数据/指标）。
+
+## 2. 模型结构（`ml/model.py`，`CharTextCNN`）
+
+- 输入 `input_ids`：int64 `[1, 160]`；Embedding(1319, 128)（`padding_idx=0`，std 0.05）。
+- 4 路 Conv1d（`valid` padding）：kernel 2 / 3 / 4 / 5，`in=128 → out=160`，ReLU 后按 padding mask 清零无效窗口，global max-pool → 4×160 = 640 维拼接。
+- Dropout 0.35 → FC 640→128（ReLU）+ Dropout 0.35 → FC 128→2 → `logits` float `[1, 2]`；`adProbability = softmax(logits)[1]`。
+- 参数量 **538,498**；ONNX opset 17、IR 8，仅 FP32 数值算子（Cast/Concat/Constant/Conv/Equal/Gather/Gemm/Mul/Not/ReduceMax/Relu/Slice/Transpose/Unsqueeze），无 `ConvInteger` / `MatMulInteger` / `DynamicQuantizeLinear`。
+- ORT 1.32（本地安装）验证：`input_ids: tensor(int64)[1,160]` → `logits: tensor(float)[1,2]`，CPU 正常。
+- 与 v4.1 同结构，仅容量：embed 64→128、channels 96→160（参数量 215,874 → 538,498）。分词与规范化契约未变（`docs/CONTRACTS.md` §1.4；`ml/common.py` 的 `normalize_text` / `split_units` / `tokenize`）。
+
+## 3. 训练配置（`ml/artifacts/v5_work_F/train_history.json`）
+
+- 数据：`ml/data_v5_nodebias/`（跨 split 泄漏修复后，`--debias 0`，无风格增强副本、无 weighted sampler、无用户导入）：train 42,000（ad 23,053 / normal 18,947；合成 38,351 + 公开 3,649）、val 4,000（ad 2,189 / normal 1,811；合成 3,563 + 公开 437）、test 4,000（生成留出，与 v5 A–E 同一集合）。公开语料来源/许可/清洗/切分、锁定 600 的设计与跨 split 泄漏统计见 `docs/DATASET.md`。
+- 命令（`ml/` 目录，venv Python 3.13：torch 2.16.0+cpu / onnx 1.24.0 / onnxruntime 1.32.0 / numpy 2.5.5）：
+  ```powershell
+  .\.venv\Scripts\python.exe train.py --data-dir data_v5_nodebias --out-dir artifacts\v5_work_F `
+      --epochs 10 --threads 8 --patience 4 --label-smoothing 0.05 --token-dropout 0.25 `
+      --embed-dim 128 --channels 160 --dropout 0.35
+  ```
+- 超参：AdamW，lr 1.2e-3，weight decay 1e-4，CosineAnnealingLR（T_max=10，eta_min=lr×0.05），batch 256，label smoothing 0.05，char token dropout 0.25（随机把非 pad 输入 token 替换为 `<unk>`），dropout 0.35，seed 20241221，线程 8；词表仅由 train 统计（min_freq 3，上限 6000）→ 1,319 tokens（含 4 个特殊 token）。
+- 运行：10/10 epoch（未触发早停），按 val F1@0.79 选 checkpoint，**best epoch = 7**，总耗时 **799.74 s**（约 80 s/epoch）。val 最佳点（@0.79）：acc 0.96275、P 0.99180、R 0.93970、F1 0.96505、FPR 0.00939（TP 2057 / FP 17 / TN 1794 / FN 132）。
+- **发布阈值选择（仅用 val F1）**：checkpoint 冻结后，只在 `valCombined`（4,000 行）上按 F1 选发布阈值：
+  - val @0.79：R 0.93970 / FPR 0.00939 / F1 **0.965047**（TP 2057 / FP 17 / TN 1794 / FN 132）
+  - val @0.75：R 0.951576 / FPR 0.013805 / F1 **0.969514**（TP 2083 / FP 25 / TN 1786 / FN 106）→ **选中 0.75**
+  - 锁定 600、公开 holdout、手写 275 只做只读评估，没有参与阈值拟合；`threshold_scan.json` 的全部门禁列只作诊断，不用于选择。
+- 选模/阈值纪律：锁定 600、公开 holdout、手写 275 均未参与训练、词表构建、checkpoint 选择或阈值选择；`ml/data_v5_nodebias` 的 train/val/test 跨 split 近似重复对为 0（`assemble_report.json`，见 `docs/DATASET.md` §5）。
+
+## 4. 评测结果（`ml/artifacts/v5_candidate_final/`，batch=1，发布阈值 **0.75**）
+
+评测脚本 `ml/evaluate_v5.py`：读取实际发布 ONNX，逐条 batch=1 运行 ORT CPU，`softmax(logits)[1]`；手写 275（`ml/test_cases.json`，与 `ml/curated_test_cases.json` 一致）、旧 269、锁定 600（`ml/locked_eval/locked_cases.json`）、公开 holdout 英文子集（`public_holdout.jsonl` 中无 CJK/假名/谚文且 ≥3 ASCII 字母的 469 行；协议口径见报告 `protocol` 字段）、生成 test 4,000、val 4,000。所有数字为 `metrics.json` 原值（六位小数四舍五入展示）。
+
+### 4.1 总体指标、混淆矩阵与门禁（@0.75）
+
+| 数据集 | n | acc | P | R | F1 | FPR | AUC | TP/FP/TN/FN | 门禁（stretch 标注见下） |
+|---|---|---|---|---|---|---|---|---|---|
+| 手写 275（curated275） | 275 | 0.970909 | 0.981651 | 0.946903 | 0.963964 | 0.012346 | 0.995029 | 107/2/160/6 | R≥0.93、FPR≤0.02、AUC≥0.995 → **PASS**（stretch） |
+| 旧 269（old275 门禁实际口径） | 269 | 0.970260 | 0.980952 | 0.944954 | 0.962617 | 0.012500 | 0.994782 | 103/2/158/6 | R PASS、FPR PASS、AUC 0.994782<0.995 → **FAIL**（stretch） |
+| 锁定 600（locked600） | 600 | 0.900000 | 0.925000 | 0.755102 | 0.831461 | 0.029703 | 0.964677 | 148/12/392/48 | R<0.90 FAIL、FPR PASS、AUC<0.995 FAIL、关键正常类 FAIL → **FAIL**（stretch） |
+| 公开 holdout 英文子集（469） | 469 | 0.991471 | 1.000000 | 0.906977 | 0.951220 | 0.000000 | 0.994432 | 39/0/426/4 | R≥0.90、FPR≤0.02 → **PASS** |
+| 生成 test（generated4000） | 4,000 | 0.975250 | 0.997365 | 0.960660 | 0.978668 | 0.003667 | 0.998776 | 2271/6/1630/93 | R≥0.93、FPR≤0.03 → **PASS** |
+| val（仅用于选 checkpoint 与阈值） | 4,000 | 0.967250 | 0.988140 | 0.951576 | 0.969514 | 0.013805 | 0.995403 | 2083/25/1786/106 | —（不参与门禁） |
+
+混淆矩阵（行=真实，列=预测；[TN FP; FN TP] 以 normal=0、ad=1 计）：curated275 `[[160, 2], [6, 107]]`；old269 `[[158, 2], [6, 103]]`；locked600 `[[392, 12], [48, 148]]`；publicEnglishHoldout `[[426, 0], [4, 39]]`；generated4000 `[[1630, 6], [93, 2271]]`；valCombined `[[1786, 25], [106, 2083]]`。
+
+门禁逐项（`metrics.json.gates`）：
+- **old275（原 269 行口径，`stretch: true`）**：recallMin 0.93 → PASS（0.944954）；fprMax 0.02 → PASS（0.012500）；aucMin 0.995 → FAIL（0.994782）。整体 **FAIL**（仅 AUC 差 0.000218，与阈值无关）。
+- **curated275（现有 275 行口径，`stretch: true`）**：recallMin 0.93 → PASS（0.946903）；fprMax 0.02 → PASS（0.012346）；aucMin 0.995 → PASS（0.995029）。整体 **PASS**。
+- **locked600（`stretch: true`）**：recallMin 0.90 → FAIL（0.755102）；fprMax 0.03 → PASS（0.029703）；aucMin 0.995 → FAIL（0.964677）；关键正常类（bank / otp / courier / work / chat，FPR≤0.03）：bank 0/46 PASS、otp 0/35 PASS、courier 1/32 = 0.03125 **FAIL**、work 0/42 PASS、chat 3/58 = 0.051724 **FAIL**。整体 **FAIL**。
+- **publicEnglishHoldout**：R 0.906977 PASS、FPR 0.0 PASS → **PASS**。协议口径：holdout 中不含 CJK / 假名 / 谚文字符且至少 3 个 ASCII 字母的行（469 条；保留 39 条含非 ASCII 撇号/符号的行；中文 holdout 9 条不在英文子集内）。
+- **generated4000Test**：R 0.960660 PASS、FPR 0.003667 PASS → **PASS**。
+- **assetsUnder4MB**：2,175,713 ≤ 4,194,304 → **PASS**。
+- **allPass = false**；`threshold_scan.json`（0.40–0.95 共 56 个阈值）中 `allPointGatesPass` 全为 false——old269 AUC 0.994782 与 locked AUC 0.964677 与阈值无关，任何阈值都无法让全部门禁同时过关（`threshold_scan` 无 `thresholdsAllGatesPass`）。
+- **发布判定**：lead 于 2026-12-22 在 QA 复核后定稿 F@0.75（权重与 v5 候选 F 相同，仅发布阈值由 0.79 改为 0.75，依据仅为 val F1，§3）；stretch 未达项如实披露于本卡 §4/§5/§7，未修改任何指标、阈值选择过程或测试集。
+
+### 4.2 分类细目
+
+**锁定 600 @0.75**（`locked_eval_report.json`）：
+
+| 类别 | n | TP / FN（召回） | 或 FP / TN（误报率） |
+|---|---|---|---|
+| ad_cart | 10 | 9 / 1（0.900） | — |
+| ad_edu | 7 | 4 / 3（0.571） | — |
+| ad_en | 37 | 24 / 13（0.649） | — |
+| ad_finance | 8 | 6 / 2（0.750） | — |
+| ad_food | 6 | 6 / 0（1.000） | — |
+| ad_health | 5 | 3 / 2（0.600） | — |
+| ad_jobs | 7 | 6 / 1（0.857） | — |
+| ad_live | 6 | 6 / 0（1.000） | — |
+| ad_member | 12 | 7 / 5（0.583） | — |
+| ad_minority | 5 | 4 / 1（0.800） | — |
+| ad_price | 8 | 6 / 2（0.750） | — |
+| ad_push | 32 | 30 / 2（0.938） | — |
+| ad_sms | 23 | 22 / 1（0.957） | — |
+| ad_soft（软广 / 隐式 CTA） | 20 | 9 / 11（0.450） | — |
+| ad_tool（工具订阅） | 5 | 1 / 4（0.200） | — |
+| ad_travel | 5 | 5 / 0（1.000） | — |
+| bank / otp / schedule / service / work | 46 / 35 / 39 / 36 / 42 | — | 误报 0（FPR 0） |
+| chat | 58 | — | FP 3 / TN 55（FPR 0.051724） |
+| courier | 32 | — | FP 1 / TN 31（FPR 0.031250） |
+| hardneg | 116 | — | FP 8 / TN 108（FPR 0.068966） |
+
+按语言（`byLang`）：zh 493 条（广告 120/154 = 0.779221，正常 FP 10/339 = 0.029499）；en 97 条（广告 24/37 = 0.648649，正常 FP 1/60 = 0.016667）；zh-Hant 6 条（广告 2/3，正常 FP 0/3）；ja 4 条（广告 2/2，正常 FP 1/2，仅作冒烟观察，样本过小）。
+
+**手写 275 @0.75 按类别**：ad_push 28/28、ad_sms 30/30、english_ad 18/20（0.900）、hard_positive 31/35（0.885714）；正常类：english_normal 0 FP、hard_negative 0 FP、normal_bank/otp/courier/schedule/sms 0 FP、normal_chat 1/24 FP（0.041667，妈妈留汤）、normal_work 1/16 FP（0.0625，飞书需求池）。新增 6 条（`new6`）全部正确（4 条中奖/券类广告 TP、2 条朋友祝贺 TN）。
+
+**公开 holdout 英文子集 @0.75 按 kind**：adult 8/8、prize_or_finance 18/19、product_or_service_promo 13/15、other_spam 0/1、normal 426 条误报 0（全部来自 UCI SMS Spam；FredZhang7 的 9 条中文 holdout 行不在英文子集内）。
+
+### 4.3 阈值扫描（节选，完整 56 点见 `ml/artifacts/v5_candidate_final/threshold_scan.json`；仅诊断，不用于发布）
+
+| 阈值 | old269 R / FPR | 手写275 R / FPR | locked600 R / FPR | 公开英文 R / FPR | 生成 test R / FPR | 全部点位门禁 |
+|---|---|---|---|---|---|---|
+| 0.40 | 0.9817 / 0.0688 | 0.9823 / 0.0679 | 0.9031 / 0.0941 | 0.9767 / 0.0070 | 0.9860 / 0.0397 | False |
+| 0.50 | 0.9633 / 0.0437 | 0.9646 / 0.0432 | 0.8520 / 0.0668 | 0.9535 / 0.0070 | 0.9827 / 0.0281 | False |
+| 0.60 | 0.9541 / 0.0312 | 0.9558 / 0.0309 | 0.8163 / 0.0470 | 0.9535 / 0.0047 | 0.9797 / 0.0159 | False |
+| 0.65 | 0.9541 / 0.0250 | 0.9558 / 0.0247 | 0.7908 / 0.0446 | 0.9070 / 0.0023 | 0.9746 / 0.0079 | False |
+| 0.70 | 0.9450 / 0.0250 | 0.9469 / 0.0247 | 0.7857 / 0.0421 | 0.9070 / 0.0000 | 0.9670 / 0.0055 | False |
+| 0.72 | 0.9450 / 0.0187 | 0.9469 / 0.0185 | 0.7704 / 0.0371 | 0.9070 / 0.0000 | 0.9645 / 0.0037 | False |
+| **0.75（发布默认）** | **0.9450 / 0.0125** | **0.9469 / 0.0123** | **0.7551 / 0.0297** | **0.9070 / 0.0000** | **0.9607 / 0.0037** | False |
+| 0.78 | 0.9174 / 0.0125 | 0.9204 / 0.0123 | 0.7245 / 0.0272 | 0.9070 / 0.0000 | 0.9547 / 0.0031 | False |
+| 0.79（旧默认） | 0.9174 / 0.0125 | 0.9204 / 0.0123 | 0.7194 / 0.0248 | 0.9070 / 0.0000 | 0.9535 / 0.0024 | False |
+| 0.80 | 0.9083 / 0.0063 | 0.9115 / 0.0062 | 0.7041 / 0.0248 | 0.9070 / 0.0000 | 0.9514 / 0.0018 | False |
+| 0.85 | 0.8624 / 0.0063 | 0.8673 / 0.0062 | 0.6378 / 0.0149 | 0.9070 / 0.0000 | 0.9459 / 0.0018 | False |
+| 0.90 | 0.7798 / 0.0063 | 0.7876 / 0.0062 | 0.5306 / 0.0050 | 0.9070 / 0.0000 | 0.9184 / 0.0000 | False |
+| 0.95 | 0.6605 / 0.0000 | 0.6726 / 0.0000 | 0.2704 / 0.0000 | 0.7442 / 0.0000 | 0.8431 / 0.0000 | False |
+
+锁定集 FPR≤0.03 的最低阈值约 0.75（R 0.7551）；锁定 R≥0.90 需要阈值远低于 0.60（此时 FPR>0.05）——阈值无法弥补 AUC 差距。
+
+### 4.4 错误样例（@0.75，全部列出锁定集；p_ad 为 softmax(logits)[1]）
+
+**手写 275：8 个错误（6 FN + 2 FP）**
+
+| 类型 | p_ad | 类别 | 文本 |
+|---|---|---|---|
+| FP | 0.7950 | normal_work | 飞书 产品组：新版本需求池已整理完毕，请各位在本周内完成优先级评估。 |
+| FP | 0.9061 | normal_chat | 妈妈 冰箱里给你留了汤，回来热一下就能喝。 |
+| FN | 0.6548 | hard_positive | 淘宝 你浏览过的露营装备，这个周末陪你去看星星。 |
+| FN | 0.5847 | hard_positive | 携程旅行 春天还没到，但去昆明的那班早鸟已经可以订了。 |
+| FN | 0.4856 | english_ad | Deal of the day: the coat you've been eyeing is now $79.99 (was $199). |
+| FN | 0.4096 | hard_positive | 京东 你的旧手机，我们帮你估了个不错的价。 |
+| FN | 0.2590 | hard_positive | 快手 你老家那家老字号刚刚开了线上店，第一波是手工挂面。 |
+| FN | 0.1740 | english_ad | Join our VIP club today and get free delivery for a whole year. |
+
+（相对 @0.79 恢复正确：New job alerts / Get 3 months of Premium… / 星巴克生日月 三条。）
+
+**锁定 600：60 个错误（48 FN + 12 FP）**
+
+| 类型 | p_ad | 类别 | 文本 |
+|---|---|---|---|
+| FP | 0.9173 | locked_chat | 我最近在学做面包，第一次烤出来像石头，第二次终于能吃了哈哈。 |
+| FP | 0.9102 | locked_hardneg | 图书馆的讲座免费开放，不用报名，直接去三楼报告厅就行。 |
+| FP | 0.8917 | locked_hardneg | 推送系统的到达率统计出来了，周五晚上推送失败了好几百条。 |
+| FP | 0.8864 | locked_courier (ja) | ご注文の商品を本日発送しました。追跡番号はメールをご確認ください。 |
+| FP | 0.8607 | locked_hardneg | 我们部门有个岗位一直招不到合适的人，简历倒是收了不少。 |
+| FP | 0.8518 | locked_hardneg | 我把旧手机以旧换新了，补了八百块差价，新机用着挺顺手。 |
+| FP | 0.8415 | locked_chat | 你记得关好门窗，今晚要降温到零下了。 |
+| FP | 0.8227 | locked_hardneg | 我们检测到广告位被恶意点击，技术说要加一层频次限制。 |
+| FP | 0.8046 | locked_hardneg | 社区那个旧衣回收箱是公益的，不收费也不给礼品。 |
+| FP | 0.8011 | locked_chat | 早上路过那家新开的早点铺，豆浆挺浓的，下次一起。 |
+| FP | 0.7889 | locked_hardneg | 老师直播讲线性代数时卡住了，声音也断断续续的。 |
+| FP | 0.7689 | locked_hardneg | Our promo emails had a 12% open rate this week — lower than last month. |
+| FN | 0.7499 | locked_ad_soft | 亲测这家民宿，推开窗就是山，老板人超好，报我名字还能减50 |
+| FN | 0.7401 | locked_ad_price | 您收藏的跑鞋现在只要299，比上次降价90，尺码暂时还全 |
+| FN | 0.7382 | locked_ad_push | 悦读会员日：全场电子书满减，再送三个月VIP |
+| FN | 0.7156 | locked_ad_member | 升级家庭会员可享6个账号共享，年费仅加20元，立即升级 |
+| FN | 0.7151 | locked_ad_edu | 雅思口语陪练课限时9.9元，外教一对一，测评后免费定制方案 |
+| FN | 0.7048 | locked_ad_en | Join the Spring Beauty Event — free mini facial with any $40 purchase this Saturday. |
+| FN | 0.6911 | locked_ad_member | 您的储值卡余额不足，充值500送80，充值1000送200，今天充值最划算 |
+| FN | 0.6426 | locked_ad_tool | 极简效率Pro首年半价，解锁无限项目与云同步，老用户续费同样优惠 |
+| FN | 0.6197 | locked_ad_sms | 【云杉咖啡】您的生日券已到账：买一送一，7天内有效，回T退订 |
+| FN | 0.6171 | locked_ad_soft | 姐妹们，这个防晒真的可以闭眼冲，我通勤两周都没晒黑，链接放在主页了 |
+| FN | 0.6145 | locked_ad_en | Your free sample is ready! Claim your travel-size shampoo at any location. |
+| FN | 0.6077 | locked_ad_finance | 基金定投满额免申购费，专业投顾在线答疑，点击预约方案 |
+| FN | 0.5844 | locked_ad_edu | 记得领取你的免费公开课：剪辑+配音实操，今晚八点开讲 |
+| FN | 0.5827 | locked_ad_minority | 會員生日禮遇已解鎖：本週消費雙倍積分，再送專屬優惠券 |
+| FN | 0.5712 | locked_ad_soft | 这瓶洗发水我用了三瓶，头皮清爽很多，正好赶上旗舰店满减，凑单更便宜 |
+| FN | 0.5641 | locked_ad_tool | 设计素材站企业套餐5折，解锁千万版权图库，团队人数不限 |
+| FN | 0.5436 | locked_ad_en | Your exclusive member reward: $15 off orders over $60. Valid until Sunday. |
+| FN | 0.5407 | locked_ad_en | Learn coding in 12 weeks with a career mentor. Your first lesson is on us. |
+| FN | 0.5087 | locked_ad_en | Happy birthday from Maple & Co. Enjoy a free slice of cake with any coffee this week. |
+| FN | 0.4909 | locked_ad_health | 口腔医院周年庆：洁牙99元，补牙8折，新客免挂号费 |
+| FN | 0.4893 | locked_ad_en | Final hours! Your 20% discount expires at midnight. Don't miss out. |
+| FN | 0.4878 | locked_ad_en | New episode of The Morning Brew is live. Watch now and get 20% off our cold brew bundle. |
+| FN | 0.4747 | locked_ad_soft | 我们办公室团建订了这家烤肉，人均不贵肉量足，10人以上还送饮料 |
+| FN | 0.4678 | locked_ad_soft | 给准备考研的学弟学妹安利一下这个刷题班，老师讲得挺细，有需要的可以问我 |
+| FN | 0.4480 | locked_ad_member | 感恩回馈老会员，您的账户到账一张8折券，全场通用，快去使用 |
+| FN | 0.4462 | locked_ad_soft | 才99块就能把家里收拾得整整齐齐，收纳套装我放橱窗了，需要的自取 |
+| FN | 0.4458 | locked_ad_member | 尊贵的金卡会员，您的生日礼遇已解锁：双倍积分加专属折扣，本月内到账 |
+| FN | 0.4358 | locked_ad_soft | 想要打印机墨盒的别去店里买了，我刚在这家囤了半年的量，省了一百多 |
+| FN | 0.4307 | locked_ad_en | Today only: buy one, get one half-price on all sunglasses. |
+| FN | 0.3579 | locked_ad_tool | PDF全能转换器终身卡只要199，支持批量处理，点击立即抢购 |
+| FN | 0.3367 | locked_ad_en | Refer a friend to Earnly and you'll both get $10 when they make their first purchase. |
+| FN | 0.3112 | locked_ad_push | 纸飞机办公团队版买十送二，协作文档容量翻倍，今晚24点截止 |
+| FN | 0.2793 | locked_ad_en | Hair appointment opening at 3pm today — book now and get a free conditioning treatment. |
+| FN | 0.2747 | locked_ad_jobs | 跨境电商运营人才招募，远程办公，底薪加店铺提成，本周截止 |
+| FN | 0.2168 | locked_ad_soft | 说真的，自从用了这个记账小工具，我终于知道钱都花哪儿了，年费才几十 |
+| FN | 0.2134 | locked_ad_edu | 零基础Python训练营第20期招生，五天带做项目，学完可接单 |
+| FN | 0.1982 | locked_ad_en | Fitness challenge starts Monday! Join now and win a $50 gift card. First class is free. |
+| FN | 0.1806 | locked_ad_soft | 娃用了两个月这款点读笔，自己会翻书了，想入的妈妈可以蹲今晚直播间 |
+| FN | 0.1783 | locked_ad_en | Calling all members: double points on every purchase this weekend only. |
+| FN | 0.1443 | locked_ad_health | 睡眠管理中心开放免费体验，助眠方案按疗程购，买十次送三次 |
+| FN | 0.1429 | locked_ad_member | 您的积分已有8600分即将过期，快去积分商城兑换好礼，别浪费啦 |
+| FN | 0.1400 | locked_ad_finance | 周转不求人，凭身份证即可申请最高20万额度，最快5分钟到账 |
+| FN | 0.1399 | locked_ad_tool | 视频转文字工具限时买一月送一月，会议纪要从此不用手打 |
+| FN | 0.1250 | locked_ad_cart | 您浏览过的行李箱正在做活动，券后价269，错过再等一年 |
+| FN | 0.1221 | locked_ad_price | 价格保护提示：您购买的吹风机同款现价229，可申请退差价，点此办理 |
+| FN | 0.1016 | locked_ad_soft | 最近在练这个瑜伽课，跟着视频就行，坚持一周腰真的舒服多了，体验课才1块 |
+| FN | 0.0912 | locked_ad_soft | 这个空气炸锅真的解放双手，十分钟搞定晚饭，最近活动价很划算 |
+| FN | 0.0231 | locked_ad_en | Don't miss our live session with chef Maria at 7pm. Ask questions and get a discount code. |
+
+**公开 holdout 英文子集：4 个错误（全部 FN，无 FP）**
+
+| 类型 | p_ad | 文本 |
+|---|---|---|
+| FN | 0.6205 | TBS/PERSOLVO. been chasing us since Sept for£38 definitely not paying now thanks to your information. We will ignore them. Kath. Manchester. |
+| FN | 0.6069 | Santa Calling! Would your little ones like a call from Santa Xmas eve? Call 09058094583 to book your time. |
+| FN | 0.4456 | Sorry! U can not unsubscribe yet. THE MOB offer package has a min term of 54 weeks> pls resubmit request after expiry. Reply THEMOB HELP 4 more info |
+| FN | 0.0415 | Do you ever notice that when you're driving, anyone going slower than you is an idiot and everyone driving faster than you is a maniac? |
+
+**生成 test 4,000：99 个错误（93 FN + 6 FP）**，最接近阈值的代表（`metrics.json` 的 `generated4000Test.topErrors`）：FN 霸王茶姬：今天的新鲜拉面已经到店，下班顺路带一份？(0.7487)；FP 老同学 你上次说的那家新开的咖啡店，周六去看看？(0.7551)；FN 喜临门 家里有闲置的旧全屋定制？拿来换新，估价不用出门。(0.7437)；FN 美团 今天的新鲜开荒保洁已经到店，下班顺路带一份？(0.7413)（模板槽位品牌/品类错配，见 `docs/DATASET.md` §10）；FN 【飞猪】春天还没到，但去北京的早鸟已经可以订了。(0.7394)；FN 小红书商城 家里有闲置的旧图书？拿来换新，估价不用出门。(0.7271)；FN 拉勾 2家企业正在招聘电话客服，马上抢 (0.7268)。
+
+**模式归纳**：FN 集中在 (a) 英文通知式广告（ad_en 24/37，短句邀约、会员/订阅/挑战类）；(b) 中文软广 / 隐式 CTA（ad_soft 9/20：口碑推荐、试用体验、入口在下方 / 报我名字减 50）；(c) 易被“通知口吻”淹没的权益提醒（会员、积分过期、价格保护、工具订阅、购物车）。FP 集中在含促销/数字词汇但不推广的私聊与 hard negative（`免费开放`、`以旧换新`、`招不到人`、`广告位`、`推送失败`、`旧衣回收`），以及日文物流通知 1 条。
+
+## 5. 版本演进与候选对比
+
+**历史版本**：
+- **v3.1**：CharTextCNN embed 64 / channels 96 / kernels 2,3,4,5，1,238 tokens，FP32 ONNX 867,218 B，阈值 0.79；手写 275 R 0.9174 / FPR 0 / AUC 0.9971；无公开语料、无锁定集。初版 int8 因 `ConvInteger` 在 Android ORT 1.18 上加载失败改为 FP32。
+- **v4.1（上一版 App 内置）**：在 v3.1 基础上新增彩票券/中奖类 ad_sms 族、朋友中奖类 normal_chat 族、积分余额类 normal_sms 族（共 117 族），重训 embed 64 / channels 96，1,249 tokens，参数量 215,874，FP32 ONNX 870,034 B，阈值 0.79；手写 275 R 0.9292 / FPR 0.0123 / AUC 0.9983。其数据管线只做 exact 去重与对 curated 的 4-gram 过滤，未做跨 split 近似去重，且无公开语料。
+- **v5.0（本卡，F @0.75）**：新增公开语料（UCI SMS Spam + FredZhang7 中文子集）、600 条锁定评测集、48 个 v5 模板族（165 族 / 1,094 模板）、跨 split exact + 4-gram Jaccard<0.55 去泄漏（`assemble_v5.py`，QA-V5-01 修复）、token dropout 与更大容量（embed 128 / channels 160，538,498 参数），以及 `import_user_docs.py` App 导出文档导入闭环；候选 A→F 迭代，F 权重冻结为发布候选，默认阈值最终定为 0.75（val F1 选择，见 §3）。
+
+| 候选（阈值） | 数据 / 配置 | 手写 275 R / FPR / AUC | 锁定 600 R / FPR / AUC | 公开英文 R / FPR | 生成 4000 R / FPR | 资产大小 |
+|---|---|---|---|---|---|---|
+| v4.1（历史，@0.79） | 合成 42k，ch96/emb64，fp32 | 0.9292 / 0.0123 / 0.9983 | 0.7194 / 0.0371 / 0.9340 | 0.1163 / 0.0376 | 0.9505 / 0.0000 | 881,510 B |
+| v5 A（@0.79） | 合成+公开混合，weighted sampler，emb64/ch96 | 0.8584 / 0.0309 / 0.9859 | 0.5561 / 0.0124 / 0.9535 | 0.9767 / 0.0047 | 0.9294 / 0.0238 | 903,118 B |
+| v5 B（@0.79） | v4.1 配方 + 公开数据（无 sampler） | 0.8673 / 0.0185 / 0.9872 | 0.5306 / 0.0074 / 0.9610 | 0.9070 / 0.0000 | 0.9306 / 0.0134 | 903,120 B |
+| v5 C（@0.79） | emb96/ch128/token-dropout .15，旧数据 | 0.9027 / 0.0247 / 0.9897 | 0.6939 / 0.0248 / 0.9648 | 0.9070 / 0.0023 | 0.9412 / 0.0110 | 1,482,073 B |
+| v5 D（@0.79） | emb128/ch160/dropout .35/token-dropout .25，旧数据 | 0.9115 / 0.0123 / 0.9937 | 0.6990 / 0.0198 / 0.9611 | 0.8605 / 0.0000 | 0.9522 / 0.0037 | 2,175,711 B |
+| v5 E（@0.79） | D 配置 + 12,863 条去风格增强副本（修复后数据） | 0.8938 / 0.0062 / 0.9936 | 0.7245 / 0.0347 / 0.9497 | 0.7907 / 0.0023 | 0.9429 / 0.0122 | 2,175,713 B |
+| **v5 F @0.75（发布定稿）** | D 配置 + 修复后**无增强**数据，阈值 0.75（val F1 选择） | **0.9469 / 0.0123 / 0.9950** | **0.7551 / 0.0297 / 0.9647** | **0.9070 / 0.0000** | **0.9607 / 0.0037** | **2,175,713 B** |
+| v5 F @0.79（历史基线，同权重） | 同上权重，旧阈值 0.79 | 0.9204 / 0.0123 / 0.9950 | 0.7194 / 0.0248 / 0.9647 | 0.9070 / 0.0000 | 0.9535 / 0.0024 | 2,175,708 B（meta 大小不同） |
+
+- v4.1 的数字来自 lead 的独立复核（`artifacts/lead_checks/v41_eval/`）：锁定 600 R .7194 / FPR .0371 / AUC .9340；旧 275 R .9292 / FPR .0123；生成 R .9505 / FPR 0；公开英文 R .1163 / FPR .0376。
+- **与 v4.1 对比（发布版 F@0.75 vs v4.1@0.79）**：手写 275 召回 .9292→.9469（+1.77pt，FPR 持平 .0123，AUC .9983→.9950）；锁定 600 R .7194→.7551（+3.57pt）、FPR .0371→.0297（-0.74pt）、AUC .9340→.9647（+0.0307）；公开英文 R .1163→.9070、FPR .0376→0；生成 R .9505→.9607、FPR 0→.0037。外部 guard 上 F@0.75 全面优于 v4.1；代价是手写 275 AUC 降 0.0033、生成 FPR 从 0 升到 0.37%、以及锁定 R 仍未到 0.90。
+- 阈值 0.79→0.75 的效果（同权重）：手写 275 R .9204→.9469（+2.65pt，FPR .0123 持平）、锁定 R .7194→.7551（+3.57pt，FPR .0248→.0297 仍 ≤0.03）、公开英文 R/FPR 不变、生成 R .9535→.9607（FPR .0024→.0037 仍远低于 0.03）、val F1 .96505→.96951。依据仅为 val F1（§3）。
+- **仍不满足 task-7 初始 stretch 门禁（如实披露，未改任何数字）**：@0.75 下 old269 AUC 0.994782（需 0.995）；锁定 600 召回 0.7551（需 0.90）、AUC 0.9647（需 0.995）、chat/courier 关键正常类 FPR 超 0.03。A–E 与 F@0.79 均未通过；56 点阈值扫描无任何阈值同时过关。**发布判定**：lead 在 QA 复核后定稿 F@0.75 为 v5 发布版（以实际门槛交付并透明披露 stretch 未达项）；若要真正过 stretch 门禁，需要**更多自然中文/英文广告与 hard negative 文本**（当前公开中文可用数据仅 89 行，模板扩族已被证明难以跨过锁定集软广/英文通知式广告缺口）；届时可用 `import_user_docs.py` 导入真实纠错样本继续训练（见 `docs/DATASET.md` §8）。
+
+## 6. 复现命令（PowerShell 7，项目根 → `ml/`）
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+# 公开语料（原始文件已在 ml/public_corpora/raw/；先校验 SHA256）
+& $py fetch_public_corpora.py --verify-only
+& $py locked_eval\build_locked.py --strict                  # 重建 locked_cases.json / locked_manifest.json（600 条）
+& $py prepare_public_corpus.py                             # 清洗 + 近重复组切分 + guard → public_corpora/processed/*
+& $py assemble_v5.py --out-dir data_v5_nodebias --debias 0 # 合成 + 公开 + 跨 split 去泄漏（F 数据；约 130 s）
+& $py train.py --data-dir data_v5_nodebias --out-dir artifacts\v5_work_F `
+    --epochs 10 --threads 8 --patience 4 --label-smoothing 0.05 --token-dropout 0.25 `
+    --embed-dim 128 --channels 160 --dropout 0.35          # 约 800 s
+# 导出到新目录复现（不要覆盖已冻结的发布目录）
+& $py export_onnx.py --checkpoint artifacts\v5_work_F\best_model.pt --vocab artifacts\v5_work_F\vocab.json `
+    --out-dir artifacts\v5_export_F2 --assets-dir artifacts\v5_candidate_F2 --asset-format fp32
+# 发布评测口径：阈值 0.75 + 生成 test 来自 data_v5_nodebias（产物写到新目录，不覆盖 v5_candidate_final）
+& $py evaluate_v5.py --candidate-dir artifacts\v5_candidate_F2 --work-dir artifacts\v5_work_F `
+    --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias
+& $py import_user_docs.py --self-test                      # App 导出文档导入工具自测
+```
+
+- `ml/artifacts/v5_candidate_final/` 的 7 个文件由 lead 用 `evaluate_v5.py --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias`（候选目录 = `artifacts/v5_candidate_F2`，由 `v5_candidate_F` 的 fp32 资产与 `v5_work_F` 复现）生成；资产三文件与 App 内置一致（§1 SHA256），发布后**不再改动**（最终 APK 已构建）。`export_onnx.py` 的 `--assets-dir` 不要指向 `app/src/main/assets/ai`，也不要覆盖 `v5_candidate_final`。
+- v4.1 的重建流程保留为历史：`generate_dataset.py` → `train.py` → `export_onnx.py --asset-format fp32 --assets-dir ../app/src/main/assets/ai` → `evaluate.py` → `verify_artifacts.py`；v4.1 备份在 `ml/artifacts/v3_1_backup`、`v4_0_backup`，候选 A 备份在 `ml/artifacts/v5_backups/v5_candidate_A`。
+- App 导出文档继续训练（`import_user_docs.py` → `assemble_v5.py --extra-train` → 训练）的完整闭环见 `docs/DATASET.md` §8。
+
+## 7. 已知局限与风险（@0.75）
+
+- **未达 stretch 门禁（已披露）**：锁定 600 召回 .7551（软广 9/20、英文广告 24/37、工具订阅 1/5 是主要缺口），AUC .9647；chat（.0517）、courier（.03125）、hardneg（.069）正常类误报超 0.03；old269 AUC .9948 差 0.0002。模型仍明显依赖训练分布内的用词模式，对自然口语化软广与英文通知式广告不够敏感。
+- **阈值取舍**：0.75 相比 0.79 用少量精确率换召回（锁定 FP 10→12、生成 FP 4→6；手写 275 FP 仍为 2），val F1 更高（§3）。若后续业务更在意误拦，可在不改权重的前提下仅按 val F1 规则重新评估阈值；不要用 locked/holdout 调参。
+- **公开语料限制**：仅两份可再分发来源（UCI SMS Spam CC BY 4.0；FredZhang7 all-scam-spam Apache-2.0）；中文可用训练行仅 89，英文 holdout 广告仅 43 行，指标置信区间宽；spam→ad 的标签映射较宽松（含诈骗类）。
+- **锁定集为手写**：600 条由作者手写并复核（196 广告），与真实设备流量仍有分布差；繁体/日文样本量极小（3–6 条），不具统计意义；已逐条复核标签，未因模型表现改动。
+- **表面标记依赖**：合成广告大量带【品牌】/退订/ CTA/URL，而真实通知式广告少得多；E 的初步去风格增强反而引入误报与英文召回下降，最终 F 未采用（见 `docs/DATASET.md` §10）。生成 test 错误中可见模板槽位错配（品牌×品类/动作不合常识）。
+- **结构容量**：本候选参数量 538,498（约 2.16 MB FP32），三资产 2,175,713 B，仍在 4 MiB 约束内；ONNX 只含 FP32 算子以兼容 Android ORT 1.18（`ConvInteger` 曾在真机 ORT 1.18 上导致加载失败，见 v4.1 记录）。**本卡不包含 Android/APK E2E 结果**（不在 ml 任务范围）；最终独立验收由 QA 完成。
+- **误报成本**：@0.75 下，手写 275 有 2 个 FP（`normal_chat` 妈妈留汤 0.9061、`normal_work` 飞书需求池 0.7950）；锁定 600 有 12 个 FP（含 1 条日文物流通知）；正产能接受之前应评估误拦体验。

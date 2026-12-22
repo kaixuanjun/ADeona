@@ -1,0 +1,219 @@
+# ADeona 数据集说明（v5.0 / 发布定稿 F @ 0.75）
+
+> 版本说明：v5.0 发布定稿 = 候选 **F** 的权重 + 默认阈值 **0.75**（2026-12-22 lead 在 QA 复核后定稿；权重冻结、不再训练）。发布产物在 `ml/artifacts/v5_candidate_final/`，三资产 SHA256 见 `docs/MODEL_CARD.md` §1，`app/src/main/assets/ai/` 三资产与其逐字节一致；最终 APK 已由 lead 构建，assets 不再改动。阈值 0.75 的唯一选择依据是 val（合成+公开 val，4,000 行）F1：0.969514@0.75 vs 0.965047@0.79；锁定 600、公开 holdout、手写 275 未参与阈值选择。`ml/common.py` 的 `DEFAULT_THRESHOLD = 0.75`。v5 的冻结评测集（手写 275、锁定 600、公开 holdout 478、生成 test 4,000）与 v4.1 基准对比见 `docs/MODEL_CARD.md`。**初始 stretch 门禁未全部达到（@0.75：curated275 R 0.946903 / FPR 0.012346 / AUC 0.995029 全部通过；old269 R 0.944954 / FPR 0.0125 通过但 AUC 0.994782<0.995；locked600 R 0.755102<0.90、AUC 0.964677<0.995、关键正常类 chat FPR 0.0517 / courier FPR 0.03125 超 0.03）如实记录，未改测试集、未改数字、未在 locked/holdout 上拟合阈值。** 旧默认 0.79 下的指标保留在 `docs/MODEL_CARD.md` §5 对照表。
+
+## 0. 版本演进与 v5 改动
+
+| 项 | v4.1（旧版 App 内置） | v5 发布定稿（F@0.75） |
+|---|---|---|
+| 训练数据 | 合成模板 42,000（117 族 / 1,094 模板）+ 手写 275 仅作测试 | 合成模板 38,351 + 公开语料 3,649 = **42,000 train**（165 族 / 1,094 模板；公开语料见 §1–2） |
+| 验证数据 | 合成 4,000 | 合成 3,563 + 公开 437 = **4,000 val** |
+| 测试数据 | 合成 4,000 留出 + 手写 275 | 合成 4,000 留出（同一集合，未改）+ 手写 275（未改）+ **锁定 600** + **公开 holdout 478** |
+| 跨 split 近似去重 | 仅 exact + 对 curated 的 4-gram Jaccard | **所有 split 两两 exact + 4-gram Jaccard < 0.55**（QA-V5-01 修复） |
+| 默认阈值 | 0.79 | **0.75**（唯一依据 val F1：0.969514 vs 0.965047；`DEFAULT_THRESHOLD` 已改） |
+| 分词/归一化 | CONTRACTS §1.4（Python Unicode 语义） | 不变 |
+| 新增工具 | — | 公开语料抓取/清洗 `fetch_public_corpora.py`、`prepare_public_corpus.py`；锁定集 `locked_eval/build_locked.py`；组装 `assemble_v5.py`；App 导出文档导入 `import_user_docs.py` |
+
+v5 的目标是在不改变模型接口与分词契约的前提下，用公开语料 + 更多手写锁定用例 + 模板扩展，检验并提升模型在**非训练分布**文本上的泛化能力。评测结果见 `docs/MODEL_CARD.md`：F@0.75 在公开英文 holdout 与生成 test 上通过门禁（公开英文 R 0.9070 / FPR 0、生成 R 0.9607 / FPR 0.0037），手写 275 通过 stretch 门禁（R 0.9469 / FPR 0.0123 / AUC 0.9950），old269 仅 AUC 差 0.0002 未过，锁定 600 召回/AUC/关键正常类未达 stretch；lead 在 QA 复核后定稿 F@0.75 为发布版，**未修改锁定集、测试集标签或任何数字**，stretch 未达项如实披露。发布阈值 0.75 仅按 val F1 选择（§6）。
+
+## 1. 公开语料（来源、许可、原始文件 SHA256）
+
+原始文件原样保存在 `ml/public_corpora/raw/`，下载/校验脚本 `ml/fetch_public_corpora.py`（`--verify-only` 只校验 SHA256），元数据 `ml/public_corpora/SOURCES.json`。
+
+| 来源 | 主页 | 许可 | 原始文件（sha256） | 原始行数 |
+|---|---|---|---|---|
+| UCI SMS Spam Collection（Almeida & Hidalgo, 2011；DOI 10.24432/C5CC84） | https://archive.ics.uci.edu/dataset/228/sms+spam+collection | CC BY 4.0（页面明文；https://creativecommons.org/licenses/by/4.0/） | `raw/uci_sms_spam_collection.zip` 203,415 B `1587ea43e58e82b14ff1f5425c88e17f8496bfcdb67a583dbff9eefaf9963ce3`；解压 `raw/uci_sms/SMSSpamCollection` 477,907 B `7d039a24a6083ed9ef0f806ebad56bbb976e3aeb8de05669173bfdc4996c239d` | 5,574（ham 4,827 / spam 747） |
+| FredZhang7/all-scam-spam（Hugging Face；卡片元数据 license: apache-2.0） | https://huggingface.co/datasets/FredZhang7/all-scam-spam | Apache-2.0（https://www.apache.org/licenses/LICENSE-2.0） | `raw/fredzhang7_all_scam_spam/junkmail_dataset.csv` 67,208,926 B `cf1bcb8c8e5a0299c3aeb950505aedd3f842c46c45790e42b6b638828a2f2510`；`README.md` | 42,619（is_spam 0: 25,187 / 1: 17,432；绝大多数为英文邮件，中文列含少量中文短句） |
+
+> 许可证证据：UCI 页面原文 “This dataset is licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.”；FredZhang7 的许可取自 Hugging Face 数据集卡片元数据（`license: apache-2.0`，经 hf-mirror API 读取）。**发布/分发模型或数据时请保留上表署名与许可链接**（UCI 要求 CC BY 4.0 署名）。
+
+以下候选因**受限访问或无明确再分发许可**未采用（`ml/public_corpora/raw/spamshield_m_arjun/README.md` 仅为调研留档）：`paulkm/chinese_conversation_and_spam`（卡片 Apache-2.0 但 gated，下载返回 403）、`M-Arjun/SpamShield-Datasets`（CC-BY-4.0 但 gated，中文文件 403）、`hrwhisper/SpamMessage`（无 license）、`reatiny/chinese-spam-10000`、`Olivi-9/Chinese-Spam-Dataset`、`Moricoo/chinese_spam_test`（均无 license）；ModelScope `liyang66688866/Identify_spam_messages` 仅有 README、无数据。
+
+## 2. 公开语料清洗与切分（`ml/prepare_public_corpus.py`）
+
+流程：读原始文件 → 规则清洗 → 跨来源精确去重 → 以“近重复组”为单位按来源+标签分层 80/10/10 切分 → guard 过滤 → 写 `ml/public_corpora/processed/public_{train,val,holdout}.jsonl` + `manifest.json`。
+
+**UCI（英文短信）**：跳过长度 <4 或 >160、含 CJK/假名/谚文、含邮箱、以 Subject/Re/Fwd 开头、拉丁字母占比 <50% 的行；`ham→0`、`spam→1`；spam 按关键词启发式细分 `kind`（`adult` / `prize_or_finance` / `product_or_service_promo` / `other_spam`），ham 记 `normal`。5,574 行 → 清洗后 4,886 行（丢弃：duplicate 392、too_short 12、too_long 254、has_email 6、not_english 24）。
+
+**FredZhang7（筛中文短信式短句）**：只保留长度为 2–160、含 ≥2 个 CJK 字符且 CJK ≥ 0.5×拉丁字母、≥80% CJK 字符属于“常用汉字集”（由合成训练数据中出现频次 ≥5 的字符构成，共 1,218 字）、无邮箱/URL、无假名/谚文的行；label 0 若含促销词则丢弃；label 1 按 `scam_phishing` → `prize_or_lottery` → `finance_or_income` → `solicitation` → `product_or_service_promo` 优先级细分，不确定或“交易/通知口吻但无诱导”的行丢弃。42,619 行 → 清洗后 **89 行**（丢弃：not_chinese 8,523、too_long 33,862、kana_or_hangul 120、rare_char_gibberish 14、label0_with_promo_cue 7、ambiguous_transactional 3、uncertain_spam 1）。
+
+**切分（近重复组为单位，防止同源模板泄漏）**：组键 UCI = 规范化后前 4 个词，FredZhang7 = 规范化后前 10 个非空字符；同组只进同一 split；按 (source,label) 分层；固定种子 20241221；近似重复度量与模型数据管线一致（NFKC+lower+去空白后字符 4-gram Jaccard，阈值 0.55）。清洗后合并 4,975 组，切分结果（kv 断言见 `manifest.json`）：
+
+| split | UCI（ad / normal） | FredZhang7（ad / normal） | 合计（ad / normal） |
+|---|---|---|---|
+| train | 3,910（451 / 3,459） | 71（21 / 50） | 3,981（472 / 3,509） |
+| val | 488（56 / 432） | 9（3 / 6） | 497（59 / 438） |
+| holdout（锁定，不参与训练/选模/调阈值） | 469（43 / 426） | 9（3 / 6） | 478（46 / 432） |
+
+**guard 过滤**：public train/val 相对 手写 275 + 锁定 600（exact + 4-gram Jaccard ≥0.55）过滤 → 丢弃 0；public holdout 相对 public train+val + 手写 + 锁定过滤 → 丢弃 19 条近似 train/val 的样本（`guard.drops.holdout_drop_similar_public_trainval = 19`）。处理后文件 SHA256（`manifest.json`）：
+
+| 文件 | 行数 | sha256 |
+|---|---|---|
+| `public_train.jsonl` | 3,981 | `4d53bdeaeeb6a47809b857de63146cb7535cd436fbf19bdd9c723bd738d824ff` |
+| `public_val.jsonl` | 497 | `3840691b4a253cf516b934f2e7c762ba5f8a38076fe2dc801fc6a9949c522c58` |
+| `public_holdout.jsonl` | 478 | `52347135ca1d58deb0488a506d8c084509f5d413dccaeba6f912e1ff464d2f2e` |
+
+**标签语义注意**：公开语料的 `spam` 被映射为 1（广告类），但其中包含 `scam_phishing` 等诈骗类短信（UCI spam 以金融/奖品类为主）；对“广告通知分类器”而言这是**高召回优先**的宽松映射。评估报告中 `publicHoldout` 按 `source` 与 `kind` 分层给出指标，避免把诈骗类和营销类混为一谈。
+
+## 3. 手写锁定评测集（`ml/locked_eval/`，600 条）
+
+独立手写的最终验收集，**不参与训练、不参与词表构建、不参与选模、不参与阈值拟合**；只做只读评测与报告。构建脚本 `ml/locked_eval/build_locked.py`（从 `part_*.tsv` 读取制表符 4 列：category / label / lang / text，检查规范化唯一、长度 ≤160，分配 id L0001–L0600）。产物：`locked_cases.json`（sha256 `1fe9996e67fb11446606ba3c32e7b9cbbdd3de725e6866dd9583014c63a731fc`，以 `locked_manifest.json` 为准）、`locked_manifest.json`。
+
+- 合计 **600 条：广告 196 / 正常 404**；语言：zh 493、en 97、zh-Hant 6、ja 4。
+- 广告覆盖：`locked_ad_sms` 23、`locked_ad_push` 32、`locked_ad_soft` 20（软广/隐式 CTA）、`locked_ad_member` 12（会员/权益）、`locked_ad_cart` 10、`locked_ad_price` 8、`locked_ad_finance` 8、`locked_ad_edu` 7、`locked_ad_jobs` 7、`locked_ad_live` 6、`locked_ad_food` 6、`locked_ad_health` 5、`locked_ad_tool` 5（工具订阅）、`locked_ad_travel` 5、`locked_ad_en` 37、`locked_ad_minority` 5（繁体 3、日文 2）。
+- 正常覆盖：`locked_hardneg` 116（促销词出现在非促销语境：朋友聊优惠、工作投放预算、防骗提醒、会员问答等）、`locked_chat` 58、`locked_bank` 46、`locked_work` 42、`locked_schedule` 39、`locked_service` 36、`locked_otp` 35、`locked_courier` 32；英文 60 条（otp 7 / bank 10 / courier 6 / schedule 7 / work 8 / chat 9 / service 6 / hardneg 7），文言/繁体/日文 5 条。
+- 与旧手写 275 的泄漏检查：规范化去重后 exact 0、4-gram Jaccard ≥0.55 碰撞 **0**（最大 0.4203）；`locked_manifest.json` 记录 `legacyTestCount`、`legacyMaxJaccard4`、`legacyCollisionsAtThreshold`、`protocol`。
+- 手工复核：196 条广告逐条读过，均为营销/促销/权益/直播/招聘/课程等商业推广（含“免费体验”“直播间领券”“会员抢先看”“橱窗下单”等），2 条边界样本（`团建烤肉…`、`空气炸锅…`）保留并在 MODEL_CARD 局限中注明；未因模型表现修改任何标签。
+- 与训练/验证的泄漏检查（由 `assemble_v5.py` 计算，见 §5）：密度 0 对，最大 4-gram Jaccard train 0.4545 / val 0.4141 / test 0.5208（均 <0.55）。
+
+## 4. 生成式数据（v5 模板族）
+
+代码：`ml/template_bank.py`（槽位/品牌/产品/地域词表与 `render`）、`ml/tpl_ads.py`（广告、hard_positive、英文广告）、`ml/tpl_normal.py`（OTP/银行/快递/日程/工作/聊天/服务/系统短信/hard_negative/英文正常）、`ml/template_families.py`（汇总 165 族）、`ml/generate_dataset.py`（按模板 60/20/20 拆分、过滤、采样）。
+
+- v5 新增 48 族、约 180 条模板（总 **165 族 / 1,094 模板**；按模板拆分 train 672 / val 210 / test 210，**同一模板不会跨 split**）：广告侧新增 `sms_v5_*`、`push_v5_*`（订阅/续费、赢回、AI 工具、本地生活、节庆、口语化短句、旅行/教育/金融/餐饮/积分、软性 FOMO）、`hard_positive` 的 `hp_v5_*`（浏览/收藏/习惯）、英文广告 `ead_v5_*`（soft sell、winback、subscription）；正常侧新增英文短信/银行/快递/日程/聊天/工作/hardneg 族，以及 `work_v5_ads_report`（广告投放数据汇报）、`chat_v5_promo_talk`、`service_v5_refund`、`bank_v5_repay`、`schedule_v5_calendar`、`courier_v5_pickup`、`hn_v5_*`（教室/新闻/同事聊岗位/优惠券问答/零售工作/防骗提醒/会员问答）等。
+- 模板渲染含槽位随机组合（品牌、产品、价格、折扣、时间、CTA、退订尾、URL、英文句式等），并有 4 类原有增强（ASCII/CJK 间空格、标点、轻量 emoji）与 normal_chat/hard_negative 的冒号→空格风格处理（约 75%）。
+- 生成目标 42,000 train / 4,000 val / 4,000 test；过滤与手写 275 的 exact 与 4-gram Jaccard ≥0.55 碰撞、全局去重；每次 `generate_dataset.build(guard_texts=...)` 都会把 冻结 guard 文本（curated 275 + locked 600 + public holdout 478 = 1,353 条）作为禁入索引；v5 组装时模板实例还会再与兄弟 split 做一次互查（见 §5）。
+- 生成统计（候选 F 的 `data_v5_nodebias/assemble_report.json` 内 `generatedWithGuards`）：train 42,000（ad 24,711 / normal 17,289，165 族，均长 39.13 字符）、val 4,000（ad 2,392 / normal 1,608）、test 4,000（ad 2,364 / normal 1,636）。过滤计数：rejectedDuplicate 74,156、rejectedCuratedSimilar 1,917、familiesShortBeforeRedistribution 11、colonToSpace 5,526、maxKeptCuratedSimilarity 0.5484。
+- **风格增强（`--debias`）**：`ml/augment_style.py` 可对合成广告训练行生成“去表面标记”副本（去【品牌】/品牌前缀/退订尾/URL/末尾 CTA，保留促销线索），用于候选 E；**候选 F 不使用**（`--debias 0`，数据中 `synthetic_debiased` 行数为 0）。E 的实验显示增强副本会抬高正常类误报（locked FPR 0.0198→0.0347）并压低英文公开 holdout 召回（0.8605→0.7907），故最终候选 F 去掉。
+
+## 5. 合并、跨 split 去泄漏与最终 split（`ml/assemble_v5.py`，QA-V5-01 修复）
+
+**修复内容**：此前 `assemble_v5.py` 只对 train/val/test 做了 exact 去重与对 curated/holdout 的过滤，QA-V5-01 发现 train 与 val 有 16 对、train 与 test 有 147 对 4-gram Jaccard ≥0.55 的近似样本（如 test `did you remember to bring the charger?` 与 train `Amy: Did you remember to bring the charger?`，J=0.8788），导致 generated4000 偏乐观。修复后的 `assemble_v5.py`（候选 E/F 均用此版本）：
+
+1. 合成数据由 `generate_dataset.build(guard_texts=curated275 + locked600 + public_holdout478)` 生成（165 族，目标 42,000 / 4,000 / 4,000）。
+2. public train 过滤：相对 合成 val/test + curated + locked + holdout（exact + J ≥ 0.55）→ 保留 3,981/3,981。
+3. public val 过滤：相对 合成 test + curated + locked + holdout → 保留 497/497。
+4. 跨 split 互查（`Guard` 类：exact 键集合 + 4-gram 倒排索引；`filter_rows` 丢弃 exact 与 Jaccard ≥0.55）：
+   - test 固定为合成 test 4,000（与之前 v5 A–E 的 generated test **完全同一集合**，便于对照）；
+   - val 候选 = 合成 val + public val，先相对 test 过滤（丢弃 0；4497 行，最大 J 0.4254）；若不足 4,000 则从新种子重建补足（本次未触发），shuffle（seed+9001）后取 4,000（丢弃 497）；
+   - train 候选 = 合成 train + public train，相对 **test + 过滤后的 val** 过滤：丢弃 exact 0、**sim 223**（最大 J 0.9158），剩 45,758；shuffle（seed+9002）后取 42,000（丢弃 3,758）。
+5. （可选）`--debias p` 对合成广告训练行生成去风格副本，经同一 guard 过滤后才加入（候选 E 加 12,863 条；候选 F 不启用）。
+6. （可选）`--extra-train user_data/imported.jsonl` 在 guard 过滤后追加（见 §8）。
+
+**最终统计（候选 F 的 `data_v5_nodebias`，`--debias 0`，`assemble_report.json`）**：
+
+| split | 总数 | ad / normal | 来源构成 |
+|---|---|---|---|
+| train | 42,000 | 23,053 / 18,947 | 合成 38,351 + 公开 3,649（UCI 3,584 + FredZhang7 65） |
+| val | 4,000 | 2,189 / 1,811 | 合成 3,563 + 公开 437 |
+| test（generated4000） | 4,000 | 2,364 / 1,636 | 合成 4,000（与 v5 A–E 同一 test 集） |
+
+**跨 split 近似对（全部 0 对，exact 0 + ≥0.55 0）与最大 4-gram Jaccard**（`assemble_report.json.crossSplitLeakFree=true`）：
+
+| 对 | exactPairs | similarPairs(≥0.55) | maxJaccard4 |
+|---|---|---|---|
+| train ↔ val | 0 | 0 | 0.5217 |
+| train ↔ test | 0 | 0 | 0.5476 |
+| val ↔ test | 0 | 0 | 0.4254 |
+| train ↔ curated275 | 0 | 0 | 0.5484 |
+| train ↔ locked600 | 0 | 0 | 0.4545 |
+| train ↔ publicHoldout | 0 | 0 | 0.5474 |
+| val ↔ curated275 / locked600 / publicHoldout | 0 / 0 / 0 | 0 / 0 / 0 | 0.5362 / 0.4141 / 0.4839 |
+| test ↔ curated275 / locked600 / publicHoldout | 0 / 0 / 0 | 0 / 0 / 0 | 0.5333 / 0.5208 / 0.1481 |
+
+（旧的 `ml/data/` 是 v4.1 的数据与拆分；v4.1 从未改动的 `ml/test_cases.json`（275 条）仍是 App 侧主评测集。v5 的过程性对照候选 A–E、F@0.79 的目录保留在 `ml/artifacts/v5_candidate_*` 与 `v5_candidate_F`，其报告已随脚本更新 protocol 文案；最终发布口径为 `ml/artifacts/v5_candidate_final/`（F 权重 + 阈值 0.75）。数据文件 `ml/data_v5_nodebias/` 即最终 F 使用的数据。）
+
+## 6. 评测集与评测协议
+
+| 集合 | 行数 | 用途 / 状态 |
+|---|---|---|
+| `ml/test_cases.json` | 275（269 + v4 追加 6） | 手写主评测集，**不参与训练**；与 v4.1 可直接对比 |
+| `ml/locked_eval/locked_cases.json` | 600（ad 196 / normal 404） | 手写锁定验收集，**不参与训练/选模/调阈值** |
+| `ml/public_corpora/processed/public_holdout.jsonl` | 478（英文子集 469） | 公开语料锁定 holdout，不参与训练/选模/调阈值；评估报告按 `source` / `kind` 分层 |
+| generated test (`ml/data_v5*/test.jsonl`) | 4,000 | 与训练同族不同模板，且与训练/验证无 exact 或 ≥0.55 近似对 |
+| val (`ml/data_v5*/val.jsonl`) | 4,000 | 仅用于早停/选模（按 val F1）与发布阈值选择（0.75，按 val F1）；不参与门禁评分 |
+
+- 所有指标由 `ml/evaluate_v5.py` 用**实际发布 ONNX**（`ml/artifacts/v5_candidate_final/ad_classifier.onnx`，与 App assets 逐字节一致）逐条 batch=1、`softmax(logits)[1]` 计算；发布阈值 **0.75**（`DEFAULT_THRESHOLD` 已改为 0.75）是**只按 val F1 选择**的（val @0.75 F1 0.969514 vs @0.79 F1 0.965047）；**不在 locked / holdout / curated 上选阈值**；`threshold_scan.json` 只作诊断，不用于发布阈值。
+- 候选 `model_meta.json` 的架构字段由 ONNX 图解析得出（Gather 权重 → embeddingDim；Conv 权重 → channels/kernels），并与 checkpoint 训练参数交叉校验（修复了候选 D 曾写出常量 64/96 的元数据 bug）。
+- 报告的 `protocol` 文字：public holdout 的英文子集 = 不含 CJK/假名/谚文且至少 3 个 ASCII 字母的行（`has_cjk()==False and is_english()==True`），中文行单独统计。
+- `metrics.json.gates` 同时包含 `old275`（按原始 269 行 curated 口径计算）、`curated275`（现有 275 行口径）与 `locked600`，三者均带 `stretch: true` 标签并如实给出逐项 PASS/FAIL；`allPass` 为 false（old269 AUC 0.994782<0.995、locked600 R 0.755102<0.90 / AUC 0.964677<0.995 / 关键正常类未过），`threshold_scan.json` 中无任何阈值能同时通过全部门禁。`metrics.json.protocol` 明文写出发布阈值 0.75、仅按 val F1 选择、stretch 标签含义、英文 holdout 口径与 batch=1 评定方式；`public_holdout_report.json.protocol` 与实际口径一致（无 CJK/假名/谚文且 ≥3 ASCII 字母；旧候选报告中的 “ASCII-only” 文案已统一，数据未改）。
+
+## 7. 归一化与分词（与 `docs/CONTRACTS.md` §1.4 一致）
+
+`ml/common.py`（训练/导出/验证共用），`TextTokenizer.kt` 与 QA 的 `verify_model.py` 按同一契约独立实现：
+
+1. NFKC 归一化；2. 转小写；3. 空白折叠为单空格并去首尾；4. URL（`\b(?:https?://|www\.)\S+`，IGNORECASE）→ ` <url> `；5. 连续 4+ 位数字 → ` <num> `；6. 再折叠空白；7. 以空格分段，`<url>`/`<num>` 各算 1 个 token，其余按 Unicode 码点切分；8. 截断到 160 个 token，不足补 0；词表外 → 1（`<unk>`）。**Python 默认 Unicode 语义**（不加 `re.ASCII`）：`点击https://x` 中的 `\b` 不成立，不替换；`点击 https://x` 才替换为 `<url>`。特殊 token：`0=<pad> 1=<unk> 2=<url> 3=<num>`。
+
+## 8. 如何用 App 导出的文档继续训练（`ml/import_user_docs.py`）
+
+App 的「记录 / 未拦截」页可把漏拦通知导出为 JSONL（README 有样例），反馈导出（`FeedbackExporter.kt`）也是 JSONL。导入工具把它们统一成训练可用记录并做防泄漏隔离：
+
+```powershell
+# 1) 导入 + 校验 + 去重 + 冲突/泄漏隔离；可重复传多个 --missed / --feedback
+cd ml
+.\.venv\Scripts\python.exe import_user_docs.py `
+    --missed  C:\path\to\missed_ad_export.jsonl `
+    --feedback C:\path\to\feedback_export.jsonl
+# 产物：ml/user_data/imported.jsonl、ml/user_data/quarantine.jsonl、ml/user_data/import_report.json
+```
+
+**输入 schema（逐行 JSON 对象）**
+- 漏拦文档（`--missed`，schema 见 README）：`text`、`label`（必须为 1）、`source`（必须为 `"missed_ad"`）、`app`、`package`、`score`、`timestamp`、`model_version`、`notification_id`。字段缺失/类型不符 → 计入 skipped 并跳过该行，不崩溃。
+- 反馈导出（`--feedback`）：`text`、`label`（0 或 1）、`source` 必须为 `"feedback"`；可选 `app`、`score`、`timestamp`（存在时做轻量类型检查）；无 `package`/`notification_id` 等漏拦字段要求。
+
+**校验与清洗**：逐行解析（坏 JSON 计入 `malformedJson` 并跳过）；只接受 JSON object 且 `source ∈ {missed_ad, feedback}`；必填字段缺失或出现未知字段（`KNOWN_FIELDS` 之外）→ 跳过并记录原因；`text` 去首尾空白、丢弃空串；`label∈{0,1}` 且与 source 一致（missed 必须为 1）；`app`/`package`/`model_version`/`notification_id` 若存在须为字符串或数；`text` 按生产 tokenizer 归一化后以**码点**为单位截断到 ≤160 个 token 单元（超长时保存截断后的归一化文本，计数 `truncatedTo160Units`）。归一化键 = `compact()`（NFKC+lower+去空白，与 4-gram 泄漏扫描同一空间）。
+
+**去重与冲突**：同一规范化键的多行合并为一条（`duplicateRowsMerged` 计数）；组内 `label` 不一致 → 整组丢弃并写入 `quarantine.jsonl`（`reason="label_conflict"`，计 `labelConflictGroupsDropped`）；一致则保留首条（缺失字段不写出）。`--missed` 导出里 `label=0`、空文本、非对象行都会计入 skipped。
+
+**防泄漏**：加载现有 `ml/data_v5*/{train,val,test}.jsonl`、`ml/data/{train,val,test}.jsonl`、`ml/test_cases.json`、`ml/curated_test_cases.json`、`ml/locked_eval/locked_cases.json`、`ml/public_corpora/processed/{public_holdout,public_train,public_val}.jsonl`，对去重后的导入行做 exact 规范化键 + 4-gram Jaccard ≥0.55（`--sim-threshold` 可调，默认 0.55，与 `generate_dataset.SIM_THRESHOLD` 一致）扫描；与任何集合重叠的行（exact 或近似）一律**不进入训练**，写入 `quarantine.jsonl`（`reason="exact_overlap"` / `"similar_to_guard"`，带命中数据集与 Jaccard）并计入 `quarantined`；报告 `quarantine.byDataset` 按来源拆分。因为扫描覆盖所有现有 test/val/train/locked/curated/holdout，导入样本只保留真正“新”的文本。
+
+**产物**：`ml/user_data/imported.jsonl`（字段：`text`、`label`、`source`、`category`（`user_missed_ad` / `user_feedback`）、`origin="user"`、`split="train"`、可选的 `app`/`package`/`score`/`timestamp`/`model_version`/`notification_id`）、`ml/user_data/quarantine.jsonl`、`ml/user_data/import_report.json`（`counts`：`totalLines`/`valid`/`malformedJson`/`skipped`/`truncatedTo160Units`/`uniqueNormalized`/`duplicateRowsMerged`/`labelConflictGroupsDropped`/`afterDedup`/`quarantined`/`imported`；`skippedByReason`、`skipExamples`、`dedup`、`quarantine`、`guardsScanned`、`imported.bySource/byLabel`、`outputs` 三个文件的路径/行数/SHA256、`nextCommand`）。
+
+**自测**：`import_user_docs.py --self-test`（临时目录造假文档，不触碰正式数据）——19 项断言全部 PASS：坏 JSON/非对象/缺字段/空文本/非法 label/漏拦 label=0 均跳过；超长截断到 160 单元；重复合并；标签冲突整组丢弃；与 locked 重叠行被隔离；导入行非空、长度 ≤160、无 guard 重叠、来源正确、报告与隔离文件写出。
+
+**把 imported.jsonl 混入下一轮训练（一条命令，保持 split 与 locked 测试不变）**：
+
+```powershell
+cd ml
+.\.venv\Scripts\python.exe assemble_v5.py --out-dir data_v5_next --debias 0 `
+    --extra-train user_data/imported.jsonl
+# 重新训练（以候选 F 配置为例，输出到新目录，不覆盖旧候选）
+.\.venv\Scripts\python.exe train.py --data-dir data_v5_next --out-dir artifacts\v5_work_next `
+    --epochs 10 --threads 8 --patience 4 --label-smoothing 0.05 --token-dropout 0.25 `
+    --embed-dim 128 --channels 160 --dropout 0.35
+.\.venv\Scripts\python.exe export_onnx.py --checkpoint artifacts\v5_work_next\best_model.pt `
+    --vocab artifacts\v5_work_next\vocab.json --out-dir artifacts\v5_export_next `
+    --assets-dir artifacts\v5_candidate_next --asset-format fp32
+.\.venv\Scripts\python.exe evaluate_v5.py --candidate-dir artifacts\v5_candidate_next `
+    --work-dir artifacts\v5_work_next --threshold 0.75 --version 5.1.0 --gen-test-dir data_v5_next
+```
+
+`assemble_v5.py --extra-train` 的语义：imported 行在 guard 过滤后追加到训练集（不再重采样到 42,000；`train` 变成 42,000 + 保留的 imported 行，重复导入同一文件则 `droppedExact` 递增、不会重复加入）；每行仍需通过 exact + ≥0.55 Jaccard 对 冻结 guard（curated/locked/holdout）、val、test 以及当前训练集键的检查；报告 `extraTrain` 字段给出 `files`（路径/行数）、`added`、`droppedExact`、`droppedSimilar`、`examples`。`test`、`val`、`locked600`、`curated275`、`public holdout` 均不变。**不要在 `import_user_docs.py` 的 `--out-dir` 中输出到 `data_v5/` 等既有 split 目录**；建议用新的 `data_v5_next` 目录，训练/导出/评估都写到独立 `*_next` 目录，评估通过门禁后再由 lead 切换 App 资产。
+
+## 9. 复现命令（v5，PowerShell 7，目录 `ml/`）
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+
+# 公开语料：下载/校验原始文件（已存在则校验 SHA256；--verify-only 只校验）
+& $py fetch_public_corpora.py --verify-only
+# 手写锁定集：从 part_*.tsv 重建 locked_cases.json / locked_manifest.json
+& $py locked_eval\build_locked.py --strict
+# 公开语料清洗、按近重复组切分、guard 过滤 → public_corpora/processed/*
+& $py prepare_public_corpus.py
+# 合成数据 + 公开数据合并、跨 split 去泄漏（可选 --debias / --extra-train）
+& $py assemble_v5.py --out-dir data_v5_nodebias --debias 0
+# 训练（候选 F 配置）
+& $py train.py --data-dir data_v5_nodebias --out-dir artifacts\v5_work_F `
+    --epochs 10 --threads 8 --patience 4 --label-smoothing 0.05 --token-dropout 0.25 `
+    --embed-dim 128 --channels 160 --dropout 0.35
+# 导出 FP32 ONNX（int8 仅留作实验产物；输出到新目录，不覆盖已冻结的发布产物，也不触碰 app assets）
+& $py export_onnx.py --checkpoint artifacts\v5_work_F\best_model.pt --vocab artifacts\v5_work_F\vocab.json `
+    --out-dir artifacts\v5_export_F2 --assets-dir artifacts\v5_candidate_F2 --asset-format fp32
+# 发布评测口径（batch=1，发布阈值 0.75，生成 test 来自 data_v5_nodebias）→ metrics.json / threshold_scan.json / locked_eval_report.json / public_holdout_report.json / model_meta.json
+& $py evaluate_v5.py --candidate-dir artifacts\v5_candidate_F2 --work-dir artifacts\v5_work_F `
+    --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias
+# 导入工具自测
+& $py import_user_docs.py --self-test
+```
+
+（`ml/artifacts/v5_candidate_final/` 是 lead 用上述 `evaluate_v5.py --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias`（候选目录 `v5_candidate_F2`、`v5_work_F`）生成的发布目录，7 个文件的 SHA256 见 `docs/MODEL_CARD.md` §1；App 已切入该版，assets 不再改动，复现请写新目录。v4.1 的原始流程 `generate_dataset.py` / `train.py` / `export_onnx.py --asset-format fp32` / `evaluate.py` 仍可复现旧资产，命令见 `docs/MODEL_CARD.md` 的 v4.1 章节与 `ml/README.md`。）
+
+## 10. 已知数据偏差与局限
+
+- **公开中文数据极少**：可再分发且可用的公开中文短文本只有 FredZhang7 的 89 行，且多为短语；中文广告泛化仍主要靠合成模板 + 手写集，模型在锁定集上的软广召回低（见 MODEL_CARD）。
+- **公开英文测试集很小且偏长**：holdout 478 行中英文 469 行（其中广告 43 行），UCI 平均长度约 130 字符，远长于合成句（约 39 字符）；1 个样本的召回波动约 2.3 个百分点，指标置信区间宽。
+- **标签映射**：公开语料 spam→ad 把诈骗/钓鱼类也归为 1；筛掉的 8,523 行中文里绝大多数是英文/非中文；FredZhang7 含大量日文假名行（丢弃 120）。
+- **合成风格偏差**：合成广告仍以“品牌 + 折扣 + CTA + 退订/URL”骨架为主；锁定集实测（候选 C 训练前）合成广告表面标记比例：`【品牌】` 39.1% vs 锁定 12.8%、退订尾 13.5% vs 8.2%、点击类 CTA 31.6% vs 7.7%。去风格增强（E）降低了表面标记比例但引入 FPR/英文召回副作用，最终候选 F 未采用——这是当前软广泛化不足的主要原因之一。
+- **锁定集为手写，不等于真实设备流量**：600 条由作者按“自然通知口吻”手写并人工复核（196 广告），可能仍与真实 App 推送有分布差异；繁体/日文各 3–4 条，仅作冒烟观察。
+- **模板族与手写测试的语义边界**：`hp_*`（hard_positive）营销语气较软（如“你收藏的……降价了”“今晚直播”），与正常内容更新类通知接近，属于模型最难区分的区域；相关标签人工确认过，不构成标注错误。

@@ -1,0 +1,6 @@
+# Plaintext feedback round files are runtime-only and must NEVER be committed.
+# (Encrypted inbox envelopes moved to feedback/processed/ and feedback/quarantine/ ARE audit trail.)
+data/feedback_round.jsonl
+data/feedback_round_quarantine.jsonl
+user_data/imported.jsonl
+user_data/quarantine.jsonl

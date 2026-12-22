@@ -1,0 +1,133 @@
+{
+  "generator": "generate_dataset.py v2 (per-template split, curated-similarity filtered)",
+  "seed": 20241221,
+  "splitTargets": {
+    "train": 42000,
+    "val": 4000,
+    "test": 4000
+  },
+  "generated": {
+    "train": {
+      "total": 42000,
+      "byLabel": {
+        "ad": 24711,
+        "normal": 17289
+      },
+      "byCategory": {
+        "ad_push": 6826,
+        "ad_sms": 7376,
+        "english_ad": 1662,
+        "english_normal": 3122,
+        "hard_negative": 2488,
+        "hard_positive": 8847,
+        "normal_bank": 1221,
+        "normal_chat": 2249,
+        "normal_courier": 732,
+        "normal_hard_negative": 1278,
+        "normal_otp": 995,
+        "normal_schedule": 1226,
+        "normal_service": 1076,
+        "normal_sms": 1770,
+        "normal_work": 1132
+      },
+      "families": 165,
+      "avgChars": 39.13,
+      "minFamilyCount": 30
+    },
+    "val": {
+      "total": 4000,
+      "byLabel": {
+        "ad": 2392,
+        "normal": 1608
+      },
+      "byCategory": {
+        "ad_push": 617,
+        "ad_sms": 710,
+        "english_ad": 202,
+        "english_normal": 256,
+        "hard_negative": 216,
+        "hard_positive": 863,
+        "normal_bank": 113,
+        "normal_chat": 274,
+        "normal_courier": 73,
+        "normal_hard_negative": 124,
+        "normal_otp": 93,
+        "normal_schedule": 109,
+        "normal_service": 93,
+        "normal_sms": 164,
+        "normal_work": 93
+      },
+      "families": 165,
+      "avgChars": 38.55,
+      "minFamilyCount": 1
+    },
+    "test": {
+      "total": 4000,
+      "byLabel": {
+        "ad": 2364,
+        "normal": 1636
+      },
+      "byCategory": {
+        "ad_push": 612,
+        "ad_sms": 698,
+        "english_ad": 198,
+        "english_normal": 260,
+        "hard_negative": 215,
+        "hard_positive": 856,
+        "normal_bank": 111,
+        "normal_chat": 273,
+        "normal_courier": 71,
+        "normal_hard_negative": 123,
+        "normal_otp": 92,
+        "normal_schedule": 109,
+        "normal_service": 93,
+        "normal_sms": 197,
+        "normal_work": 92
+      },
+      "families": 165,
+      "avgChars": 37.86,
+      "minFamilyCount": 1
+    }
+  },
+  "templateCounts": {
+    "train": 672,
+    "val": 210,
+    "test": 210
+  },
+  "families": 165,
+  "curated": {
+    "total": 275,
+    "byLabel": {
+      "ad": 113,
+      "normal": 162
+    },
+    "byCategory": {
+      "ad_push": 28,
+      "ad_sms": 30,
+      "english_ad": 20,
+      "english_normal": 20,
+      "hard_negative": 34,
+      "hard_positive": 35,
+      "normal_bank": 14,
+      "normal_chat": 24,
+      "normal_courier": 12,
+      "normal_otp": 14,
+      "normal_schedule": 14,
+      "normal_sms": 14,
+      "normal_work": 16
+    }
+  },
+  "filter": {
+    "rejectedTooLong": 0,
+    "rejectedDuplicate": 74156,
+    "rejectedCuratedSimilar": 1917,
+    "maxRejectedSimilarity": 0.9615384615384616,
+    "maxKeptCuratedSimilarity": 0.5483870967741935,
+    "familiesShortBeforeRedistribution": 11,
+    "colonToSpace": 5526,
+    "extraGuardTexts": 1078,
+    "redistributionRounds": 4
+  },
+  "styleAugmentation": "train only: probe-style CJK/ASCII spacing, comma/exclamation variants, light emoji",
+  "elapsedSeconds": 11.0
+}

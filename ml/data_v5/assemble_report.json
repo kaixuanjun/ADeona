@@ -1,0 +1,385 @@
+{
+  "seed": 20241221,
+  "simThreshold": 0.55,
+  "targets": {
+    "train": 42000,
+    "val": 4000,
+    "test": 4000
+  },
+  "guardTexts": {
+    "curated": 275,
+    "locked": 600,
+    "publicHoldout": 478
+  },
+  "generatedWithGuards": {
+    "train": 42000,
+    "val": 4000,
+    "test": 4000
+  },
+  "publicFilter": {
+    "train": {
+      "against": "synth_val+synth_test+curated+locked+holdout",
+      "input": 3981,
+      "kept": 3981,
+      "droppedExact": 0,
+      "droppedSimilar": 0,
+      "maxJaccard4": 0.549,
+      "examples": []
+    },
+    "val": {
+      "against": "synth_test+curated+locked+holdout",
+      "input": 497,
+      "kept": 497,
+      "droppedExact": 0,
+      "droppedSimilar": 0,
+      "maxJaccard4": 0.4839,
+      "examples": []
+    },
+    "publicTrainExactDroppedVsSynthTrain": 0
+  },
+  "crossSplitFilter": {
+    "testRowsFixed": 4000,
+    "valVsTest": {
+      "against": "test",
+      "input": 4497,
+      "kept": 4497,
+      "droppedExact": 0,
+      "droppedSimilar": 0,
+      "maxJaccard4": 0.4254,
+      "examples": []
+    },
+    "trainVsTestAndVal": {
+      "against": "test+val",
+      "input": 45981,
+      "kept": 45758,
+      "droppedExact": 0,
+      "droppedSimilar": 223,
+      "maxJaccard4": 0.9158,
+      "examples": [
+        {
+          "jaccard4": 0.6,
+          "category": "ad_sms",
+          "origin": "synthetic",
+          "text": "【粉笔】年终清仓，全场 1.5 折起，售完即止，点击链接领取"
+        },
+        {
+          "jaccard4": 0.6053,
+          "category": "ad_push",
+          "origin": "synthetic",
+          "text": "【瑞幸咖啡】常点的那家店上了半夜菜单，夜宵时段下单减 20 元，点击抢购"
+        },
+        {
+          "jaccard4": 0.6389,
+          "category": "ad_push",
+          "origin": "synthetic",
+          "text": "美团 常点的那家店上了半夜菜单，夜宵时段下单减200元，点击领取"
+        },
+        {
+          "jaccard4": 0.561,
+          "category": "ad_push",
+          "origin": "synthetic",
+          "text": "盒马 常点的那家店上了半夜菜单，夜宵时段下单减 1000 元，点击查看"
+        },
+        {
+          "jaccard4": 0.5556,
+          "category": "ad_push",
+          "origin": "synthetic",
+          "text": "永辉生活 你家附近新开了一家小馆，首单立减1000元，点击抢购"
+        },
+        {
+          "jaccard4": 0.5833,
+          "category": "ad_push",
+          "origin": "synthetic",
+          "text": "美团 常点的那家店上了半夜菜单，夜宵时段下单减 30 元，点击预订"
+        }
+      ]
+    },
+    "valAfterFilter": 4497,
+    "valSubsampleDropped": 497,
+    "trainAfterFilter": 45758,
+    "trainSubsampleDropped": 3758,
+    "topUp": []
+  },
+  "styleDebias": {
+    "enabled": true,
+    "probability": 1.0,
+    "added": 12863,
+    "stats": {
+      "flag_brand_lead": 4161,
+      "rejected_unchanged_or_len": 4434,
+      "flag_en_brand": 497,
+      "flag_cta": 6911,
+      "flag_bracket": 4446,
+      "flag_cjk_colon": 1087,
+      "flag_signoff": 2738,
+      "rejected_no_promo_cue": 3620,
+      "flag_url": 443,
+      "rejected_heldout_similar": 82,
+      "rejected_duplicate": 1636
+    },
+    "styleBefore": {
+      "ads": 23053,
+      "bracket": 0.391,
+      "footer": 0.1361,
+      "clickCTA": 0.3153,
+      "ctaAny": 0.5906,
+      "discountWord": 0.6026
+    },
+    "styleAfter": {
+      "ads": 35916,
+      "bracket": 0.3076,
+      "footer": 0.0983,
+      "clickCTA": 0.265,
+      "ctaAny": 0.5089,
+      "discountWord": 0.6835
+    },
+    "examples": [
+      "你关注的那款温泉票刚刚补货，库存有限，戳我查看详情",
+      "50% off meal box this week only.",
+      "😄 林氏家居 三居室预售开启，付定金立减800元",
+      "附近护理员岗位正在招人，300 元/天",
+      "零基础学会员月卡，30天速成班今天开课",
+      "你家附近新开了一家小馆，首单立减 50 元",
+      "零基础学畅听会员，50天速成班今天开课，马上抢",
+      "预付定金立减 800 元，新专辑尾款可享满减，点击查看 🔥",
+      "【流利说】精选特卖：考研规划课限时 199 元，名师带学，戳链接领取",
+      "😊 【沃尔玛】到家服务限时特惠：流量包上门仅1999元起"
+    ]
+  },
+  "extraTrain": {
+    "files": [],
+    "added": 0,
+    "droppedExact": 0,
+    "droppedSimilar": 0,
+    "examples": []
+  },
+  "splits": {
+    "train": {
+      "total": 54863,
+      "byLabel": {
+        "ad": 35916,
+        "normal": 18947
+      },
+      "byCategory": {
+        "ad_push": 11068,
+        "ad_sms": 12231,
+        "english_ad": 2564,
+        "english_normal": 2709,
+        "hard_negative": 2294,
+        "hard_positive": 9635,
+        "normal_bank": 1113,
+        "normal_chat": 2062,
+        "normal_courier": 678,
+        "normal_hard_negative": 1164,
+        "normal_otp": 922,
+        "normal_schedule": 1131,
+        "normal_service": 983,
+        "normal_sms": 1609,
+        "normal_work": 1051,
+        "public_fredzhang_zh": 65,
+        "public_uci_sms": 3584
+      },
+      "byOrigin": {
+        "public": 3649,
+        "synthetic": 38351,
+        "synthetic_debiased": 12863
+      },
+      "avgChars": 38.76
+    },
+    "val": {
+      "total": 4000,
+      "byLabel": {
+        "ad": 2189,
+        "normal": 1811
+      },
+      "byCategory": {
+        "ad_push": 555,
+        "ad_sms": 640,
+        "english_ad": 181,
+        "english_normal": 226,
+        "hard_negative": 192,
+        "hard_positive": 760,
+        "normal_bank": 94,
+        "normal_chat": 246,
+        "normal_courier": 63,
+        "normal_hard_negative": 117,
+        "normal_otp": 81,
+        "normal_schedule": 95,
+        "normal_service": 81,
+        "normal_sms": 148,
+        "normal_work": 84,
+        "public_fredzhang_zh": 7,
+        "public_uci_sms": 430
+      },
+      "byOrigin": {
+        "public": 437,
+        "synthetic": 3563
+      },
+      "avgChars": 42.1
+    },
+    "test": {
+      "total": 4000,
+      "byLabel": {
+        "ad": 2364,
+        "normal": 1636
+      },
+      "byCategory": {
+        "ad_push": 612,
+        "ad_sms": 698,
+        "english_ad": 198,
+        "english_normal": 260,
+        "hard_negative": 215,
+        "hard_positive": 856,
+        "normal_bank": 111,
+        "normal_chat": 273,
+        "normal_courier": 71,
+        "normal_hard_negative": 123,
+        "normal_otp": 92,
+        "normal_schedule": 109,
+        "normal_service": 93,
+        "normal_sms": 197,
+        "normal_work": 92
+      },
+      "byOrigin": {
+        "synthetic": 4000
+      },
+      "avgChars": 37.86
+    }
+  },
+  "leakage": {
+    "train_vs_val": {
+      "a": "train",
+      "b": "val",
+      "aRows": 54863,
+      "bRows": 4000,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.5429
+    },
+    "train_vs_test": {
+      "a": "train",
+      "b": "test",
+      "aRows": 54863,
+      "bRows": 4000,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.5476
+    },
+    "val_vs_test": {
+      "a": "val",
+      "b": "test",
+      "aRows": 4000,
+      "bRows": 4000,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.4254
+    },
+    "train_vs_curated": {
+      "a": "train",
+      "b": "curated275",
+      "aRows": 54863,
+      "bRows": 275,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.5484
+    },
+    "train_vs_locked": {
+      "a": "train",
+      "b": "locked600",
+      "aRows": 54863,
+      "bRows": 600,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.4545
+    },
+    "train_vs_publicHoldout": {
+      "a": "train",
+      "b": "publicHoldout",
+      "aRows": 54863,
+      "bRows": 478,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.5474
+    },
+    "val_vs_curated": {
+      "a": "val",
+      "b": "curated275",
+      "aRows": 4000,
+      "bRows": 275,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.5362
+    },
+    "val_vs_locked": {
+      "a": "val",
+      "b": "locked600",
+      "aRows": 4000,
+      "bRows": 600,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.4141
+    },
+    "val_vs_publicHoldout": {
+      "a": "val",
+      "b": "publicHoldout",
+      "aRows": 4000,
+      "bRows": 478,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.4839
+    },
+    "test_vs_curated": {
+      "a": "test",
+      "b": "curated275",
+      "aRows": 4000,
+      "bRows": 275,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.5333
+    },
+    "test_vs_locked": {
+      "a": "test",
+      "b": "locked600",
+      "aRows": 4000,
+      "bRows": 600,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.5208
+    },
+    "test_vs_publicHoldout": {
+      "a": "test",
+      "b": "publicHoldout",
+      "aRows": 4000,
+      "bRows": 478,
+      "exactPairs": 0,
+      "similarPairs_geThreshold": 0,
+      "bRowsWithAnyExact": 0,
+      "bRowsWithAnySimilar": 0,
+      "maxJaccard4": 0.1481
+    }
+  },
+  "crossSplitLeakFree": true,
+  "elapsedSeconds": 136.7
+}
