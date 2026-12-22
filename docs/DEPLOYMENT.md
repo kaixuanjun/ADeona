@@ -5,7 +5,7 @@
 1. **反馈后端**：Android App → Cloudflare **Pages**（`_worker.js` 高级模式，校验 + AES-256-GCM）→ **Cloudflare KV**（`inbox:<id>` 加密信封，TTL 90 天）→ 模型侧用 Bearer token 拉取并确认删除。
 2. **客户端发布**：GitHub Actions 用固定 release keystore 构建 Release 签名 APK（本地脚本可构建 Debug 或接收已有 APK）→ GitHub Release（`client-v<version>`）→ 更新 `update/client.json`，App 由 jsDelivr 读取清单。
 
-当前状态：GitHub 公共仓库 `kaixuanjun/ADeona` 已上线；Cloudflare KV namespace 已创建并绑定为 `FEEDBACK_KV`（id `8e87289d4e6f4742a01198cbb7f39f4d`）；Pages 已部署到 `https://adeona-feedback.pages.dev`，维护者已实测 `POST /v1/feedback` 返回 200、Bearer `/v1/export` 可拉取并用 `FEEDBACK_AES_KEY` 解密，`POST /v1/ack` 后再次导出为 0 条。`update/config.json` 已填写 `https://adeona-feedback.pages.dev/v1/feedback`（由 lead 维护，不要覆盖）。GitHub Actions 所需的 `FEEDBACK_EXPORT_URL`、`FEEDBACK_EXPORT_TOKEN`、`FEEDBACK_AES_KEY` 已写入仓库 secrets；固定 release keystore 的四个签名 secret 也已配置。首次手动重训用于验证 KV 拉取链路，尚未有通过门禁的新模型发布。
+当前状态：GitHub 公共仓库 `kaixuanjun/ADeona` 已上线；Cloudflare KV namespace 已创建并绑定为 `FEEDBACK_KV`（id `8e87289d4e6f4742a01198cbb7f39f4d`）；Pages 已部署到 `https://adeona-feedback.pages.dev`，维护者已实测 `POST /v1/feedback` 返回 200、Bearer `/v1/export` 可拉取并用 `FEEDBACK_AES_KEY` 解密，`POST /v1/ack` 后再次导出为 0 条。`update/config.json` 已填写 `https://adeona-feedback.pages.dev/v1/feedback`（由 lead 维护，不要覆盖）。GitHub Actions 所需的 `FEEDBACK_EXPORT_URL`、`FEEDBACK_EXPORT_TOKEN`、`FEEDBACK_AES_KEY` 已写入仓库 secrets；固定 release keystore 的四个签名 secret 也已配置。**客户端发布已跑通**：`release-client.yml` run `50976054481` 构建并发布 `client-v1.2.0`（`ADeona-v1.2.0.apk`，63,848,033 B，SHA-256 `46cf57f5bdb8023f6e723462bb52ab66e558fc4a92d2b43d2c1b0825e7a0bb62`），并自动提交 `update/client.json`（commit `f2573fd`）。首次手动重训 run `50974786184` 用于验证 KV 拉取链路：拉到 3 个加密信封、2 条有效 <20，按设计跳过重训且未 ack；尚未有通过门禁的新模型发布。
 
 ## 0. 文件与职责
 

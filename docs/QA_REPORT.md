@@ -940,3 +940,50 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
 - **最终验收对象**：`app-release.apk` / 快照 `adeona_v12_release/app-release-adeona-v1.2.0.apk`，63,848,033 B，SHA-256 `25DC4F688E5AB316FF9C961717E6A2CE717449E3573275363ABE24291815B12F`，v2 签名证书 SHA-256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`。§15（D220BA3A）与 §16（16BA53D0）debug 证据作为前置迭代证据保留，不替代本 release 对象。
 - **结论（固定签名 release）**：安装/启动、通知权限、常驻前台服务、通知监听就绪文案、正常通知保留与广告通知拦截（p=0.0255 allowed / p=0.9562 BLOCKED）、未拦截标记与 pending JSONL、匿名上传弹窗与本机上传清空、设置页阈值/版本与模型更新检查、Home 路径最近任务清理、无 FATAL 均 **PASS**。**OPEN/UNVERIFIED**：① QA-A01 最近任务直接入口间歇性卡片残留（API34 AVD，任务已从系统移除、防护不中断，非阻塞）；② `update/client.json` 仍 404，客户端更新下载/安装未验证（UNVERIFIED）；③ 反馈真实服务端接收/落库未抓包验证（本机成功路径与 pending 清空 PASS，服务端 UNVERIFIED）；④ QA-A02 反馈弹窗关闭时序（16BA 第一次复现，源码 key 未含 uploadingMissed，release 单次正常，建议修复为非阻塞轻微 UI 观察项）。模型硬门禁 4 项 FAIL 沿用 §13（old269 AUC、locked600 R/AUC、locked key normals、overall），本次验收不改变该结论，发布说明不得写“全部门禁通过”。
 - **证据归档**：`scripts/qa/artifacts/adeona_v12_release/`（95+ 文件，含 release APK 快照、`apksigner_verify.txt`、`aapt2_badging.txt`、`release_apk_assets.json`、`40_gcore_probe.txt`、UI XML/截图、pending JSONL/校验、DB 与 `33_db_dump.json`、4 份 logcat 与 crash buffer）；`scripts/qa/artifacts/adeona_v12_final/`（89 文件，16BA 前置复验）。
+
+## 18. CI Release 固定签名对象补验：`client-v1.2.0` / ADeona v1.2.0 APK（46CF57F5，2026-12-22 13:15–13:28 +08，task-15）
+
+### 18.1 被测对象、签名、Manifest 与内置资产
+
+- 最终 CI Release 产物：`scripts/qa/artifacts/adeona_v12_ci_release/ADeona-v1.2.0.apk`（63,848,033 B，SHA-256 `46cf57f5bdb8023f6e723462bb52ab66e558fc4a92d2b43d2c1b0825e7a0bb62`）；与 `dist/ADeona-v1.2.0.apk` 字节一致，与 gcore/fastly `update/client.json`（均 200/325 B；versionCode 4、versionName 1.2.0、sizeBytes 63848033、sha256 `46cf…0bb62`、apkUrl `https://github.com/kaixuanjun/ADeona/releases/download/client-v1.2.0/ADeona-v1.2.0.apk`）逐项一致。证据 `apk_sha256.txt`、`gcore_update_client.json`、`host_cdn_probe_1327.txt`。
+- `apksigner verify --verbose --print-certs` 退出 0：`Verifies`，v2=true（v1/v3=false）；证书 DN `CN=ADeona, O=ADeona, C=CN`，SHA-256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`，与 §17 固定签名 release 25DC4F68 的证书相同。证据 `apksigner_verify.txt`。
+- `aapt2`：package `com.adeona.app`，versionCode 4 / versionName 1.2.0，label ADeona，launchable-activity `com.adeona.app.MainActivity`，minSdk 26 / targetSdk 34，无 debuggable 标志；`excludeFromRecents=true`、GuardService `foregroundServiceType=0x40000000`。证据 `aapt2_badging.txt`、`manifest_xmltree.txt`。
+- 内置三项模型资产与 assets 源、`update/model.json` 逐字节一致（`apk_assets_check.json`，apk 内无其他 assets/ai 条目）：`ad_classifier.onnx` 2,160,544 B `e0e48fdf…f87cce`；`vocab.json` 14,457 B `193b6479…9bc89b75`；`model_meta.json` 710 B `86bb5bdb…584c2c71`。
+- dex URL 字符串（`apk_config_strings.json`）：`gcore.jsdelivr.net` 1、`fastly.jsdelivr.net` 0、`adeona-feedback.pages.dev/v1/feedback` 1、`kaixuanjun/ADeona@main/update/` 1；CI 构建绑定 gcore 更新源并内置反馈兜底 endpoint。
+
+### 18.2 安装、首启授权与常驻/监听服务
+
+- 卸载旧包后安装成功（`install_output.txt`）；`pm clear`、撤销 POST_NOTIFICATIONS、关闭 listener 后冷启动，系统权限弹窗 `Allow ADeona to send you notifications?` 正常出现（`ci_01_launch_permission.png`、`ci_04_launch_ui.xml`），点 ALLOW 后 `POST_NOTIFICATIONS: granted=true`（`ci_05_permission_after_allow.txt`、`ci_02_home_after_allow.png`）。
+- 监听关闭阶段 GuardService 已为前台：`isForeground=true foregroundId=1001 types=40000000`；常驻通知 id=1001/channel `adeona_guard`/flags 0x6a，title `ADeona 常驻防护运行中`，text `等待开启通知使用权 · 今日已拦截 0 条`（`ci_05_service_before_listener.txt`、`ci_05_notif_before_listener.txt`）。
+- `cmd notification allow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService` 后 1.5 s：listener ServiceRecord 存在，常驻通知刷新为 `通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 0 条`（`ci_06_service_after_listener.txt`、`ci_06_notif_after_listener.txt`），无需切回 Activity（QA-G01 保持关闭）。
+
+### 18.3 通知拦截基本路径（2 正常保留 / 2 广告拦截）
+
+- 测试工具注意：首次以 adbd root(uid 0) 调 `cmd notification post` 被系统拒绝（`NameNotFoundException: root`），不是 app 缺陷，失败日志已删除；`adb unroot` 回到 shell(uid 2000) 后重新发布成功（`ci_08_notifications_after_post.txt`、`ci_08_logcat_after_post.txt`）。
+- 发布 2 正常 + 2 广告 5 s 后：正常 tags `ci_v12_normal`（同事消息…）、`ci_v12_otp`（验证码 482913）仍在活跃 NotificationRecord；广告 tags `ci_v12_ad_promo`（限时特惠）、`ci_v12_ad_coupon`（100元无门槛优惠券）不在活跃记录；首页显示 `今日拦截 2 / 今日扫描 4 / 累计拦截 2 · 累计扫描 4 · 已反馈 0`（`ci_08_home_ui.xml`、`ci_03_home_after_intercept.png`）。
+- DB 快照（`ci_02_db_dump.json`）：allowed_recent 2 行（同事消息 p=0.029762486、验证码 p=0.022489961，均 model 5.0.0）；history 2 行 BLOCKED（限时特惠 p=0.970640123、恭喜中奖 p=0.955417813，reason `AI 判定为广告营销 (p=0.97/0.96)`）；daily_stats `2026-12-22 scanned=4/blocked=2`；全部 model_version 5.0.0。
+
+### 18.4 设置页检查更新
+
+- 设置页阈值 0.75 / 默认 0.75；更新卡初始与点击“检查更新”后（400 ms/4 s）均显示：客户端 `已是最新 · 当前 1.2.0 · 最新 1.2.0 · 60.9 MB`，离线模型 `已是最新 · 当前 5.0.0 · 最新 5.0.0`，`上次检查：05:22`，无 HTTP 404/错误红字（`ci_06_settings_update_initial.png`、`ci_08_settings_after_check.png`、`ci_09_settings_update_ui.xml`、`ci_10_after_check_ui.xml`）。`ci_10_logcat_update_check.txt` 无 `UpdateManager` 失败/404、FATAL 0。客户端更新检查 PASS（§17 的 404 已随 `client.json` 发布消除）。
+- 观察 WARN（非阻塞、非 CI APK 缺陷）：13:27 现场抓取 `host_cdn_probe_1327.txt`，gcore `config.json` 200/77 B（endpoint `https://adeona-feedback.pages.dev/v1/feedback`）而 fastly `config.json` 仍 200/29 B（`feedbackEndpoint: ""`，Age 7176 s）；gcore/fastly `client.json` 均已是 1.2.0。CI APK 内更新源为 gcore 且内置反馈 endpoint，实测更新与上传均正常；fastly 旧缓存可后续清洗/等待过期。
+
+### 18.5 标记 → 一键反馈 → pending 清空 → KV 收到
+
+- 未拦截列表标记 1 条验证码 → UI `待导出 1 条 · 本机 JSONL`、胶囊 `已记为漏拦 · 已写入待导出文档`；`files/missed_ads_pending.jsonl` 255 B，SHA-256 `293a2b19f51bd744dccda77fb8f2cb6a6d61df128083b90c1947030fcea61c90`；单行 id=2，text `验证码 您的登录验证码是482913，五分钟内有效，请勿告诉他人`，label=1/source=missed_ad/app=Shell/package=com.android.shell/score=0.02249/model_version=5.0.0；validator `ok=true,count=1,notification_ids=[2],errors=[]`（`ci_03_pending_marked.jsonl`、`ci_03_validate_pending.json`、`ci_11_marked.png`、`ci_12_marked_ui.xml`）。
+- 一键反馈弹窗（`ci_12_feedback_dialog.png`、`ci_13_feedback_dialog_ui.xml`）：标题 一键反馈；说明含“未标记的消息不会上传，软件也绝不会自动上传任何数据”；上传人（选填）/placeholder 匿名/说明文字；汇总 `将以上传人「匿名」上传 1 条已标记消息`；按钮 取消/同意并上传。
+- 点“同意并上传”，6 s 后弹窗关闭，UI 回到记录页，`已拦截 2 条 · 未拦截 2 条` 仍在，`暂无待导出的漏拦记录`；`pending` 文件 0 B，validator `ok=true,count=0`（`ci_13_after_feedback.png`、`ci_14_after_feedback_ui.xml`、`ci_04_pending_after_feedback.jsonl`、`ci_04_validate_pending_after_feedback.json`）。
+- Worker KV 只读复核（系统 python `scripts/qa/kv_feedback_probe.py`，未调用 `/v1/ack`，仅 GET `/v1/export?limit=100`）：基线 3 个信封 `20261222-042139-0bcd28`、`20261222-042714-58769d`、`20261222-043157-0fe5a9`（`kv_before.json`）；上传后 4 个信封，唯一新增 `inbox:20261222-052517-b1567a`（`kv_after_verify.json`）。新增信封 AES-256-GCM 解密成功：uploader `匿名`、clientVersion `1.2.0`、modelVersion `5.0.0`、line_count 1、all_label1_missed_ad=true、expected_text_match=true（文本精确命中）、is_new_key=true；旧 3 个信封保留。**端到端（App 标记→弹窗→上传→KV 落库）PASS**。
+
+### 18.6 日志、最终设备状态与完整性
+
+- 成功阶段 logcat（`ci_08_logcat_after_post.txt`、`ci_10_logcat_update_check.txt`、`ci_14_logcat_feedback.txt`）扫描 `FATAL EXCEPTION|OrtException|ANR in com.adeona.app|Process: com.adeona.app.*died` 命中 0。
+- 最终设备状态（`ci_final_state.txt`）：pid 22007；`POST_NOTIFICATIONS` granted；enabled listeners 含旧的 `com.adkiller.app` 条目及 `com.adeona.app/com.adeona.app.service.AdGuardListenerService`；GuardService `isForeground=true foregroundId=1001 types=40000000`；pending 0 B；常驻通知就绪且显示已拦截 2 条。
+- CI Release 证据目录 `scripts/qa/artifacts/adeona_v12_ci_release/`（APK、静态校验 JSON/txt、CDN 抓取、UI XML/截图、DB、pending/validate、KV before/after、logcat、`ci_final_state.txt`、`SHA256SUMS.txt`、本报告副本 `report.md`）；冗余别名目录 `scripts/qa/artifacts/adeona_v12_ci/` 含同一完整 APK 副本。
+
+### 18.7 结论与残余
+
+- **task-15 范围内 PASS（18 项）：** APK size/sha 与 client.json 一致；v2 签名与固定证书一致；versionCode/Name/manifest/debuggable/FGS/excludeFromRecents；3/3 资产字节一致；dex gcore/反馈 endpoint；安装与权限弹窗；GuardService 与常驻通知；listener 就绪文案；2 正常保留 + 2 广告拦截；DB/UI 模型 5.0.0 与计数；客户端更新已是最新（无 404）；模型最新；pending 255 B/合法 JSONL；反馈弹窗文案与匿名默认；上传后 pending 0 B/UI 清空；KV 新增信封解密且文本匹配；日志无 FATAL/OrtException/ANR。**0 FAIL。**
+- **WARN（1，非阻塞）：** fastly `config.json` 仍旧空 endpoint（gcore 正常，CI APK 使用 gcore 且上传成功）。
+- **UNVERIFIED（2）：** 客户端 APK 实际下载/安装更新流程（本轮只核对“已是最新”检查，无新版本可下载）；Worker 收到后的感谢名单/训练触发链路（仅核对 KV 落库与解密，未跑后台后续流程）。
+- 沿用且不改变的前置结论：模型硬门禁 4 项 FAIL 见 §13（old269 AUC、locked600 R/AUC、key normals、overall），最近任务直接入口 QA-A01 间歇残留见 §17（本轮未重测，不宣称已修复）。发布说明不得写“全部门禁通过”。

@@ -186,11 +186,13 @@ scripts\qa\.venv\Scripts\python.exe scripts\qa\verify_v5.py --candidate ml\artif
 .\scripts\qa\smoke_emulator.ps1
 ```
 
-**最终验收（APK v1.1.1 / 模型 v5.0.0 @ 0.75；70,233,100 B；sha256 `a78a4d1f77b1606a2f9de11c6750e0092175bad2f1c3d89862af2c106b5a5999`）**：JVM 单测 10 个测试类 / **76 tests / 0 failure / 0 error / 0 skipped**；模拟器上复核最近任务移除（直接打开最近任务、按 Home 后打开最近任务，均只看到系统/其他应用卡片，无 ADeona；进程仍存活、`GuardService` 仍为前台服务）以及 SAF 回归（导出选择器打开期间任务保留，保存后导出 1 行、UI 提示成功、待导出文件清空，之后打开最近任务仍不显示 ADeona）。v1.1.1 未改模型与数据，APK 内三项 AI 资产与 v1.1.0 相同。
+**最终验收（ADeona v1.2.0 / 模型 v5.0.0 @ 0.75；release APK 63,848,033 B；sha256 `25dc4f688e5ab316ff9c961717e6a2ce717449e3573275363abe24291815b12f`）**：固定 release 签名（v2 校验通过，证书 sha256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`），versionCode 4 / versionName 1.2.0，非 debuggable；JVM 单测 10 个测试类 / **110 tests / 0 failure / 0 error / 0 skipped**。模拟器（API 34）全新安装 release 后验证：启动与通知权限、通知监听授权、常驻前台服务（GuardService，id 1001，types 40000000）、正常通知保留（p=0.025499）、广告拦截（p=0.956222）、首页统计 1/2、未拦截列表与漏拦标记（pending 223 B / 1 行）、一键反馈弹窗匿名文案、上传后 pending 清空且未拦截记录保留、模型检查（gcore 上 `model.json` 返回 v5.0.0 且哈希一致）。一键反馈的真实服务端链路另由 lead 用 debug 16BA 实机验证：上传后 Cloudflare KV inbox 收到加密信封，导出、AES-256-GCM 解密内容正确（label=1、source=missed_ad、clientVersion=1.2.0、modelVersion=5.0.0、uploader=匿名），ack 后条目删除；证据 `scripts/qa/artifacts/live_feedback_uploaded.png`。release 的单次上传也成功清空 pending。2026-12-22 手动触发 `retrain-model.yml`（run 50974786184）验证了后端到训练的链路：成功从 KV 导出拉取 **3 个加密信封**，`consume_feedback.py` 校验后可用 **2 条 < 20**，按设计跳过重训并保留 inbox（未 ack）；尚无通过门禁的新模型发布。
 
-**模型与功能验收（v1.1.0 / 模型 v5.0.0 @ 0.75）**：模拟器 E2E **22 PASS / 0 FAIL / 0 UNVERIFIED / 1 WARN**（API 34 不支持 `RECEIVE_SENSITIVE_NOTIFICATIONS` appops，属预期）；未拦截列表、漏拦 JSONL 标记/SAF 导出/清空/第二轮、常驻通知、最近任务隐藏等功能回归全部 PASS。模型独立复核 `verify_v5 --apk` 为 **110 PASS / 4 FAIL / 1 WARN**：4 个 FAIL 均为严格 v5 门禁（old269 AUC 0.9948 差 0.0002；locked600 召回 0.7551、AUC 0.9647；locked 关键正常类 courier 0.03125 / chat 0.05172 高于 0.03；总门禁），明细与证据见 QA 报告 §13.9–13.12。模型已用于端侧默认配置，但不宣称“全部严格门禁通过”。
+**模型与已知验收问题**：模型独立复核 `verify_v5 --apk` 为 **110 PASS / 4 FAIL / 1 WARN**：4 个 FAIL 均为严格 v5 门禁（old269 AUC 0.9948 差 0.0002；locked600 召回 0.7551、AUC 0.9647；locked 关键正常类 courier 0.03125 / chat 0.05172 高于 0.03；总门禁），明细见 QA 报告 §13.9–13.12，不宣称“全部严格门禁通过”。**QA-A01**：API 34 AVD 直接按最近任务时仍间歇看到 ADeona 卡片（Home 路径 2/2 正常）；系统 recents 已移除任务、GuardService 存活。**QA-A02**：上传清空 pending 后弹窗偶发不自动关闭（`HistoryScreen.kt:146-153` 的 `LaunchedEffect` key 未包含 `uploadingMissed`，debug 观察到一次，release 单次正常）。**未覆盖**：客户端更新下载与系统安装、真实 Shizuku 授权。
 
-验收记录、真实指标与模拟器证据见 [docs/QA_REPORT.md](docs/QA_REPORT.md)；v5 模型证据在 `scripts/qa/artifacts/v5_final/` 与 `scripts/qa/artifacts/emulator_e2e_v5_final_r2/`；v1.1.1 最近任务与 SAF 验证证据在 `scripts/qa/artifacts/taskhide_recents_final_v111*.png`、`taskhide_recents_home_v111.png`、`taskhide_final_*.xml` 及 `gradle_taskhide_v111_final.log`。可直接安装的 APK 归档在 `dist/ADeona-v1.1.1-debug.apk`（`dist/SHA256SUMS.txt` 同步更新）。
+验收记录、真实指标与模拟器证据见 [docs/QA_REPORT.md](docs/QA_REPORT.md) §16–§17 及 `scripts/qa/artifacts/adeona_v12_release/report.md`、`scripts/qa/artifacts/adeona_v12_final/report.md`；v5 模型证据在 `scripts/qa/artifacts/v5_final/` 与 `scripts/qa/artifacts/emulator_e2e_v5_final_r2/`。可直接安装的 APK 归档在 `dist/ADeona-v1.2.0.apk`（`dist/SHA256SUMS.txt` 同步更新）。
+
+**GitHub 自动发布（实际分发版本）**：`release-client.yml` 已成功运行（run `50976054481`），从 main 构建并发布 GitHub Release `client-v1.2.0`，资产 `ADeona-v1.2.0.apk` 为 63,848,033 B、SHA-256 `46cf57f5bdb8023f6e723462bb52ab66e558fc4a92d2b43d2c1b0825e7a0bb62`，使用与本地验收相同的固定 release keystore；工作流随后提交 `update/client.json`（version 1.2.0 / versionCode 4 / apkUrl / sha256 / sizeBytes），jsDelivr purge 成功，App 设置页检查更新读取该清单。CI 产物与本地 QA 构建（上面的 `25dc…`）字节不同（同一源码、同一签名证书，构建环境/时间戳差异），因此以 GitHub Release 资产和 `update/client.json` 为实际分发依据；CI 产物的聚焦补验见 [docs/QA_REPORT.md](docs/QA_REPORT.md) §18（18 PASS / 0 FAIL / 1 WARN / 2 UNVERIFIED；WARN 为 fastly 上旧 config.json 缓存，UNVERIFIED 为客户端实际下载安装与重训感谢名单链路；模型硬门禁 4 FAIL 与 QA-A01 沿用前置结论）。
 
 ## 模型
 
@@ -207,7 +209,7 @@ scripts\qa\.venv\Scripts\python.exe scripts\qa\verify_v5.py --candidate ml\artif
 ## 已知限制
 
 - 通知监听依赖系统 `NotificationListenerService`；部分 ROM 在应用被强行停止/深度休眠后会断连，需要允许后台运行。
-- 最近任务隐藏由 `excludeFromRecents`、运行时标记和离开时 `finishAndRemoveTask()` 共同保证：从应用界面打开最近任务、按 Home 或切到其他应用后，任务会被移除；分屏、通知权限/Shizuku/SAF 授权流程期间会暂时保留任务以完成交互。系统设置中的强行停止、厂商省电策略和极端内存回收仍可能终止进程；常驻通知和系统「正在运行的服务」仍是可观测入口。
+- 最近任务隐藏由 `excludeFromRecents`、运行时标记和离开时 `finishAndRemoveTask()` 共同保证：按 Home 或切到其他应用后任务会被移除；分屏、通知权限/Shizuku/SAF 授权流程期间会暂时保留任务以完成交互。API 34 AVD 的 Quickstep 在直接按最近任务时仍可能短暂/间歇显示残留卡片（QA-A01：系统 recents 已无该任务，Home 路径正常，卡片截图缓存由系统进程控制），不同厂商 ROM 的行为需另行验证。系统设置中的强行停止、厂商省电策略和极端内存回收仍可能终止进程；常驻通知和系统「正在运行的服务」仍是可观测入口。
 - 常驻通知依赖 `POST_NOTIFICATIONS`（Android 13+）；用户关闭通知权限后，服务仍在运行，但状态栏不会显示通知。Android 14 模拟器上 `specialUse` 前台服务已验证；更低版本仅做了代码路径兼容，未做真机/模拟器实测。
 - 仅能撤销已出现在通知栏的通知；不能阻止应用内弹窗或开屏广告。
 - 模型只判断通知的标题与正文文本；纯图片通知、空文本通知会直接放行。
