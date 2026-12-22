@@ -987,3 +987,37 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
 - **WARN（1，非阻塞）：** fastly `config.json` 仍旧空 endpoint（gcore 正常，CI APK 使用 gcore 且上传成功）。
 - **UNVERIFIED（2）：** 客户端 APK 实际下载/安装更新流程（本轮只核对“已是最新”检查，无新版本可下载）；Worker 收到后的感谢名单/训练触发链路（仅核对 KV 落库与解密，未跑后台后续流程）。
 - 沿用且不改变的前置结论：模型硬门禁 4 项 FAIL 见 §13（old269 AUC、locked600 R/AUC、key normals、overall），最近任务直接入口 QA-A01 间歇残留见 §17（本轮未重测，不宣称已修复）。发布说明不得写“全部门禁通过”。
+
+---
+
+## 19. ADeona v1.2.1：常驻通知消失与监听断连自愈（Lead 自测）
+
+### 19.1 问题现象与定位
+
+用户反馈（m07170）：使用一段时间后常驻通知消失，软件内提示“通知使用权已开启，但监听服务尚未连接”。检查确认：
+- 旧实现只在 `guardStatusLine` 文案变化时调用 `notify`，因此 Android 14 / 部分厂商 ROM 允许划掉前台服务通知后，即使 `GuardService` 仍在前台运行，通知也不会再出现。
+- 监听被系统解绑时没有任何主动重绑路径；仅刷新 UI 不会让系统重新绑定 `NotificationListenerService`。
+
+### 19.2 修改内容
+
+- 新增 `app/src/main/java/com/adeona/app/service/ListenerConnection.kt`：`isEnabled(context)`、`requestRebind(context, force)`（10 秒节流，调用 `NotificationListenerService.requestRebind(ComponentName(AdGuardListenerService::class.java))`）、`reconnectIfNeeded(context, force)`（仅在权限开启且 `dashboard.listenerConnected == false` 时请求重绑）。
+- `GuardService`：启动时立即检查监听连接；每 60 秒调用 `reconnectIfNeeded` 并强制 `repostNotification` 重发常驻通知（绕过状态文案去重）；`onDestroy` 取消健康检查 Job。
+- `AdGuardListenerService`：`onListenerDisconnected` 立即请求重绑并按 2 s / 8 s / 20 s 退避重试；`onDestroy` 在权限仍开启时再次请求重绑；`onListenerConnected` 调 `GuardService.sync()` 以确保进程被重建后常驻通知恢复。
+- `BootReceiver`：开机/应用更新后调用 `ListenerConnection.reconnectIfNeeded(force = true)`。
+- `AppViewModel.refreshSystemStatus()`：刷新后调用 `ListenerConnection.reconnectIfNeeded(force = true)`。
+- `DashboardScreen`：未连接提示说明系统重连会自动请求；刷新按钮文案改为“重新连接”。
+- 版本：`versionCode 5 / versionName 1.2.1`。
+
+### 19.3 验证结果（Lead 自测，API 34 AVD `emulator-5554`）
+
+- `:app:testDebugUnitTest :app:assembleDebug` 与 `:app:testDebugUnitTest :app:assembleRelease` 均 BUILD SUCCESSFUL；JVM 单测 **14 个测试类 / 110 tests / 0 failure / 0 error / 0 skipped**（日志 `scripts/qa/artifacts/gradle_reconnect_v121_r3.log`、`gradle_reconnect_release_v121.log`）。
+- Release APK：`app/build/outputs/apk/release/app-release.apk`，63,848,033 B，SHA-256 `A27514CEDA53334526CF2BE39E45A293D3069BE51DE3D5279CBA2BA7C906563D`，`apksigner verify` 证书 SHA-256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`，`versionCode=5 / versionName=1.2.1`，非 debuggable。
+- 模拟器全新安装 release 并授权 `POST_NOTIFICATIONS`、通知使用权后：首页“通知使用权 / 已连接 / 通知使用权已生效，ADeona 正在监听通知”；`dumpsys activity services` 显示 `GuardService isForeground=true foregroundId=1001 types=40000000`、`AdGuardListenerService` 已绑定；常驻通知 ID 1001 存在（`rel121_home.xml`）。
+- 划掉常驻通知：展开通知栏，`input swipe` 划掉 `ADeona 常驻防护运行中`，UI 树中该通知消失（`rel121_notif_before.xml` / `rel121_notif_before.png`，`rel121_notif_after_swipe.xml` / `.png`）；等待约 65 秒后再次抓取，通知重新出现（`rel121_notif_repost.xml` / `.png`），期间 `GuardService isForeground=true foregroundId=1001 types=40000000`（`dumpsys activity services`）。**划掉后通知自动恢复：PASS。**
+- 监听重绑路径：启动/恢复周期内 logcat 出现 `ListenerConnection: 已请求系统重新绑定通知监听服务 (force=true)`，系统保持/恢复绑定并显示“已连接”；但 API 34 AVD 上 `am stopservice ...AdGuardListenerService` 不会解除系统的 listener 绑定，未能稳定制造“通知使用权仍开启、监听被系统解绑”的长时状态，因此自动重连的断连复现标记为 **未完全验证**，不宣称已实测所有 ROM 的断连恢复。参考 `scripts/qa/artifacts/adeona_reconnect_ui.xml`（debug 构建的“已连接”页面）。
+
+### 19.4 结论与残余
+
+- 已修复两个可复现/可解释的根因：前台通知被划掉后不再重发；监听断开后没有 `requestRebind` 自愈。release 上划掉通知后的自动恢复已验证。
+- 残余：真实 OEM 深度休眠、强行停止、手动撤销通知使用权属于系统级状态，应用无法绕过；此时仍需要用户允许后台运行或在系统设置中重新开关通知使用权。监听断连自动重绑依赖系统 `requestRebind` 行为，不同厂商 ROM 的实测覆盖仍需真机验证。
+- 不改变的前置结论：模型硬门禁 4 项 FAIL 与 QA-A01 最近任务偶尔残留仍未在本轮解决。

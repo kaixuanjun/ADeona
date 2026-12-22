@@ -49,6 +49,12 @@ class AdGuardListenerService : NotificationListenerService() {
             if (!AppGraph.isInitialized()) AppGraph.init(applicationContext)
             AppGraph.repository.onListenerConnected(true)
             AppGraph.repository.refreshSystemStatus()
+            // 监听服务重新连上时顺带确认常驻通知仍在运行；进程刚被系统重建时尤其重要。
+            try {
+                GuardService.sync(applicationContext)
+            } catch (t: Throwable) {
+                Log.w(TAG, "恢复常驻防护服务失败: ${t.javaClass.simpleName}: ${t.message}")
+            }
             // Settings.Secure sometimes commits enabled_notification_listeners
             // slightly after the listener callback; re-read once so the guard
             // notification and dashboard converge without an Activity resume.
@@ -74,6 +80,24 @@ class AdGuardListenerService : NotificationListenerService() {
             if (AppGraph.isInitialized()) AppGraph.repository.onListenerConnected(false)
         } catch (t: Throwable) {
             Log.w(TAG, "onListenerDisconnected 处理失败: ${t.message}", t)
+        }
+        // 厂商 ROM 或系统组件重启后，onListenerDisconnected 可能不会自动触发重新绑定。
+        // 只要通知使用权仍然开启，就主动请求系统重绑，并做几次退避重试。
+        try {
+            if (ListenerConnection.isEnabled(applicationContext)) {
+                ListenerConnection.requestRebind(applicationContext, force = true)
+                serviceScope.launch {
+                    for (waitMs in longArrayOf(2_000L, 8_000L, 20_000L)) {
+                        delay(waitMs)
+                        if (connectedFlag.get() || !ListenerConnection.isEnabled(applicationContext)) {
+                            return@launch
+                        }
+                        ListenerConnection.requestRebind(applicationContext, force = true)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "监听断开后请求重绑失败: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -168,6 +192,14 @@ class AdGuardListenerService : NotificationListenerService() {
         try {
             if (AppGraph.isInitialized()) {
                 AppGraph.repository.onListenerConnected(false)
+            }
+        } catch (_: Throwable) {
+        }
+        // 服务被系统回收/销毁但通知使用权仍开启时，主动要求系统重新绑定，
+        // 避免只剩“权限已开启”而监听长期断开的状态。
+        try {
+            if (ListenerConnection.isEnabled(applicationContext)) {
+                ListenerConnection.requestRebind(applicationContext, force = true)
             }
         } catch (_: Throwable) {
         }

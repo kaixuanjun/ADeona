@@ -25,6 +25,7 @@ import com.adeona.app.core.model.PassedNotification
 import com.adeona.app.core.model.ShizukuActionResult
 import com.adeona.app.core.update.UpdateUiState
 import com.adeona.app.service.GuardService
+import com.adeona.app.service.ListenerConnection
 import com.adeona.app.ui.util.ExternalFlowGuard
 import com.adeona.app.ui.util.shouldKeepExternalFlowGuard
 import kotlinx.coroutines.Dispatchers
@@ -127,9 +128,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // 系统状态与 Shizuku
     // ---------------------------------------------------------------------
 
-    /** onResume、手动刷新、授权页返回后调用：刷新运行条件与仪表盘状态。 */
+    /** onResume、手动刷新、授权页返回后调用：刷新运行条件并请求系统重连已授权但断开的监听服务。 */
     fun refreshSystemStatus() {
         runCatching { repository.refreshSystemStatus() }
+        // 权限已开启但连接回调丢失时，仅刷新 UI 不会恢复监听；向系统请求重新绑定。
+        runCatching { ListenerConnection.reconnectIfNeeded(getApplication(), force = true) }
     }
 
     fun setProtectionEnabled(enabled: Boolean) {

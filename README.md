@@ -14,7 +14,7 @@
 - **未拦截列表与漏拦记录**：记录页可切换到「未拦截」，查看最近 200 条由 AI 放行的通知；发现漏拦时点「标记为漏拦」，消息会立即写入本机 JSONL 待导出文档。点「导出并清空」经系统文件选择器保存后，原文档清空并开始新一轮记录；导出的 JSONL 可用于后续扩充训练集。详见下文。
 - **监控范围与白名单**：可按应用选择监控范围，可设置应用白名单、阈值（0.50–0.95，默认 0.75）。
 - **离线实验室**：输入任意文本即时查看模型判定、广告概率、耗时与模型指标。
-- **常驻状态通知**：保护开启时由前台服务持续显示一条低优先级通知，实时标明通知监听、AI 模型与 Shizuku 的就绪状态；可在通知上直接「暂停保护」。Android 13+ 首次启动会请求通知权限。
+- **常驻状态通知与断连自愈**：保护开启时由前台服务持续显示一条低优先级通知，实时标明通知监听、AI 模型与 Shizuku 的就绪状态；可在通知上直接「暂停保护」。Android 13+ 首次启动会请求通知权限。若通知被划掉，服务会在 60 秒内重发；若通知使用权仍开启但监听被系统解绑，应用会在断开回调、首页刷新、回到前台、开机/更新及前台服务每 60 秒例行检查时调用 `requestRebind` 重新连接监听，无需手动重开权限。
 - **最近任务隐藏**：除 Manifest 的 `excludeFromRecents` 外，Activity 离开顶层（包括直接打开最近任务）时会 `finishAndRemoveTask()` 把任务从最近任务移除，避免被随手划掉；通知权限弹窗、Shizuku 授权、SAF 导出和分屏期间会保留界面，后台常驻服务与监听不受影响。
 - **一键反馈**：记录页点击「一键反馈」，弹窗明确说明只上传**已标记为漏拦**的消息、未标记的不上传、绝不自动上传；上传人留空显示「匿名」，输入昵称会列入 `THANKS.md`。上传失败保留待导出文档，可重试；成功后原文档清空。详见下文。
 - **自动更新**：检查 CDN 上的模型清单 `update/model.json` 与客户端清单 `update/client.json`；模型经 SHA-256 校验后下载替换，客户端 APK 经 SHA-256 校验后交给系统安装器（用户仍需在系统弹窗确认安装）。启动时及常驻服务运行期间每 12 小时最多自动检查一次，设置页也可手动检查。
@@ -42,6 +42,8 @@ adProbability >= settings.threshold ?
 ### 常驻状态与后台
 
 `GuardService` 是与通知过滤并行的前台服务：保护开启时显示「ADeona 常驻防护运行中」通知，并根据 `AppGraph.repository.dashboard` 实时刷新状态（等待通知使用权 / 等待监听连接 / AI 模型加载中 / 广告拦截已就绪；未授权 Shizuku 时追加「Shizuku 增强未开启」，不影响主拦截流程），同时显示今日已拦截条数。通知上的「暂停保护」会关闭保护开关并停止服务；首页重新开启或应用回到前台时会恢复。应用回到前台时，如果系统后台启动策略导致常驻服务启动请求被拒绝，会如实提示「常驻通知启动受限」。开机、应用更新后由 `BootReceiver` 尝试恢复，受系统后台启动策略约束。
+
+v1.2.1 起加入两项常驻自愈：前台服务每 60 秒强制重发常驻通知（Android 14 / 部分 ROM 允许划掉前台服务通知，但服务仍在运行；此前通知仅在状态文案变化时才重发，划掉后会一直消失）；通知使用权仍开启但监听断开时，通过 `NotificationListenerService.requestRebind` 自动请求系统重新绑定。触发点包括 `onListenerDisconnected()`（立即并做 2 s/8 s/20 s 退避重试）、首页刷新/回到前台、前台服务启动及每 60 秒检查、开机/应用更新恢复。首页「等待连接」提示会说明系统重连由应用自动请求，「重新连接」按钮可再触发一次。
 
 `MainActivity` 在 Manifest 中声明 `android:excludeFromRecents="true"`，运行时还会对当前任务调用 `setExcludeFromRecents(true)`。仅靠该标志并不能在所有系统/桌面实现上保证即时隐藏（例如 Android 14 上直接打开最近任务时，任务已不在 top-resumed 但尚未回调 `onPause`），因此 Activity 在 `onTopResumedActivityChanged(false)`、`onPause`、`onUserLeaveHint`、`onStop` 中调用 `finishAndRemoveTask()`。通知权限弹窗、Shizuku 授权弹窗、SAF 文件选择器期间通过 `ExternalFlowGuard` 保护而不结束任务，分屏时也保留界面；回到应用正常操作后再离开会重新移除任务。常驻通知和系统「正在运行的服务」仍会显示 ADeona——这是有意保留的可观测性；用户仍可在系统设置中强行停止应用，系统在极端内存压力下也可能回收进程。
 
@@ -186,7 +188,9 @@ scripts\qa\.venv\Scripts\python.exe scripts\qa\verify_v5.py --candidate ml\artif
 .\scripts\qa\smoke_emulator.ps1
 ```
 
-**最终验收（ADeona v1.2.0 / 模型 v5.0.0 @ 0.75；release APK 63,848,033 B；sha256 `25dc4f688e5ab316ff9c961717e6a2ce717449e3573275363abe24291815b12f`）**：固定 release 签名（v2 校验通过，证书 sha256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`），versionCode 4 / versionName 1.2.0，非 debuggable；JVM 单测 10 个测试类 / **110 tests / 0 failure / 0 error / 0 skipped**。模拟器（API 34）全新安装 release 后验证：启动与通知权限、通知监听授权、常驻前台服务（GuardService，id 1001，types 40000000）、正常通知保留（p=0.025499）、广告拦截（p=0.956222）、首页统计 1/2、未拦截列表与漏拦标记（pending 223 B / 1 行）、一键反馈弹窗匿名文案、上传后 pending 清空且未拦截记录保留、模型检查（gcore 上 `model.json` 返回 v5.0.0 且哈希一致）。一键反馈的真实服务端链路另由 lead 用 debug 16BA 实机验证：上传后 Cloudflare KV inbox 收到加密信封，导出、AES-256-GCM 解密内容正确（label=1、source=missed_ad、clientVersion=1.2.0、modelVersion=5.0.0、uploader=匿名），ack 后条目删除；证据 `scripts/qa/artifacts/live_feedback_uploaded.png`。release 的单次上传也成功清空 pending。2026-12-22 手动触发 `retrain-model.yml`（run 50974786184）验证了后端到训练的链路：成功从 KV 导出拉取 **3 个加密信封**，`consume_feedback.py` 校验后可用 **2 条 < 20**，按设计跳过重训并保留 inbox（未 ack）；尚无通过门禁的新模型发布。
+**最终验收（ADeona v1.2.1 / 模型 v5.0.0 @ 0.75；本地 release APK 63,848,033 B；sha256 `A27514CEDA53334526CF2BE39E45A293D3069BE51DE3D5279CBA2BA7C906563D`）**：固定 release 签名（v2 校验通过，证书 sha256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`），versionCode 5 / versionName 1.2.1，非 debuggable；JVM 单测 **14 个测试类 / 110 tests / 0 failure / 0 error / 0 skipped**。本次修复用户反馈的“使用一段时间后常驻通知消失、监听未连接”：`GuardService` 每 60 秒重发常驻通知，并在监听断开/刷新/回到前台/服务启动/开机等路径调用 `NotificationListenerService.requestRebind` 自动重连。API 34 AVD 全新安装 release 后实测：监听“已连接”、`GuardService isForeground=true foregroundId=1001 types=40000000`、常驻通知 `ADeona 常驻防护运行中` 可见；从通知栏划掉后约 60 秒通知重新出现，前台服务持续运行且监听仍连接（证据 `scripts/qa/artifacts/rel121_home.xml`、`rel121_notif_before.xml`、`rel121_notif_after_swipe.xml`、`rel121_notif_repost.xml`）。`requestRebind` 确已向系统发出并有 logcat 证据，但 API 34 AVD 上未能稳定制造“通知使用权仍开启、监听被系统解绑”的长时断连状态，因此自动重连的断连复现仍属未完全验证；常驻通知划掉后恢复已实测。详见 [docs/QA_REPORT.md](docs/QA_REPORT.md) §19。
+
+**v1.2.0 历史验收（ADeona v1.2.0 / 模型 v5.0.0 @ 0.75；release APK 63,848,033 B；sha256 `25dc4f688e5ab316ff9c961717e6a2ce717449e3573275363abe24291815b12f`）**：固定 release 签名（v2 校验通过，证书 sha256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`），versionCode 4 / versionName 1.2.0，非 debuggable；JVM 单测 10 个测试类 / **110 tests / 0 failure / 0 error / 0 skipped**。模拟器（API 34）全新安装 release 后验证：启动与通知权限、通知监听授权、常驻前台服务（GuardService，id 1001，types 40000000）、正常通知保留（p=0.025499）、广告拦截（p=0.956222）、首页统计 1/2、未拦截列表与漏拦标记（pending 223 B / 1 行）、一键反馈弹窗匿名文案、上传后 pending 清空且未拦截记录保留、模型检查（gcore 上 `model.json` 返回 v5.0.0 且哈希一致）。一键反馈的真实服务端链路另由 lead 用 debug 16BA 实机验证：上传后 Cloudflare KV inbox 收到加密信封，导出、AES-256-GCM 解密内容正确（label=1、source=missed_ad、clientVersion=1.2.0、modelVersion=5.0.0、uploader=匿名），ack 后条目删除；证据 `scripts/qa/artifacts/live_feedback_uploaded.png`。release 的单次上传也成功清空 pending。2026-12-22 手动触发 `retrain-model.yml`（run 50974786184）验证了后端到训练的链路：成功从 KV 导出拉取 **3 个加密信封**，`consume_feedback.py` 校验后可用 **2 条 < 20**，按设计跳过重训并保留 inbox（未 ack）；尚无通过门禁的新模型发布。
 
 **模型与已知验收问题**：模型独立复核 `verify_v5 --apk` 为 **110 PASS / 4 FAIL / 1 WARN**：4 个 FAIL 均为严格 v5 门禁（old269 AUC 0.9948 差 0.0002；locked600 召回 0.7551、AUC 0.9647；locked 关键正常类 courier 0.03125 / chat 0.05172 高于 0.03；总门禁），明细见 QA 报告 §13.9–13.12，不宣称“全部严格门禁通过”。**QA-A01**：API 34 AVD 直接按最近任务时仍间歇看到 ADeona 卡片（Home 路径 2/2 正常）；系统 recents 已移除任务、GuardService 存活。**QA-A02**：上传清空 pending 后弹窗偶发不自动关闭（`HistoryScreen.kt:146-153` 的 `LaunchedEffect` key 未包含 `uploadingMissed`，debug 观察到一次，release 单次正常）。**未覆盖**：客户端更新下载与系统安装、真实 Shizuku 授权。
 
@@ -208,9 +212,9 @@ scripts\qa\.venv\Scripts\python.exe scripts\qa\verify_v5.py --candidate ml\artif
 
 ## 已知限制
 
-- 通知监听依赖系统 `NotificationListenerService`；部分 ROM 在应用被强行停止/深度休眠后会断连，需要允许后台运行。
+- 通知监听依赖系统 `NotificationListenerService`；部分 ROM 在应用被强行停止/深度休眠后会断连，需要允许后台运行。v1.2.1 起会在权限仍开启但监听断开时自动调用 `requestRebind` 重连；若系统禁止重新绑定，仍需在系统设置中重新开关一次通知使用权。
 - 最近任务隐藏由 `excludeFromRecents`、运行时标记和离开时 `finishAndRemoveTask()` 共同保证：按 Home 或切到其他应用后任务会被移除；分屏、通知权限/Shizuku/SAF 授权流程期间会暂时保留任务以完成交互。API 34 AVD 的 Quickstep 在直接按最近任务时仍可能短暂/间歇显示残留卡片（QA-A01：系统 recents 已无该任务，Home 路径正常，卡片截图缓存由系统进程控制），不同厂商 ROM 的行为需另行验证。系统设置中的强行停止、厂商省电策略和极端内存回收仍可能终止进程；常驻通知和系统「正在运行的服务」仍是可观测入口。
-- 常驻通知依赖 `POST_NOTIFICATIONS`（Android 13+）；用户关闭通知权限后，服务仍在运行，但状态栏不会显示通知。Android 14 模拟器上 `specialUse` 前台服务已验证；更低版本仅做了代码路径兼容，未做真机/模拟器实测。
+- 常驻通知依赖 `POST_NOTIFICATIONS`（Android 13+）；用户关闭通知权限后，服务仍在运行，但状态栏不会显示通知；重新开启权限后（或屏幕通知被划掉时）前台服务会在下一次 60 秒自检时重发通知。Android 14 模拟器已实测划掉通知后约 60 秒重发；更低版本仅做了代码路径兼容，未做真机/模拟器实测。
 - 仅能撤销已出现在通知栏的通知；不能阻止应用内弹窗或开屏广告。
 - 模型只判断通知的标题与正文文本；纯图片通知、空文本通知会直接放行。
 - 主撤销路径是已授权监听服务的 `cancelNotification`；Shizuku 的 `cmd notification cancel` 只是尽力兜底，Android 14 模拟器实测该子命令不存在，撤销失败会记入记录原因。Shizuku 的核心作用是免 root 完成通知使用权/电池白名单/Android 15+ 敏感通知 AppOp 授权。

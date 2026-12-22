@@ -9,7 +9,14 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         when (intent?.action) {
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> GuardService.start(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                try {
+                    GuardService.start(context)
+                    // 开机/更新后权限可能仍在，但系统未必立即绑定监听服务。
+                    ListenerConnection.reconnectIfNeeded(context, force = true)
+                } catch (_: Throwable) {
+                }
+            }
         }
     }
 }

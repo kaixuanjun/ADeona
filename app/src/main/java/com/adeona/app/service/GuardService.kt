@@ -46,6 +46,9 @@ class GuardService : Service() {
         /** 定时检查更新的心跳间隔；实际 12h 节流由 UpdateManager.autoCheckIfDue 内部按 prefs 判定。 */
         private const val UPDATE_TICK_INTERVAL_MS = 60L * 60L * 1000L
 
+        /** 监听连接自愈检查间隔；只在权限已开启但监听未连接时请求系统重绑。 */
+        internal const val LISTENER_HEALTH_INTERVAL_MS = 60L * 1000L
+
         /**
          * 保护开启时启动/刷新常驻通知；关闭时停止服务。
          * @return true 表示已达到目标状态（开启时启动请求已受理，关闭时已发出停止请求）。
@@ -90,6 +93,7 @@ class GuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observeJob: Job? = null
     private var updateTickJob: Job? = null
+    private var listenerHealthJob: Job? = null
     private var lastStatusText: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -147,6 +151,31 @@ class GuardService : Service() {
                 }
             }
         }
+
+        // 前台服务存活期间持续检查监听连接：系统解绑或监听进程重启后，主动请求重新绑定，
+        // 不依赖用户重新开关通知使用权或手动刷新界面。
+        try {
+            ListenerConnection.reconnectIfNeeded(applicationContext, force = true)
+        } catch (t: Throwable) {
+            Log.w(TAG, "启动时请求监听重绑失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+        if (listenerHealthJob?.isActive != true) {
+            listenerHealthJob = scope.launch {
+                while (isActive) {
+                    delay(LISTENER_HEALTH_INTERVAL_MS)
+                    try {
+                        if (AppGraph.isInitialized() && AppGraph.repository.dashboard.value.protectionEnabled) {
+                            ListenerConnection.reconnectIfNeeded(applicationContext)
+                            // Android 14 起用户可划掉前台服务通知（部分厂商 ROM 亦如此）。
+                            // 服务仍在运行时周期性重新发布常驻通知，避免通知永久消失。
+                            repostNotification(AppGraph.repository.dashboard.value)
+                        }
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "监听连接自愈检查失败: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                }
+            }
+        }
         return START_STICKY
     }
 
@@ -155,6 +184,8 @@ class GuardService : Service() {
         observeJob = null
         updateTickJob?.cancel()
         updateTickJob = null
+        listenerHealthJob?.cancel()
+        listenerHealthJob = null
         lastStatusText = null
         scope.cancel()
         try {
@@ -206,6 +237,17 @@ class GuardService : Service() {
             lastStatusText = status
         } catch (t: Throwable) {
             Log.w(TAG, "刷新常驻通知失败: ${t.message}")
+        }
+    }
+
+    /** 不受状态文案去重影响，强制重发常驻通知（用户划掉通知后恢复显示）。 */
+    private fun repostNotification(state: DashboardState) {
+        try {
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.notify(NOTIFICATION_ID, buildNotification(state))
+            lastStatusText = guardStatusLine(state)
+        } catch (t: Throwable) {
+            Log.w(TAG, "重发常驻通知失败: ${t.message}")
         }
     }
 

@@ -372,12 +372,12 @@ private fun ConditionsCard(
         }
         val listenerDesc = when {
             dashboard.listenerConnected -> "通知使用权已生效，ADeona 正在监听通知。"
-            dashboard.listenerEnabled -> "通知使用权已开启，但监听服务尚未连接。可稍候刷新，或到系统设置中重新开关一次。"
+            dashboard.listenerEnabled -> "通知使用权已开启。应用会自动请求系统重新连接监听服务；若仍显示断开，请到系统设置中关闭再开启一次通知使用权。"
             else -> "需要授予「通知使用权」。可在系统设置中开启，或使用下方「一键修复」通过 Shizuku 自动开启。"
         }
         val listenerActionLabel = when {
             dashboard.listenerConnected -> "通知设置"
-            dashboard.listenerEnabled -> "刷新状态"
+            dashboard.listenerEnabled -> "重新连接"
             else -> "去授权"
         }
         val listenerAction: () -> Unit = if (dashboard.listenerEnabled && !dashboard.listenerConnected) onRefresh else onOpenNotificationSettings
