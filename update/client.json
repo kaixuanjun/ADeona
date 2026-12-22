@@ -1,9 +1,9 @@
 {
-  "versionCode": 5,
-  "versionName": "1.2.1",
-  "apkUrl": "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.2.1/ADeona-v1.2.1.apk",
-  "sha256": "81ec450dfc81ebe2de5ff29439dd03db463f511a19f0aaa9a6239dc62c10064e",
-  "sizeBytes": 63848033,
-  "notes": "ADeona v1.2.1",
-  "publishedAt": "2026-12-22T07:58:13Z"
+  "versionCode": 6,
+  "versionName": "1.3.0",
+  "apkUrl": "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.3.0/ADeona-v1.3.0.apk",
+  "sha256": "9bca9f02a6c4eca358f8d1aca9f40240000df7031fe2af86bab9a497a7d442e5",
+  "sizeBytes": 63848429,
+  "notes": "ADeona v1.3.0",
+  "publishedAt": "2026-12-22T13:47:16Z"
 }
