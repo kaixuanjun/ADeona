@@ -190,8 +190,28 @@ def decrypt_envelope_obj(env: object, key: bytes) -> tuple[dict | None, str]:
     return {"envelope": env, "doc": doc, "uploader": uploader, "lines": lines}, "ok"
 
 
+CLASS_MISSED = "missed_ad"
+CLASS_FALSE_POSITIVE = "false_positive"
+CLASS_CORRECT = "correct_ad"
+CLASS_NAMES = (CLASS_MISSED, CLASS_FALSE_POSITIVE, CLASS_CORRECT)
+
+
+def classify_row(source: str, label: int) -> str:
+    if source == "missed_ad":
+        return CLASS_MISSED
+    return CLASS_CORRECT if label == 1 else CLASS_FALSE_POSITIVE
+
+
 def validate_feedback_line(obj: object) -> tuple[dict | None, str]:
-    """Validate one plaintext line (label=1, source=missed_ad only)."""
+    """Validate one plaintext line.
+
+    Three accepted classes (task-18):
+      * source="missed_ad", label=1  -> 漏拦 (model missed an ad)
+      * source="feedback", label=0   -> 误拦 (model blocked a normal message)
+      * source="feedback", label=1   -> 准确拦截 (user confirmed the block was right)
+    missed_ad with label=0 is inconsistent (the missed-ad list only contains ads the
+    model did not block) and is rejected.
+    """
     if not isinstance(obj, dict):
         return None, "not_object"
     text = obj.get("text")
@@ -202,11 +222,14 @@ def validate_feedback_line(obj: object) -> tuple[dict | None, str]:
         return None, "empty_text"
     if len(t) > MAX_TEXT_CHARS:
         return None, "text_too_long"
+    src = obj.get("source")
+    if src not in ("missed_ad", "feedback"):
+        return None, "source_invalid"
     label = obj.get("label")
-    if isinstance(label, bool) or not isinstance(label, int) or label != 1:
-        return None, "label_not_1"
-    if obj.get("source") != "missed_ad":
-        return None, "source_not_missed_ad"
+    if isinstance(label, bool) or not isinstance(label, int) or label not in (0, 1):
+        return None, "invalid_label"
+    if src == "missed_ad" and label != 1:
+        return None, "missed_ad_label_must_be_1"
     for key in ("app", "package", "model_version", "notification_id"):
         if key in obj and obj[key] is not None and not isinstance(obj[key], (str, int, float)):
             return None, f"invalid_type:{key}"
@@ -215,7 +238,8 @@ def validate_feedback_line(obj: object) -> tuple[dict | None, str]:
                 isinstance(obj[key], bool) or not isinstance(obj[key], (int, float, str))):
             return None, f"invalid_type:{key}"
     clean, truncated = truncate_units(t, MAX_UNITS)
-    row = {"text": clean, "label": 1, "source": "missed_ad", "_truncated": truncated}
+    row = {"text": clean, "label": label, "source": src,
+           "feedback_class": classify_row(src, label), "_truncated": truncated}
     for key in ("app", "package", "score", "timestamp", "model_version", "notification_id"):
         if key in obj and obj[key] is not None:
             row[key] = obj[key]
@@ -261,7 +285,8 @@ def _empty_stats(round_id: str, args) -> dict:
     return {
         "tool": "ml/consume_feedback.py",
         "protocol": "AES-256-GCM envelope {v:1,id,alg:'A256GCM',iv,data}; AAD 'adeona-feedback-v1'; "
-                    "plaintext schema 'adeona-feedback-v1' with uploader + lines[{text,label=1,source='missed_ad'}]",
+                    "plaintext schema 'adeona-feedback-v1' with uploader + lines[{text,label,source}] "
+                    "(missed_ad+1=漏拦, feedback+0=误拦, feedback+1=准确拦截)",
         "roundId": round_id,
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "minSamples": args.min_samples,
@@ -274,8 +299,10 @@ def _empty_stats(round_id: str, args) -> dict:
             "linesTotal": 0, "linesValid": 0, "linesInvalid": 0,
             "uniqueNormalized": 0, "duplicateRowsMerged": 0,
             "quarantinedExact": 0, "quarantinedSimilar": 0, "quarantinedTotal": 0,
-            "kept": 0,
+            "kept": 0, "labelConflictGroupsDropped": 0,
         },
+        "byClass": {"valid": {n: 0 for n in CLASS_NAMES}, "kept": {n: 0 for n in CLASS_NAMES}},
+        "keptByLabel": {"ad": 0, "normal": 0},
         "envelopes": [],
         "invalidLineReasons": {},
         "quarantine": {"exact": 0, "similar": 0, "byDataset": {}},
@@ -369,21 +396,39 @@ def run(args) -> int:
     stats["counts"]["linesInvalid"] = sum(line_reasons.values())
     stats["invalidLineReasons"] = dict(sorted(line_reasons.items()))
 
-    # ---- dedup by normalized (compact) text; within a round all labels are 1 ----
+    # ---- dedup by normalized (compact) text; conflicting labels are dropped ----
     by_key: dict[str, list[dict]] = defaultdict(list)
     for r in valid:
         by_key[compact(r["text"])].append(r)
     merged: list[dict] = []
     dup_merged = 0
+    conflict_groups = 0
+    conflict_rows: list[dict] = []
+    valid_by_class = Counter(r["feedback_class"] for r in valid)
     for k in sorted(by_key):
         group = by_key[k]
+        labels = {int(r["label"]) for r in group}
+        if len(labels) > 1:
+            conflict_groups += 1
+            conflict_rows.append({
+                "text": group[0]["text"],
+                "uploaders": sorted({r["_uploader"] for r in group}),
+                "labels": sorted(labels),
+                "sources": sorted({r["source"] for r in group}),
+                "count": len(group),
+                "reason": "label_conflict",
+            })
+            continue
         base = {kk: vv for kk, vv in group[0].items() if not kk.startswith("_")}
         base["_uploaders"] = sorted({r["_uploader"] for r in group})
         base["_key"] = k
         dup_merged += len(group) - 1
         merged.append(base)
-    stats["counts"]["uniqueNormalized"] = len(merged)
+    conflict_rows.sort(key=lambda r: compact(r["text"]))
+    stats["byClass"]["valid"] = {n: valid_by_class.get(n, 0) for n in CLASS_NAMES}
+    stats["counts"]["uniqueNormalized"] = len(by_key)
     stats["counts"]["duplicateRowsMerged"] = dup_merged
+    stats["counts"]["labelConflictGroupsDropped"] = conflict_groups
 
     # ---- leak scan: existing data + tests + holdout + previously processed rounds ----
     guards = guard_sets()
@@ -454,11 +499,21 @@ def run(args) -> int:
     for r in kept:
         r.pop("_uploaders", None)
 
+    kept_by_class = Counter(r.get("feedback_class", "") for r in kept)
+    stats["byClass"]["kept"] = {n: kept_by_class.get(n, 0) for n in CLASS_NAMES}
+    stats["keptByLabel"] = {
+        "ad": sum(1 for r in kept if int(r["label"]) == 1),
+        "normal": sum(1 for r in kept if int(r["label"]) == 0),
+    }
+    quarantine_rows = conflict_rows + quarantine_rows
     stats["counts"].update({
         "quarantinedExact": q_exact, "quarantinedSimilar": q_sim,
-        "quarantinedTotal": q_exact + q_sim, "kept": len(kept),
+        "quarantinedTotal": q_exact + q_sim, "labelConflictGroupsDropped": conflict_groups,
+        "quarantineRowsTotal": len(quarantine_rows), "kept": len(kept),
     })
-    stats["quarantine"] = {"exact": q_exact, "similar": q_sim, "byDataset": dict(sorted(by_ds.items()))}
+    stats["quarantine"] = {"exact": q_exact, "similar": q_sim,
+                           "labelConflictGroups": conflict_groups,
+                           "byDataset": dict(sorted(by_ds.items()))}
 
     # ---- uploader accounting (no text in report) ----
     named: list[dict] = []
@@ -481,7 +536,6 @@ def run(args) -> int:
     eligible = len(kept) >= args.min_samples
     stats["eligible"] = eligible
     stats["exitCode"] = EXIT_OK if eligible else EXIT_BELOW_THRESHOLD
-    stats["keptByLabel"] = {"ad": len(kept), "normal": 0}
     stats["privacy"] = ("uploader nicknames are kept only in this stats report; feedback_round.jsonl rows "
                         "contain no uploader field; no raw feedback text is written to the report")
     stats["elapsedSeconds"] = round(time.time() - t0, 2)
@@ -598,10 +652,21 @@ def self_test() -> int:
                             "label": 1, "source": "missed_ad", "app": "测试应用", "package": "com.example.adeona",
                             "score": 0.61, "timestamp": 1766332800000, "model_version": "5.0.0",
                             "notification_id": f"b-{i:02d}"})
+        # three feedback classes: missed_ad+1 (漏拦), feedback+0 (误拦), feedback+1 (准确拦截)
+        for t in ("【测试乙·误拦】今天下午三点组会，地点改到二楼会议室。",
+                  "【测试乙·误拦】快递放到门口鞋柜上了，回来记得拿。",
+                  "【测试乙·误拦】周末要不要一起去看电影？"):
+            lines_b.append({"text": t, "label": 0, "source": "feedback"})
+        for t in ("【测试乙·准确】直播间现在下单立减20，点链接领取优惠券。",
+                  "【测试乙·准确】新会员注册即送专属福利，数量有限先到先得。"):
+            lines_b.append({"text": t, "label": 1, "source": "feedback"})
         lines_b.append(dict(lines_b[0], notification_id="b-dup"))  # duplicate of line 0
         lines_b.append({"text": "", "label": 1, "source": "missed_ad"})          # invalid: empty
         lines_b.append({"text": "【测试乙】标签错了的句子", "label": 0, "source": "missed_ad"})  # invalid label
-        lines_b.append({"text": "【测试乙】来源错了的句子", "label": 1, "source": "feedback"})  # invalid source
+        lines_b.append({"text": "【测试乙】标签类型错误", "label": 2, "source": "feedback"})  # invalid label
+        conflict_text = "【测试乙·冲突】同一句既报漏拦又报误拦，看看怎么处理。"
+        lines_b.append({"text": conflict_text, "label": 1, "source": "missed_ad"})
+        lines_b.append({"text": conflict_text, "label": 0, "source": "feedback"})
         locked = json.loads((ML_DIR / "locked_eval" / "locked_cases.json").read_text(encoding="utf-8"))
         held = locked[0]
         lines_b.append({"text": held["text"], "label": 1, "source": "missed_ad"})  # exact overlap -> quarantine
@@ -628,18 +693,28 @@ def self_test() -> int:
         checks["B_kept_ge_20"] = kept_b >= 20 and len(fb) == kept_b
         checks["B_dedup_merged"] = sb["counts"]["duplicateRowsMerged"] == 2  # line0 dup + anonymous envelope repeat
         checks["B_invalid_lines_skipped"] = sb["invalidLineReasons"].get("empty_text") == 1 and \
-            sb["invalidLineReasons"].get("label_not_1") == 1 and sb["invalidLineReasons"].get("source_not_missed_ad") == 1
+            sb["invalidLineReasons"].get("missed_ad_label_must_be_1") == 1 and \
+            sb["invalidLineReasons"].get("invalid_label") == 1
+        checks["B_conflict_dropped"] = sb["counts"]["labelConflictGroupsDropped"] == 1 and \
+            any(q.get("reason") == "label_conflict" for q in qrows)
         checks["B_quarantine_exact_and_similar"] = sb["counts"]["quarantinedExact"] >= 1 and \
-            sb["counts"]["quarantinedSimilar"] >= 1 and len(qrows) == sb["counts"]["quarantinedTotal"]
+            sb["counts"]["quarantinedSimilar"] >= 1 and len(qrows) == sb["counts"]["quarantinedTotal"] + 1
         checks["B_bad_envelopes_counted"] = sb["counts"]["envelopesInvalid"] == 3  # tampered + schema + not json
         checks["B_uploader_metadata_not_in_training"] = all("uploader" not in r for r in fb) and \
             all("_uploaders" not in r for r in fb)
         checks["B_anonymous_stats"] = sb["anonymous"]["uploadedLines"] == 1 and sb["anonymous"]["envelopes"] == 1
-        checks["B_named_uploader_stats"] = any(u["uploader"] == "测试员B" and u["uploadedLines"] == len(lines_b) - 3
+        checks["B_named_uploader_stats"] = any(u["uploader"] == "测试员B" and u["uploadedLines"] == 32
                                                for u in sb["uploaders"])
-        checks["B_rows_are_missed_ad_label1"] = all(r["label"] == 1 and r["source"] == "missed_ad"
-                                                    and r["category"] == "feedback_round" and r["split"] == "train"
-                                                    and r["round"] == "selftest-round" for r in fb)
+        checks["B_rows_three_classes"] = (
+            all(r.get("source") in ("missed_ad", "feedback") for r in fb)
+            and all(r.get("feedback_class") in (CLASS_MISSED, CLASS_FALSE_POSITIVE, CLASS_CORRECT) for r in fb)
+            and all(r["category"] == FEEDBACK_ROW_CATEGORY and r["split"] == "train"
+                    and r["round"] == "selftest-round" for r in fb)
+            and {(r["source"], r["label"]) for r in fb}
+            == {("missed_ad", 1), ("feedback", 0), ("feedback", 1)})
+        checks["B_byclass_kept"] = (
+            sb["byClass"]["kept"] == {CLASS_MISSED: 22, CLASS_FALSE_POSITIVE: 3, CLASS_CORRECT: 2}
+            and sb["keptByLabel"] == {"ad": 24, "normal": 3})
         checks["B_len_le_160_units"] = all(len(r["text"]) <= 160 for r in fb)
         checks["B_moved_processed"] = (proc_b / "selftest-round" / "2026" / "20261222-000001-bbbbbb.json").exists() \
             and len(sb["moved"]["processed"]) == 2
@@ -657,11 +732,11 @@ def self_test() -> int:
         # reuse the processed audit envelopes from round B via copytree (decryptable with the same key)
         shutil.copytree(proc_b, proc_c)
         _write_envelope(inbox_c / "2026" / "20261222-000006-gggggg.json",
-                        make_envelope(key, "20261222-000006-gggggg", "测试员E", lines_b[:24]))
+                        make_envelope(key, "20261222-000006-gggggg", "测试员E", lines_b[:27]))
         rc_c, log_c = run_cli(inbox_c, proc_c, quar_c, out_c, stats_c)
         sc = json.loads(stats_c.read_text(encoding="utf-8"))
         checks["C_cross_round_all_quarantined"] = rc_c == 10 and sc["counts"]["kept"] == 0 and \
-            sc["counts"]["quarantinedTotal"] >= 22 and \
+            sc["counts"]["quarantinedTotal"] >= 27 and \
             sc["counts"]["quarantinedExact"] + sc["counts"]["quarantinedSimilar"] == sc["counts"]["uniqueNormalized"]
         checks["C_cross_round_inbox_untouched"] = (inbox_c / "2026" / "20261222-000006-gggggg.json").exists()
 

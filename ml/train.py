@@ -116,6 +116,10 @@ def main() -> None:
                     help="extra JSONL rows (e.g. ml/user_data/imported.jsonl) mixed into the train split")
     ap.add_argument("--extra-train-repeat", type=int, default=1,
                     help="repeat each accepted extra-train row this many times (feedback up-sampling)")
+    ap.add_argument("--extra-train-repeat-pos", type=int, default=0,
+                    help="repeat accepted extra-train label=1 rows this many times (0 = use --extra-train-repeat)")
+    ap.add_argument("--extra-train-repeat-neg", type=int, default=0,
+                    help="repeat accepted extra-train label=0 rows this many times (0 = use --extra-train-repeat)")
     ap.add_argument("--vocab", type=str, default="",
                     help="reuse a frozen vocab.json (e.g. baseline assets vocab) instead of rebuilding from train")
     ap.add_argument("--init-from-onnx", type=str, default="",
@@ -123,6 +127,10 @@ def main() -> None:
     args = ap.parse_args()
     if args.extra_train_repeat < 1:
         raise SystemExit("--extra-train-repeat must be >= 1")
+    if args.extra_train_repeat_pos < 0 or args.extra_train_repeat_neg < 0:
+        raise SystemExit("--extra-train-repeat-pos/neg must be >= 0")
+    repeat_pos = args.extra_train_repeat_pos if args.extra_train_repeat_pos > 0 else args.extra_train_repeat
+    repeat_neg = args.extra_train_repeat_neg if args.extra_train_repeat_neg > 0 else args.extra_train_repeat
     kernels = tuple(int(k) for k in args.kernels.split(",") if k.strip())
 
     data_dir = Path(args.data_dir)
@@ -136,29 +144,56 @@ def main() -> None:
 
     train_rows = read_jsonl(data_dir / "train.jsonl")
     val_rows = read_jsonl(data_dir / "val.jsonl")
-    extra_report = {"files": [], "added": 0, "repeat": max(1, int(args.extra_train_repeat))}
+    extra_report = {"files": [], "added": 0, "repeat": max(1, int(args.extra_train_repeat)),
+                    "repeatPos": repeat_pos, "repeatNeg": repeat_neg,
+                    "droppedGuardExact": 0, "droppedGuardSimilar": 0,
+                    "droppedTrainDuplicate": 0, "droppedTrainLabelConflict": 0,
+                    "invalidRows": 0, "bySourceLabel": {}}
     if args.extra_train:
+        from collections import Counter
         from generate_dataset import SIM_THRESHOLD, build_index, compact, max_similarity
+        from import_user_docs import reported_fp_guard_texts
         guard_texts = [compact(r["text"]) for r in val_rows]
-        for extra_path in (ML_DIR / "curated_test_cases.json", ML_DIR / "locked_eval" / "locked_cases.json"):
+        test_path = data_dir / "test.jsonl"
+        if test_path.exists():
+            guard_texts.extend(compact(r["text"]) for r in read_jsonl(test_path))
+        for extra_path in (ML_DIR / "curated_test_cases.json", ML_DIR / "test_cases.json",
+                           ML_DIR / "locked_eval" / "locked_cases.json"):
             if extra_path.exists():
                 guard_texts.extend(compact(r["text"]) for r in load_json(extra_path))
         holdout = ML_DIR / "public_corpora" / "processed" / "public_holdout.jsonl"
         if holdout.exists():
             guard_texts.extend(compact(r["text"]) for r in read_jsonl(holdout))
+        guard_texts.extend(reported_fp_guard_texts())
+        guard_texts = list(dict.fromkeys(guard_texts))
         grams, inv = build_index(guard_texts)
         guard_keys = set(guard_texts)
-        train_keys = {compact(r["text"]) for r in train_rows}
+        train_labels: dict[str, int] = {}
+        for r in train_rows:
+            k0 = compact(str(r.get("text", "")))
+            if k0 and k0 not in train_labels:
+                train_labels[k0] = int(r.get("label", 0))
+        total_by_sl: Counter = Counter()
         for p in args.extra_train:
             rows = read_jsonl(Path(p))
             added = 0
+            by_sl: Counter = Counter()
             for r in rows:
                 if r.get("label") not in (0, 1) or not str(r.get("text", "")).strip():
+                    extra_report["invalidRows"] += 1
                     continue
                 k = compact(str(r["text"]))
-                if k in guard_keys or k in train_keys:
+                if k in guard_keys:
+                    extra_report["droppedGuardExact"] += 1
+                    continue
+                if k in train_labels:
+                    if train_labels[k] != int(r["label"]):
+                        extra_report["droppedTrainLabelConflict"] += 1
+                    else:
+                        extra_report["droppedTrainDuplicate"] += 1
                     continue
                 if max_similarity(k, grams, inv) >= SIM_THRESHOLD:
+                    extra_report["droppedGuardSimilar"] += 1
                     continue
                 row = dict(r)
                 row["text"] = str(r["text"]).strip()
@@ -170,12 +205,20 @@ def main() -> None:
                 train_rows.append(row)
                 # feedback / user rows may be rare compared with 42k synthetic rows:
                 # optionally repeat them so each epoch actually sees them several times.
-                for _ in range(extra_report["repeat"] - 1):
+                # Repeat counts can be stratified by label (weight hard negatives or hard
+                # positives differently) via --extra-train-repeat-pos / -neg.
+                row_repeat = repeat_pos if row["label"] == 1 else repeat_neg
+                for _ in range(row_repeat - 1):
                     train_rows.append(dict(row))
-                train_keys.add(k)
+                train_labels[k] = row["label"]
                 added += 1
-            extra_report["files"].append({"path": str(p), "rows": len(rows), "added": added})
+                sl = f"{row.get('source', 'row')}:{row['label']}"
+                by_sl[sl] += 1
+                total_by_sl[sl] += 1
+            extra_report["files"].append({"path": str(p), "rows": len(rows), "added": added,
+                                          "bySourceLabel": dict(sorted(by_sl.items()))})
             extra_report["added"] += added
+        extra_report["bySourceLabel"] = dict(sorted(total_by_sl.items()))
         print(f"extra-train: {extra_report}")
     print(f"train={len(train_rows)} val={len(val_rows)}")
 
@@ -205,12 +248,13 @@ def main() -> None:
         origin = r.get("origin", "synthetic")
         if origin == "public":
             return 1.6 if int(r["label"]) == 1 else 0.55
-        if origin == "user":
-            return 1.6 if int(r["label"]) == 1 else 1.2
-        table = {
-            "hard_positive": 1.6, "hard_negative": 1.6, "english_ad": 1.25, "ad_sms": 1.0,
-            "ad_push": 1.0, "normal_chat": 1.1, "normal_work": 1.15, "english_normal": 1.0,
-        }
+        if origin in ("user", "user_feedback"):
+            return 1.6
+        for prefix, w in (("hard_positive", 1.6), ("hard_negative", 1.6),
+                          ("english_ad", 1.25), ("normal_chat", 1.1), ("normal_work", 1.15)):
+            if cat.startswith(prefix):
+                return w
+        table = {"ad_sms": 1.0, "ad_push": 1.0, "english_normal": 1.0}
         return table.get(cat, 1.0)
 
     class RowDataset(torch.utils.data.Dataset):

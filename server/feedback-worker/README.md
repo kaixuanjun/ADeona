@@ -1,6 +1,6 @@
 # ADeona feedback backend（Cloudflare Pages Functions）
 
-`POST /v1/feedback` 接收 App 经用户确认上传的「漏拦」JSONL 文档；服务端再次校验并白名单化字段，用 AES-256-GCM 加密为信封，写入 Cloudflare **KV**（`FEEDBACK_KV`，key 前缀 `inbox:`，90 天 TTL）。模型侧用独立 Bearer token 导出并确认删除。
+`POST /v1/feedback` 接收 App 经用户确认上传的**漏拦、误拦、准确拦截**三类已显式标记的 JSONL 文档；服务端再次校验并白名单化字段，用 AES-256-GCM 加密为信封，写入 Cloudflare **KV**（`FEEDBACK_KV`，key 前缀 `inbox:`，90 天 TTL）。模型侧用独立 Bearer token 导出并确认删除。
 
 本目录以 **Cloudflare Pages 高级模式（`_worker.js`）** 为部署目标；不需要 GitHub PAT，仓库里不存反馈信封，也不把用户明文写入 Worker 日志或 KV。GitHub Contents API 提交方案已退役。
 
@@ -25,7 +25,7 @@ node --test server/feedback-worker/test/*.mjs
 npm test
 ```
 
-测试覆盖：仅 `source=missed_ad && label=1`、非法/混合文档拒绝、uploader 规范化、AES-GCM 解密与篡改拒绝、信封字段、KV 存取、export 鉴权、ack 幂等、HTTP 路由、以及 build 产物可直接加载。测试用内存假 KV，不访问网络。
+测试覆盖：三类已标记行（`missed_ad/1`、`feedback/0`、`feedback/1`）及混合文档、非法 source/label 与非法混合文档拒绝、uploader 规范化、AES-GCM 解密与篡改拒绝、信封字段、KV 存取、export 鉴权、ack 幂等、HTTP 路由、以及 build 产物可直接加载。测试用内存假 KV，不访问网络。
 
 ```powershell
 cd server/feedback-worker
@@ -43,12 +43,16 @@ npm run build:pages      # 生成 dist/_worker.js、dist/_routes.json（dist/ �
   "uploader": "昵称或匿名",
   "clientVersion": "1.2.0",
   "modelVersion": "5.0.0",
-  "document": "{\"text\":\"...\",\"label\":1,\"source\":\"missed_ad\",...}\n"
+  "document": "{\"text\":\"...\",\"label\":1,\"source\":\"missed_ad\"}\n{\"text\":\"...\",\"label\":0,\"source\":\"feedback\"}\n{\"text\":\"...\",\"label\":1,\"source\":\"feedback\"}\n"
 }
 ```
 
 - 请求体与 `document` 均 ≤ 2 MiB（UTF-8 字节）；`document` 1–2000 条非空 JSONL；中间空行或坏 JSON 整包拒绝。
-- 每行仅允许 `source: "missed_ad"`、`label: 1`；`text` trim 后非空且 ≤ 4000 Unicode 码点。
+- 每行必须是以下三类之一，且 `label` 必须是整数（拒绝布尔、字符串、小数）：
+  - 漏拦：`source: "missed_ad"`, `label: 1`；
+  - 误拦：`source: "feedback"`, `label: 0`；
+  - 准确拦截：`source: "feedback"`, `label: 1`。
+- 未知 `source`、错误标签组合、空/超长 `text`（trim 后非空且 ≤ 4000 Unicode 码点）以及任意非法混合行整包拒绝。按 App 约定，只有用户显式标记的这三类样本才会进入 `document`。
 - 行内仅保留 `text`、`label`、`source`、`app`、`package`、`score`、`timestamp`、`model_version`、`notification_id`；未知字段丢弃。
 - `uploader`：trim、去控制字符/双向控制符，空白/空 => `"匿名"`，≤ 32 码点且按 Unicode 码点截断。
 - `clientVersion` / `modelVersion`：trim、去控制字符，≤ 64 码点；缺省为空串。
@@ -57,7 +61,7 @@ npm run build:pages      # 生成 dist/_worker.js、dist/_routes.json（dist/ �
 成功（200）：
 
 ```json
-{"ok":true,"id":"20261222-110000-ab12cd","accepted":2}
+{"ok":true,"id":"20261222-110000-ab12cd","accepted":3}
 ```
 
 错误（非 2xx，不包含用户文本、token 或密钥）：
@@ -89,7 +93,11 @@ npm run build:pages      # 生成 dist/_worker.js、dist/_routes.json（dist/ �
   "receivedAt": "2026-12-22T11:00:00.000Z",
   "lines": [
     {"text": "...", "label": 1, "source": "missed_ad", "app": "...", "package": "...",
-     "score": 0.42, "timestamp": 1790000000000, "model_version": "5.0.0", "notification_id": 7}
+     "score": 0.42, "timestamp": 1790000000000, "model_version": "5.0.0", "notification_id": 7},
+    {"text": "...", "label": 0, "source": "feedback", "app": "...", "package": "...",
+     "score": 0.42, "timestamp": 1790000000000, "model_version": "5.0.0", "notification_id": 8},
+    {"text": "...", "label": 1, "source": "feedback", "app": "...", "package": "...",
+     "score": 0.42, "timestamp": 1790000000000, "model_version": "5.0.0", "notification_id": 9}
   ]
 }
 ```

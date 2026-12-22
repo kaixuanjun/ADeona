@@ -5,7 +5,7 @@
 1. **反馈后端**：Android App → Cloudflare **Pages**（`_worker.js` 高级模式，校验 + AES-256-GCM）→ **Cloudflare KV**（`inbox:<id>` 加密信封，TTL 90 天）→ 模型侧用 Bearer token 拉取并确认删除。
 2. **客户端发布**：GitHub Actions 用固定 release keystore 构建 Release 签名 APK（本地脚本可构建 Debug 或接收已有 APK）→ GitHub Release（`client-v<version>`）→ 更新 `update/client.json`，App 由 jsDelivr 读取清单。
 
-当前状态：GitHub 公共仓库 `kaixuanjun/ADeona` 已上线；Cloudflare KV namespace 已创建并绑定为 `FEEDBACK_KV`（id `8e87289d4e6f4742a01198cbb7f39f4d`）；Pages 已部署到 `https://adeona-feedback.pages.dev`，维护者已实测 `POST /v1/feedback` 返回 200、Bearer `/v1/export` 可拉取并用 `FEEDBACK_AES_KEY` 解密，`POST /v1/ack` 后再次导出为 0 条。`update/config.json` 已填写 `https://adeona-feedback.pages.dev/v1/feedback`（由 lead 维护，不要覆盖）。GitHub Actions 所需的 `FEEDBACK_EXPORT_URL`、`FEEDBACK_EXPORT_TOKEN`、`FEEDBACK_AES_KEY` 已写入仓库 secrets；固定 release keystore 的四个签名 secret 也已配置。**客户端发布已跑通**：`release-client.yml` run `50976054481` 构建并发布 `client-v1.2.0`（`ADeona-v1.2.0.apk`，63,848,033 B，SHA-256 `46cf57f5bdb8023f6e723462bb52ab66e558fc4a92d2b43d2c1b0825e7a0bb62`），并自动提交 `update/client.json`（commit `f2573fd`）。首次手动重训 run `50974786184` 用于验证 KV 拉取链路：拉到 3 个加密信封、2 条有效 <20，按设计跳过重训且未 ack；尚未有通过门禁的新模型发布。
+当前状态：GitHub 公共仓库 `kaixuanjun/ADeona` 已上线；Cloudflare KV namespace 已创建并绑定为 `FEEDBACK_KV`（id `8e87289d4e6f4742a01198cbb7f39f4d`）；Pages 已部署到 `https://adeona-feedback.pages.dev`，后端已升级为三类训练记录校验（漏拦/误拦/准确，`POST /v1/feedback` → AES-256-GCM → KV，Bearer `/v1/export` 拉取，`POST /v1/ack` 确认），维护者与 QA 已实测上传、导出、解密与 ack。`update/config.json` 为 `https://adeona-feedback.pages.dev/v1/feedback`（由 lead 维护，不要覆盖）。GitHub Actions 所需的 `FEEDBACK_EXPORT_URL`、`FEEDBACK_EXPORT_TOKEN`、`FEEDBACK_AES_KEY` 已写入仓库 secrets；固定 release keystore 的四个签名 secret 也已配置。**客户端发布已跑通**：`release-client.yml` 已发布 `client-v1.2.0`（SHA-256 `46cf57f5…5e7a0bb62`）与 `client-v1.2.1`（`ADeona-v1.2.1.apk`，SHA-256 `81ec450dfc81ebe2de5ff29439dd03db463f511a19f0aaa9a6239dc62c10064e`）并自动提交 `update/client.json`。手动重训 run `50974786184` 验证了 KV 拉取链路（3 个加密信封、2 条有效 <20，跳过重训且未 ack）。**模型 v5.1.0（Pareto 候选 E）**：自动门禁 locked600 未通过，自动发布仍会拒绝；lead 于 2026-12-22 在 ADeona v1.3.0 中手动发布，三资产在 GitHub Release `model-v5.1.0`、`update/model.json` 已指向该版本，门禁与阈值未改动（权衡见 `docs/MODEL_CARD.md` §10）。ADeona v1.3.0 的客户端 Release 与 QA 验收结果以 `update/client.json`、`docs/QA_REPORT.md` §20 为准。
 
 ## 0. 文件与职责
 
@@ -28,9 +28,9 @@
 
 ### 1.1 上传
 
-- App 向 `feedbackEndpoint` 发送 JSON：`schema:"adeona-feedback-v1"`、`consent:true`、`uploader`、`clientVersion`、`modelVersion` 和 `document`（JSONL 文本）。
+- App 向 `feedbackEndpoint` 发送 JSON：`schema:"adeona-feedback-v1"`、`consent:true`、`uploader`、`clientVersion`、`modelVersion` 和 `document`（JSONL 文本，每行是一条用户显式标记的反馈）。
 - `POST /v1/feedback` 是公开接口，只校验结构，不代表用户身份认证。
-- 只接受每行 `source:"missed_ad"` 且 `label:1` 的 JSONL；任何一行非法或混合其它来源，整包 4xx，不写 KV。
+- 当前 App 只上传用户显式标记的三类样本：漏拦 `source:"missed_ad", label:1`；准确拦截 `source:"feedback", label:1`；误拦 `source:"feedback", label:0`。`source` 与 `label` 必须按这三类严格匹配；`label` 必须为 JSON 整数，布尔、字符串和小数均拒绝；未知 `source` 拒绝。任何一行非法（包括混合文档中的坏行）整包 4xx，不写 KV。
 - 限制：请求与 `document` 均 ≤ 2 MiB；1–2000 行；`text` 非空且 ≤4000 Unicode 码点（trim 后）；uploader trim 后为空 => `"匿名"`，去控制字符/双向控制符后 ≤32 码点；未知字段丢弃。
 - `uploader` 之外的元数据字段会重新规整；不会把 `consent` 或未知字段写入明文。
 
@@ -55,8 +55,8 @@
 
 1. **拉取并分流（不确认）**：`python ml/fetch_feedback.py --no-ack --limit 100 --keys-out ml/artifacts/fetched_keys.json --consumed-keys-out ml/artifacts/fetched_consumed_keys.json` 用 `FEEDBACK_EXPORT_TOKEN` 调 `GET /v1/export`，把 `inbox:<id>` 的加密信封写入 `feedback/inbox/<yyyy>/<id>.json`。仍需本轮成功才能确认的 keys（新写入或 inbox 已有同内容文件）写入 `fetched_keys.json`；ids 已存在于 `feedback/processed/**` 或 `feedback/quarantine/**` 的 keys 写入 `fetched_consumed_keys.json`，不写回 inbox。两个文件均为纯 JSON 数组。默认 `limit=100`，最大 500（Worker 上限）；无 cursor，积压超过本轮 limit 时需后续多轮成功 ack 后继续处理。
 2. **确认历史 keys**：`python ml/fetch_feedback.py --ack-only --keys-file ml/artifacts/fetched_consumed_keys.json` 在 consume 之前立即确认这些 keys。它们来自更早已成功 push 的轮次，仅因当时 ack 丢失而滞留 KV；提前确认可防止旧 key 占满导出上限、让新 key 永久饥饿。此步骤不确认 `fetched_keys.json` 中的新 keys。
-3. **消费**：`ml/consume_feedback.py` 用 `FEEDBACK_AES_KEY` 临时解密、校验 schema、去重、隔离坏信封；退出码 10（有效新样本 < `min_samples`）时原样保留 inbox 并优雅结束，不发布、不确认新 keys。
-4. **训练与发布**：通过门禁后创建 GitHub Release、更新训练资产/`update/model.json`/`THANKS.md`，提交 `[skip ci]` 并 push 到 `main`。
+3. **消费**：`ml/consume_feedback.py` 用 `FEEDBACK_AES_KEY` 临时解密、校验 schema、去重、隔离坏信封；task-18 起支持三类反馈行（漏拦 `missed_ad/label=1`、误拦 `feedback/label=0`、准确 `feedback/label=1`，同文本不同 label 整组丢弃隔离），统计含 `byClass`/`keptByLabel`；退出码 10（有效新样本 < `min_samples`）时原样保留 inbox 并优雅结束，不发布、不确认新 keys。
+4. **训练与发布**：`retrain_from_feedback.py` 做三类反馈 + `ml/data/hard_cases_*.jsonl` 难例的 warm-start 微调（阈值固定基线 0.75），写入 `metrics.json`/`gate_report.json`/`threshold_scan.json`/`reported_fp_report.json`；全部门禁通过后才创建 GitHub Release、更新训练资产/`update/model.json`/`THANKS.md`，提交 `[skip ci]` 并 push 到 `main`。locked600 门禁当前（v5.0.0 基线与 v5.1.0 最终候选 E）均未通过，因此自动流水线失败分支为开/更新 issue、不发布；v5.1.0 E 是 lead 在 v1.3.0 手动发布（`docs/MODEL_CARD.md` §10），未修改门禁或阈值，自动流水线仍不会放行未达标候选。
 5. **确认新 keys**：只有上述 push 成功之后才运行 `python ml/fetch_feedback.py --ack-only --keys-file ml/artifacts/fetched_keys.json`，只确认仍需本轮成功的 keys。`POST /v1/ack` 幂等；重复 ack 已删除 key 返回成功且 `deleted` 不包含它。
 
 失败语义：
@@ -220,13 +220,13 @@ curl -fsS "$WORKER_URL/health"
 
 ### 5.2 合成反馈上传
 
-下面会真的写入一条 KV 记录（合成内容）；验证后请按 5.3 ack 删除，避免混入训练：
+下面会真的写入一条 KV 记录（草稿包含三条合成行：漏拦、误拦、准确拦截各一条）；验证后请按 5.3 ack 删除，避免混入训练：
 
 ```bash
 curl -sS -X POST "$WORKER_URL/v1/feedback" \
   -H "Content-Type: application/json; charset=utf-8" \
-  --data-binary '{"schema":"adeona-feedback-v1","consent":true,"uploader":"smoke-test","clientVersion":"1.2.0","modelVersion":"5.0.0","document":"{\"text\":\"合成验证：限时促销\",\"label\":1,\"source\":\"missed_ad\",\"app\":\"Synthetic\",\"package\":\"com.example.synthetic\",\"score\":0.42,\"timestamp\":1790000000000,\"model_version\":\"5.0.0\",\"notification_id\":1}\n"}'
-# {"ok":true,"id":"...","accepted":1}
+  --data-binary '{"schema":"adeona-feedback-v1","consent":true,"uploader":"smoke-test","clientVersion":"1.2.0","modelVersion":"5.0.0","document":"{\"text\":\"合成验证：漏拦广告\",\"label\":1,\"source\":\"missed_ad\"}\n{\"text\":\"合成验证：误拦正常通知\",\"label\":0,\"source\":\"feedback\"}\n{\"text\":\"合成验证：准确拦截广告\",\"label\":1,\"source\":\"feedback\"}\n"}'
+# {"ok":true,"id":"...","accepted":3}
 ```
 
 ### 5.3 导出与确认
@@ -246,7 +246,7 @@ curl -fsS -X POST "$WORKER_URL/v1/ack" \
   --data-binary '{"keys":["inbox:<id>"]}'
 ```
 
-预期：`POST /v1/feedback` 对 `source != missed_ad`、`label != 1`、`consent != true`、混合文档返回 4xx 且 KV 不新增；缺/错 Bearer 的 export/ack 返回 401；`GET /health` 无 secrets 也能 200。
+预期：`POST /v1/feedback` 接受漏拦 `missed_ad/1`、准确 `feedback/1`、误拦 `feedback/0` 以及三者的混合文档；对未知 `source`、`missed_ad` 的 `label != 1`、`feedback` 的 `label` 非整数 `0/1`（如 `2`、`true`、`"0"`、`0.5`）、`consent != true`、任意混合坏行返回 4xx 且 KV 不新增；缺/错 Bearer 的 export/ack 返回 401；`GET /health` 无 secrets 也能 200。
 
 ## 6. 发布真实 feedbackEndpoint
 
@@ -356,7 +356,7 @@ git push origin main
 | --- | --- |
 | `/health` 200，但 POST 500 `server_misconfigured` | Pages 缺 `FEEDBACK_AES_KEY` 或 key 非 32 字节 base64，或 `FEEDBACK_KV` 绑定未生效。查 Pages 项目 secrets 与部署配置；重新部署 |
 | POST 500 `storage_error` | KV `put` 失败/绑定 id 错误/账户权限。查 Pages 绑定和 KV namespace id |
-| POST 400 `invalid_source`/`invalid_label`/`invalid_line_*` | 文档混入非 missed_ad、非 label=1、坏 JSON 或对象；只上传 App 导出的待上传 JSONL |
+| POST 400 `invalid_source`/`invalid_label`/`invalid_line_*` | 未知 `source`、`missed_ad` 的 `label != 1`、`feedback` 的 `label` 非整数 `0/1`（含布尔/字符串/小数）、坏 JSON 或对象；只上传 App 导出的显式标记行（漏拦 `missed_ad/1`、准确 `feedback/1`、误拦 `feedback/0`） |
 | POST 400 `text_too_long`/`too_many_lines`；413 | text >4000 码点、>2000 行、body/document >2 MiB；拆批 |
 | `/v1/export` 401 | 缺/错 `FEEDBACK_EXPORT_TOKEN`（模型侧 secret 名需对齐）；export/ack 均需 Bearer |
 | `/v1/ack` 400 | keys 必须严格 `{keys:[...]}`，`inbox:` 开头的合法 UTC id，最多 500；不要提交明文 key |

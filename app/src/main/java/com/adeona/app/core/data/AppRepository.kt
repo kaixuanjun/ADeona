@@ -74,7 +74,7 @@ class AppRepository(
     private val dashboardLock = Any()
     private val fallbackLock = Any()
 
-    /** 保护漏拦文档（文件 + 内存文本 + flow）与 [markMissed]/[exportMissedDocument]/[clearMissedDocument]。 */
+    /** 保护统一训练记录文档（文件 + 内存文本 + flow）与 [markMissed]/[submitFeedback]/[exportMissedDocument]/[clearMissedDocument]。 */
     private val missedLock = Any()
 
     @Volatile
@@ -104,7 +104,7 @@ class AppRepository(
     private val _passedNotifications = MutableStateFlow<List<PassedNotification>>(emptyList())
     val passedNotifications: StateFlow<List<PassedNotification>> = _passedNotifications.asStateFlow()
 
-    /** 漏拦待导出文档（`filesDir/missed_ads_pending.jsonl`）的条数与已标记 id。 */
+    /** 统一训练记录文档（`filesDir/missed_ads_pending.jsonl`）的条数与两组已标记 id（漏拦 / 反馈）。 */
     private val _missedDocument = MutableStateFlow(MissedDocumentState())
     val missedDocument: StateFlow<MissedDocumentState> = _missedDocument.asStateFlow()
 
@@ -263,24 +263,73 @@ class AppRepository(
         }
     }
 
-    fun submitFeedback(id: Long, label: FeedbackLabel) {
-        if (closed) return
+    /**
+     * 记录一条历史样本的反馈标签（准确 / 误拦 / 未标记）。
+     *
+     * - 更新 DB 中 history.feedback；
+     * - 同时维护统一训练记录文档（`filesDir/missed_ads_pending.jsonl`）：CORRECT/FALSE_POSITIVE 写入或替换
+     *   一条 `source="feedback"` 行（同 (source, id) 原地替换，重复标记/切换标签幂等），NONE 移除该 feedback 行；
+     *   只影响 feedback 行，不触碰同 id 的 `missed_ad` 漏拦行；
+     * - 文档写盘成功后才更新 DB 与状态流；文档写入失败或 DB 更新失败返回 false，保持文档与 DB 原状；
+     * - 未知 id / 已关闭返回 false。阻塞式小 IO + DB，请勿在主线程调用。
+     */
+    fun submitFeedback(id: Long, label: FeedbackLabel): Boolean {
+        if (closed) return false
         try {
-            synchronized(dbLock) {
-                if (closed) return
-                val db = writableDbLocked()
-                db.update(
-                    TABLE_HISTORY,
-                    ContentValues().apply { put(COL_FEEDBACK, label.name) },
-                    "$COL_ID = ?",
-                    arrayOf(id.toString())
-                )
-                _history.value = queryHistoryLocked(db)
-                _stats.value = queryStatsLocked(db)
+            synchronized(missedLock) {
+                if (closed) return false
+                synchronized(dbLock) {
+                    if (closed) return false
+                    val db = writableDbLocked()
+                    val item = queryHistoryByIdLocked(db, id) ?: return false
+                    val before = missedDocText
+                    val after = try {
+                        when (label) {
+                            FeedbackLabel.NONE -> MissedAdDocument.remove(before, MissedAdDocument.FEEDBACK_SOURCE, id)
+                            else -> MissedAdDocument.upsert(before, item, label)
+                        }
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "生成反馈文档失败: ${t.javaClass.simpleName}: ${t.message}")
+                        return false
+                    }
+                    if (after != before && !writeMissedDocumentLocked(after)) return false
+                    val updated = try {
+                        db.beginTransaction()
+                        try {
+                            db.update(
+                                TABLE_HISTORY,
+                                ContentValues().apply { put(COL_FEEDBACK, label.name) },
+                                "$COL_ID = ?",
+                                arrayOf(id.toString())
+                            )
+                            db.setTransactionSuccessful()
+                        } finally {
+                            db.endTransaction()
+                        }
+                        true
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "更新反馈失败: ${t.javaClass.simpleName}: ${t.message}")
+                        false
+                    }
+                    if (!updated) {
+                        if (after != before && !writeMissedDocumentLocked(before)) {
+                            Log.w(TAG, "反馈更新失败且训练记录文档回滚失败")
+                        }
+                        return false
+                    }
+                    if (after != before) {
+                        missedDocText = after
+                        _missedDocument.value = MissedAdDocument.state(after)
+                    }
+                    _history.value = queryHistoryLocked(db)
+                    _stats.value = queryStatsLocked(db)
+                }
             }
             rebuildDashboard()
+            return true
         } catch (t: Throwable) {
             Log.w(TAG, "提交反馈失败: ${t.javaClass.simpleName}: ${t.message}")
+            return false
         }
     }
 
@@ -353,7 +402,7 @@ class AppRepository(
         }
     }
 
-    // --- 未拦截列表 / 漏拦文档 ------------------------------------------------
+    // --- 未拦截列表 / 训练记录文档 --------------------------------------------
 
     /**
      * 标记/取消标记一条 AI 放行的通知为“漏拦”。
@@ -384,13 +433,16 @@ class AppRepository(
     }
 
     /**
-     * 导出漏拦文档到 [uri]（`contentResolver.openOutputStream(uri, "wt")` 写出 UTF-8 JSONL）。
-     * 成功返回导出的有效行数（0 表示文档为空、未写文件），随后清空原文档与 [missedDocument]；
-     * 清空文件失败时仍重置内存状态避免重复导出，仅记录日志。
-     * 打开/写入失败时保留文档与状态，异常（IOException/SecurityException 等）原样抛给调用方。
+     * 导出统一训练记录文档（漏拦 + 准确/误拦反馈行）到 [uri]（`contentResolver.openOutputStream(uri, "wt")`
+     * 写出 UTF-8 JSONL）。
+     * 成功返回导出的有效行数（0 表示文档为空、未写文件），随后进入“新一轮”：
+     * 清空原文档与 [missedDocument]，并把 DB 中所有非 NONE 的历史反馈标签重置为 NONE（刷新 history/stats 流）；
+     * 清空文件/重置 DB 失败时仍重置内存文档状态避免重复导出，仅记录日志。
+     * 打开/写入失败时保留文档、DB 与状态，异常（IOException/SecurityException 等）原样抛给调用方。
      * 阻塞式 IO，请勿在主线程调用（UI 侧应放 Dispatchers.IO 并 try/catch）。
      */
     fun exportMissedDocument(uri: Uri): Int {
+        var exportedCount = 0
         synchronized(missedLock) {
             check(!closed) { "AppRepository 已关闭" }
             val content = missedDocText
@@ -402,31 +454,47 @@ class AppRepository(
                 stream.write(content.toByteArray(Charsets.UTF_8))
                 stream.flush()
             }
+            // 导出成功 = 新一轮：DB 反馈标签重置为 NONE，避免旧标记再次进入文档/迁移
+            if (!resetAllFeedbackForNewRoundLocked()) {
+                Log.w(TAG, "训练记录文档已导出，但重置历史反馈标签失败")
+            }
             if (!writeMissedDocumentLocked("")) {
-                Log.w(TAG, "漏拦文档已导出但原文件清空失败，已重置状态避免重复导出")
+                Log.w(TAG, "训练记录文档已导出但原文件清空失败，已重置状态避免重复导出")
             }
             missedDocText = ""
             _missedDocument.value = MissedDocumentState()
-            return exported
+            exportedCount = exported
         }
+        rebuildDashboard()
+        return exportedCount
     }
 
     /**
-     * 清空漏拦文档与已标记 id（内部/测试用）。文件清空成功返回 true 并重置 [missedDocument]；
-     * 文件清空失败返回 false 且状态保持不变。
+     * 清空统一训练记录文档（内部/测试用），同时把 DB 中所有非 NONE 的历史反馈标签重置为 NONE（新一轮）。
+     * 文件清空且 DB 重置都成功返回 true，重置 [missedDocument] 并刷新 history/stats 流；
+     * DB 重置失败时尽力把原文档写回并返回 false（文档/内存状态保持不变）。
      */
     fun clearMissedDocument(): Boolean {
         if (closed) return false
-        synchronized(missedLock) {
+        val cleared = synchronized(missedLock) {
             if (closed) return false
+            val before = missedDocText
             if (!writeMissedDocumentLocked("")) return false
+            if (!resetAllFeedbackForNewRoundLocked()) {
+                if (before.isNotEmpty() && !writeMissedDocumentLocked(before)) {
+                    Log.w(TAG, "清空训练记录失败且原文档回滚失败")
+                }
+                return false
+            }
             missedDocText = ""
             _missedDocument.value = MissedDocumentState()
-            return true
+            true
         }
+        if (cleared) rebuildDashboard()
+        return cleared
     }
 
-    /** 当前待导出的漏拦文档原文（JSONL；空文档为 ""）。 */
+    /** 当前待导出的统一训练记录文档原文（JSONL；空文档为 ""）。 */
     fun missedDocumentJsonl(): String = synchronized(missedLock) { missedDocText }
 
     fun refreshSystemStatus() {
@@ -492,13 +560,81 @@ class AppRepository(
                 _stats.value = queryStatsLocked(db)
                 _passedNotifications.value = queryPassedLocked(db)
             }
+            // DB 已可用：把 DB 里已标记的反馈迁移进统一训练记录文档（失败不影响启动）
+            migrateMarkedFeedback()
             rebuildDashboard()
         } catch (t: Throwable) {
             Log.w(TAG, "加载历史数据失败: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
-    // --- 漏拦文档（纯文件，不依赖 DB） ----------------------------------------
+    /**
+     * 迁移旧反馈：DB 中已标记 CORRECT/FALSE_POSITIVE、但统一训练记录文档里还没有对应
+     * `feedback` 行的历史样本，补写进文档（已有 feedback 行不覆盖；文档中缺 DB 行的旧记录保留）。
+     * 写盘成功才更新内存文档/状态；失败保留原文档，下次启动重试。
+     * 锁顺序：missedLock → dbLock（与 submitFeedback/export/clear 一致）。
+     */
+    private fun migrateMarkedFeedback() {
+        try {
+            synchronized(missedLock) {
+                if (closed) return
+                val before = missedDocText
+                val existing = MissedAdDocument.keys(before)
+                var after = before
+                synchronized(dbLock) {
+                    if (closed) return
+                    val db = writableDbLocked()
+                    for (item in queryMarkedFeedbackLocked(db)) {
+                        val key = MissedAdDocument.Key(MissedAdDocument.FEEDBACK_SOURCE, item.id)
+                        if (key in existing) continue
+                        after = MissedAdDocument.upsert(after, item, item.feedback)
+                    }
+                }
+                if (after != before) {
+                    if (writeMissedDocumentLocked(after)) {
+                        missedDocText = after
+                        _missedDocument.value = MissedAdDocument.state(after)
+                    } else {
+                        Log.w(TAG, "反馈迁移写入训练记录文档失败，保留原文档待下次重试")
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "迁移已标记反馈到训练记录文档失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /**
+     * 新一轮反馈：把 DB 中所有已标记（CORRECT/FALSE_POSITIVE）的历史反馈重置为 NONE，
+     * 并刷新 history/stats 流。调用方需持有 [missedLock]；内部取 [dbLock]。
+     * 失败返回 false（事务回滚，状态流保持不变）。
+     */
+    private fun resetAllFeedbackForNewRoundLocked(): Boolean {
+        return try {
+            synchronized(dbLock) {
+                if (closed) return false
+                val db = writableDbLocked()
+                db.beginTransaction()
+                try {
+                    db.execSQL(
+                        "UPDATE $TABLE_HISTORY SET $COL_FEEDBACK = ? WHERE $COL_FEEDBACK != ?",
+                        arrayOf<Any>(FeedbackLabel.NONE.name, FeedbackLabel.NONE.name)
+                    )
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+                _history.value = queryHistoryLocked(db)
+                _stats.value = queryStatsLocked(db)
+                true
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "重置历史反馈标签失败: ${t.javaClass.simpleName}: ${t.message}")
+            false
+        }
+    }
+
+    // --- 训练记录文档（纯文件，不依赖 DB） ------------------------------------
 
     private fun restoreMissedDocument() {
         synchronized(missedLock) {
@@ -615,6 +751,32 @@ class AppRepository(
             "SELECT $COL_ID, $COL_PACKAGE, $COL_APP_LABEL, $COL_TITLE, $COL_TEXT, $COL_PROB, " +
                 "$COL_ACTION, $COL_REASON, $COL_TIMESTAMP, $COL_FEEDBACK, $COL_MODEL_VERSION " +
                 "FROM $TABLE_HISTORY ORDER BY $COL_TIMESTAMP DESC, $COL_ID DESC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) out.add(readHistoryItem(c))
+        }
+        return out
+    }
+
+    private fun queryHistoryByIdLocked(db: SQLiteDatabase, id: Long): HistoryItem? {
+        db.rawQuery(
+            "SELECT $COL_ID, $COL_PACKAGE, $COL_APP_LABEL, $COL_TITLE, $COL_TEXT, $COL_PROB, " +
+                "$COL_ACTION, $COL_REASON, $COL_TIMESTAMP, $COL_FEEDBACK, $COL_MODEL_VERSION " +
+                "FROM $TABLE_HISTORY WHERE $COL_ID = ?",
+            arrayOf(id.toString())
+        ).use { c ->
+            return if (c.moveToFirst()) readHistoryItem(c) else null
+        }
+    }
+
+    /** DB 中所有已标记反馈（CORRECT/FALSE_POSITIVE）的历史样本，按时间正序（用于迁移进文档）。 */
+    private fun queryMarkedFeedbackLocked(db: SQLiteDatabase): List<HistoryItem> {
+        val out = ArrayList<HistoryItem>()
+        db.rawQuery(
+            "SELECT $COL_ID, $COL_PACKAGE, $COL_APP_LABEL, $COL_TITLE, $COL_TEXT, $COL_PROB, " +
+                "$COL_ACTION, $COL_REASON, $COL_TIMESTAMP, $COL_FEEDBACK, $COL_MODEL_VERSION " +
+                "FROM $TABLE_HISTORY WHERE $COL_FEEDBACK IN ('CORRECT','FALSE_POSITIVE') " +
+                "ORDER BY $COL_TIMESTAMP ASC, $COL_ID ASC",
             null
         ).use { c ->
             while (c.moveToNext()) out.add(readHistoryItem(c))

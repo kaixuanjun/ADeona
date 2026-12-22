@@ -1,6 +1,6 @@
 {
   "name": "AdeonaTinyCNN",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "maxLength": 160,
   "vocabSize": 1319,
   "embeddingDim": 128,
@@ -13,17 +13,17 @@
     "normal",
     "ad"
   ],
-  "modelSha256": "e0e48fdfdf0b040dea922cd5120a6f2efc382a1d7ea36651030bd7f847f87cee",
+  "modelSha256": "c5d6b2d36bf1ddde0b8eac2c4963530b91b4d892b129a4934cbb6243dc5044b8",
   "sizeBytes": 2160544,
   "metrics": {
-    "accuracy": 0.970909,
-    "precision": 0.981651,
-    "recall": 0.946903,
-    "f1": 0.963964,
-    "macroF1": 0.969787,
+    "accuracy": 0.974545,
+    "precision": 0.981818,
+    "recall": 0.955752,
+    "f1": 0.96861,
+    "macroF1": 0.973602,
     "falsePositiveRate": 0.012346,
-    "falseNegativeRate": 0.053097,
-    "auc": 0.995029,
+    "falseNegativeRate": 0.044248,
+    "auc": 0.996613,
     "threshold": 0.75,
     "testSamples": 275
   }

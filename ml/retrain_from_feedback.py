@@ -12,11 +12,17 @@ Baseline: app/src/main/assets/ai/{ad_classifier.onnx, vocab.json, model_meta.jso
 
 Pipeline (all writes go to --out-dir / --work-dir, never to app assets):
   1. train.py  (frozen vocab + warm-start ONNX + extra feedback rows)
+     * feedback rows: three classes — missed_ad+1 (漏拦), feedback+0 (误拦), feedback+1 (准确拦截);
+       both labels are trained (label 0 and label 1).
+     * extra hard-case rows (--extra-train, plus ml/data/hard_cases_*.jsonl when present) are
+       screened by train.py against val/test/curated/locked/public holdout + reported-FP
+       guards before they can enter training.
   2. export_onnx.py --asset-format fp32  -> FP32 ONNX only (no ConvInteger/MatMulInteger;
      Android onnxruntime 1.18 cannot run the quantized graph)
   3. evaluate the exported candidate ONNX batch=1 (ORT CPU, softmax(logits)[1]) at the
      unchanged threshold from the baseline meta (0.75), produce model_meta.json
-     (version = baseline patch+1), metrics.json and gate_report.json.
+     (version = baseline patch+1), metrics.json, threshold_scan.json (informational only),
+     reported_fp_report.json and gate_report.json.
   4. Gates (must ALL pass, else exit code 3 and nothing may be published):
        old275  (original 269 rows AND curated275): recall >= 0.90, FPR <= 0.02, AUC >= 0.99
        locked600:                                   recall >= 0.85, FPR <= 0.03, AUC >= 0.99
@@ -24,6 +30,9 @@ Pipeline (all writes go to --out-dir / --work-dir, never to app assets):
        generatedTest (data-dir/test.jsonl, 4000):   recall >= 0.90, FPR <= 0.03, AUC >= 0.99
        interface: input_ids int64 [1,160] -> logits float [1,2], opset <= 17, FP32 only,
                   assets total <= 4 MB.
+     The decision threshold is never fitted on locked/holdout/curated/reported-FP sets; the
+     threshold scan is written for evidence only and the release threshold stays at the
+     baseline meta value.
 Exit codes: 0 pass (or --allow-gate-failure smoke), 2 config error, 3 gate failure.
 
 This script never touches app/src/main/assets/ai; prepare_release.py does the copy
@@ -32,6 +41,7 @@ only after the gate report says pass.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import re
 import shutil
@@ -50,6 +60,7 @@ from evaluate_v5 import (
     LOCKED_PATH, PUBLIC_DIR, Scorer, compact_metrics, errors_of, group_metrics,
     infer_arch_from_onnx, is_english, sha256_file, summarize,
 )
+from import_user_docs import feedback_class_of
 
 MODEL_FILE = "ad_classifier.onnx"
 VOCAB_FILE = "vocab.json"
@@ -136,6 +147,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Retrain candidate from accepted feedback and run release gates")
     ap.add_argument("--baseline-dir", type=str, default=str(ASSETS_AI_DIR))
     ap.add_argument("--feedback", type=str, default=str(ML_DIR / "data" / "feedback_round.jsonl"))
+    ap.add_argument("--extra-train", type=str, action="append", default=[],
+                    help="extra training JSONL files (e.g. ml/data/hard_cases_20261222.jsonl); repeatable. "
+                         "ml/data/hard_cases_*.jsonl present on disk are always included.")
+    ap.add_argument("--reported-fp", type=str, default="",
+                    help="reported-FP regression JSONL (default: newest ml/locked_eval/reported_fp_*.jsonl)")
     ap.add_argument("--data-dir", type=str, default=str(ML_DIR / "data_v5_nodebias"))
     ap.add_argument("--out-dir", type=str, default=str(ARTIFACTS_DIR / "release_candidate"))
     ap.add_argument("--work-dir", type=str, default=str(ARTIFACTS_DIR / "release_work"))
@@ -151,6 +167,10 @@ def main() -> int:
     ap.add_argument("--token-dropout", type=float, default=0.25)
     ap.add_argument("--patience", type=int, default=2)
     ap.add_argument("--extra-train-repeat", type=int, default=10)
+    ap.add_argument("--extra-train-repeat-pos", type=int, default=0,
+                    help="repeat accepted extra-train label=1 rows this many times (0 = use --extra-train-repeat)")
+    ap.add_argument("--extra-train-repeat-neg", type=int, default=0,
+                    help="repeat accepted extra-train label=0 rows this many times (0 = use --extra-train-repeat)")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--seed", type=int, default=20241221)
     ap.add_argument("--from-scratch", action="store_true",
@@ -213,13 +233,58 @@ def main() -> int:
 
     feedback_rows = read_jsonl(feedback_path)
     feedback_valid = 0
+    feedback_label1 = 0
+    feedback_label0 = 0
+    feedback_by_class: Counter = Counter()
+    feedback_by_source_label: Counter = Counter()
     for r in feedback_rows:
-        if isinstance(r, dict) and int(r.get("label", -1)) == 1 and str(r.get("text", "")).strip():
-            feedback_valid += 1
+        if not isinstance(r, dict) or not str(r.get("text", "")).strip():
+            continue
+        try:
+            lab = int(r.get("label", -1))
+        except (TypeError, ValueError):
+            continue
+        if lab not in (0, 1):
+            continue
+        feedback_valid += 1
+        if lab == 1:
+            feedback_label1 += 1
+        else:
+            feedback_label0 += 1
+        src = str(r.get("source", ""))
+        feedback_by_class[feedback_class_of(src, lab)] += 1
+        feedback_by_source_label[f"{src or 'row'}:{lab}"] += 1
     if feedback_valid == 0:
-        print(f"[retrain] feedback file has no usable label=1 rows: {feedback_path}", file=sys.stderr)
+        print(f"[retrain] feedback file has no usable label 0/1 rows: {feedback_path}", file=sys.stderr)
         return EXIT_CONFIG
-    print(f"[retrain] feedback rows={len(feedback_rows)} usable={feedback_valid}")
+    print(f"[retrain] feedback rows={len(feedback_rows)} usable={feedback_valid} "
+          f"(label1={feedback_label1}, label0={feedback_label0}) byClass={dict(feedback_by_class)}")
+
+    # extra train files: explicit --extra-train + hard-case files present on disk
+    extra_train_paths: list[Path] = []
+    seen_extra: set[Path] = set()
+    for p in args.extra_train:
+        pp = Path(p)
+        if pp.resolve() not in seen_extra:
+            seen_extra.add(pp.resolve())
+            extra_train_paths.append(pp)
+    for pp in sorted((ML_DIR / "data").glob("hard_cases_*.jsonl")):
+        if pp.resolve() not in seen_extra:
+            seen_extra.add(pp.resolve())
+            extra_train_paths.append(pp)
+    for pp in extra_train_paths:
+        if not pp.exists():
+            print(f"[retrain] missing --extra-train file: {pp}", file=sys.stderr)
+            return EXIT_CONFIG
+
+    # reported-FP regression set (trainable originals + eval-only variants)
+    if args.reported_fp:
+        reported_path = Path(args.reported_fp)
+        reported_rows = read_jsonl(reported_path) if reported_path.exists() else []
+    else:
+        cands = sorted((ML_DIR / "locked_eval").glob("reported_fp_*.jsonl"))
+        reported_path = cands[-1] if cands else None
+        reported_rows = read_jsonl(reported_path) if reported_path else []
 
     # clean previous candidate artifacts in out/work dirs (they are scratch dirs, not app assets)
     for d in (out_dir, work_dir):
@@ -239,7 +304,11 @@ def main() -> int:
         "--embed-dim", str(embed_dim), "--channels", str(channels), "--kernels", kernels_str,
         "--patience", str(args.patience),
         "--extra-train", str(feedback_path), "--extra-train-repeat", str(args.extra_train_repeat),
+        "--extra-train-repeat-pos", str(args.extra_train_repeat_pos),
+        "--extra-train-repeat-neg", str(args.extra_train_repeat_neg),
     ]
+    for pp in extra_train_paths:
+        train_cmd += ["--extra-train", str(pp)]
     if args.rebuild_vocab:
         train_cmd += ["--max-vocab", str(len(baseline_vocab.get("tokens", [])))]
     else:
@@ -282,8 +351,9 @@ def main() -> int:
     print(f"[retrain] interface check: pass={interface['pass']} input={interface['input']} "
           f"output={interface['output']} opset={interface['opset']} quantOps={interface['quantOpsFound']}")
 
-    # ---- 3) evaluate the exported candidate ONNX batch=1 ---------------------------
+    # ---- 3) evaluate the exported candidate and the released baseline ONNX (batch=1) --
     scorer = Scorer(onnx_path, vocab)
+    base_scorer = Scorer(baseline_dir / MODEL_FILE, baseline_vocab)
     curated = limit_rows(load_json(ML_DIR / "test_cases.json"), args.eval_limit)
     old269 = limit_rows(load_json(ML_DIR / "test_cases.json")[:269], args.eval_limit)
     locked = limit_rows(load_json(LOCKED_PATH), args.eval_limit)
@@ -296,29 +366,43 @@ def main() -> int:
         "curated275": curated, "old269": old269, "locked600": locked,
         "publicHoldoutEnglish": holdout_en, "generatedTest": gen_test, "val": val_rows,
     }
+    if reported_rows:
+        sets["reportedFp"] = limit_rows(reported_rows, args.eval_limit)
+    extra_eval_rows: list[dict] = []
+    for pp in extra_train_paths:
+        extra_eval_rows.extend(read_jsonl(pp))
+    if extra_eval_rows:
+        sets["extraTrainRows"] = limit_rows(extra_eval_rows, args.eval_limit)
     print(f"[retrain] scoring {', '.join(f'{k}={len(v)}' for k, v in sets.items())} (batch=1, ORT CPU) ...", flush=True)
     probs = {name: scorer.score_rows(rows) for name, rows in sets.items()}
+    base_probs = {name: base_scorer.score_rows(rows) for name, rows in sets.items()}
     metrics = {name: summarize(rows, probs[name], threshold) for name, rows in sets.items()}
+    base_metrics = {name: summarize(rows, base_probs[name], threshold) for name, rows in sets.items()}
+
+    def gate_check(src_metrics: dict) -> dict:
+        gates: dict = {}
+        for gate_name, spec in GATES.items():
+            per_ds = {}
+            for ds in spec["datasets"]:
+                m = src_metrics[ds]
+                per_ds[ds] = {
+                    "samples": m["samples"],
+                    "recall": round(m["recall"], 6), "fpr": round(m["fpr"], 6), "auc": round(m["auc"], 6),
+                    "recallPass": m["recall"] >= spec["recallMin"],
+                    "fprPass": m["fpr"] <= spec["fprMax"],
+                    "aucPass": m["auc"] >= spec["aucMin"],
+                    "pass": (m["recall"] >= spec["recallMin"] and m["fpr"] <= spec["fprMax"]
+                             and m["auc"] >= spec["aucMin"]),
+                }
+            gates[gate_name] = {
+                "recallMin": spec["recallMin"], "fprMax": spec["fprMax"], "aucMin": spec["aucMin"],
+                "datasets": per_ds, "pass": all(v["pass"] for v in per_ds.values()),
+            }
+        return gates
 
     # ---- 4) gates -----------------------------------------------------------------
-    gate_report: dict = {"threshold": threshold, "gates": {}, "smokeSubset": args.eval_limit > 0}
-    for gate_name, spec in GATES.items():
-        per_ds = {}
-        for ds in spec["datasets"]:
-            m = metrics[ds]
-            per_ds[ds] = {
-                "samples": m["samples"],
-                "recall": round(m["recall"], 6), "fpr": round(m["fpr"], 6), "auc": round(m["auc"], 6),
-                "recallPass": m["recall"] >= spec["recallMin"],
-                "fprPass": m["fpr"] <= spec["fprMax"],
-                "aucPass": m["auc"] >= spec["aucMin"],
-                "pass": (m["recall"] >= spec["recallMin"] and m["fpr"] <= spec["fprMax"]
-                         and m["auc"] >= spec["aucMin"]),
-            }
-        gate_report["gates"][gate_name] = {
-            "recallMin": spec["recallMin"], "fprMax": spec["fprMax"], "aucMin": spec["aucMin"],
-            "datasets": per_ds, "pass": all(v["pass"] for v in per_ds.values()),
-        }
+    gate_report: dict = {"threshold": threshold, "gates": gate_check(metrics),
+                         "smokeSubset": args.eval_limit > 0}
 
     # candidate meta (for the size budget and the asset SHA256)
     cur_m = metrics["curated275"]
@@ -369,6 +453,77 @@ def main() -> int:
         gate_report["failed"].append("assets")
     save_json(gate_report, out_dir / "gate_report.json")
 
+    # ---- threshold scan (informational only; never used to pick the release threshold) ----
+    thresholds = [round(0.40 + i * 0.01, 2) for i in range(56)]
+    scan: dict = {
+        "thresholdUsed": threshold,
+        "note": ("Informational only: the release threshold stays at the baseline meta value "
+                 f"({threshold}); thresholds are NOT fitted on locked600 / public holdout / curated275 / reported-FP."),
+        "thresholds": thresholds,
+        "byDataset": {},
+        "gatesByThreshold": [],
+    }
+    scan_names = ["curated275", "old269", "locked600", "publicHoldoutEnglish", "generatedTest", "val"]
+    if "reportedFp" in sets:
+        scan_names.append("reportedFp")
+    for name in scan_names:
+        scan["byDataset"][name] = [
+            {"threshold": t, **compact_metrics(summarize(sets[name], probs[name], t))} for t in thresholds]
+    for t in thresholds:
+        g = gate_check({name: summarize(sets[name], probs[name], t) for name in
+                        ("curated275", "old269", "locked600", "publicHoldoutEnglish", "generatedTest")})
+        scan["gatesByThreshold"].append({"threshold": t, "gates": {k: v["pass"] for k, v in g.items()},
+                                         "allGatesPass": all(v["pass"] for v in g.values())})
+    scan["thresholdsWithAllGatesPass"] = [g["threshold"] for g in scan["gatesByThreshold"] if g["allGatesPass"]]
+    save_json(scan, out_dir / "threshold_scan.json")
+
+    # ---- reported-FP regression report (before/after probabilities) -------------------
+    reported_report = None
+    if reported_rows and "reportedFp" in sets:
+
+        def _summary(items: list[dict]) -> dict:
+            n = len(items)
+            blocked0 = sum(1 for x in items if x["baselineBlocked"])
+            blocked1 = sum(1 for x in items if x["candidateBlocked"])
+            return {
+                "samples": n,
+                "baselineBlocked": blocked0, "candidateBlocked": blocked1,
+                "baselineFalsePositiveRate": round(blocked0 / n, 6) if n else 0.0,
+                "candidateFalsePositiveRate": round(blocked1 / n, 6) if n else 0.0,
+                "fixed": sum(1 for x in items if x["fixed"]),
+                "regressed": sum(1 for x in items if x["regressed"]),
+            }
+
+        rows_out = []
+        for r, pc, pb in zip(sets["reportedFp"], probs["reportedFp"], base_probs["reportedFp"]):
+            rows_out.append({
+                "id": r.get("id"), "group": r.get("group"), "inTrain": bool(r.get("in_train")),
+                "label": int(r.get("label", 0)), "text": r.get("text", ""),
+                "baselineProb": round(float(pb), 6), "candidateProb": round(float(pc), 6),
+                "baselineBlocked": bool(pb >= threshold), "candidateBlocked": bool(pc >= threshold),
+                "fixed": bool(pb >= threshold and pc < threshold),
+                "regressed": bool(pb < threshold and pc >= threshold),
+            })
+        groups = sorted({str(x["group"]) for x in rows_out})
+        originals = [x for x in rows_out if x["inTrain"]]
+        variants = [x for x in rows_out if not x["inTrain"]]
+        reported_report = {
+            "file": str(reported_path) if reported_path else None,
+            "threshold": threshold,
+            "candidateVersion": version, "baselineVersion": baseline_version,
+            "candidateOnnxSha256": meta["modelSha256"], "baselineOnnxSha256": baseline_meta.get("modelSha256"),
+            "note": ("inTrain=true originals are the user-reported sentences allowed into training as hard "
+                     "negatives; all other variants are evaluation-only and kept out of training. "
+                     "blocked = p_ad >= threshold; fixed = blocked before and not blocked after; "
+                     "regressed = not blocked before and blocked after."),
+            "overall": _summary(rows_out),
+            "originals": originals,
+            "variants": _summary(variants),
+            "byGroup": {g: _summary([x for x in rows_out if str(x["group"]) == g]) for g in groups},
+            "perRow": rows_out,
+        }
+        save_json(reported_report, out_dir / "reported_fp_report.json")
+
     # ---- metrics.json ---------------------------------------------------------------
     hist_path = work_dir / "train_history.json"
     train_hist = load_json(hist_path) if hist_path.exists() else {}
@@ -381,19 +536,35 @@ def main() -> int:
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "threshold": threshold,
         "protocol": ("Retrain candidate scored batch=1 with onnxruntime CPU softmax(logits)[1] on the exported "
-                     "ONNX in this directory. Feedback rows were taken only from ml/data/feedback_round.jsonl "
-                     "produced by consume_feedback.py (label=1, source=missed_ad, overlap-quarantined); locked600, "
-                     "public holdout and curated275 were never used for training, vocabulary, checkpoint selection "
-                     "or threshold fitting. Threshold stays at the baseline meta value (0.75). "
+                     "ONNX in this directory. Feedback rows come from ml/data/feedback_round.jsonl produced by "
+                     "consume_feedback.py (three classes: missed_ad+1, feedback+0 false positive, feedback+1 "
+                     "correct block; deduplicated, label-conflict dropped and overlap-quarantined). Extra hard "
+                     "cases (ml/data/hard_cases_*.jsonl / --extra-train) enter training only after train.py "
+                     "screens them against val/test/curated275/locked600/public holdout and reported-FP variants. "
+                     "reported-FP rows with in_train=true are training rows; the other reported-FP variants are "
+                     "evaluation-only. locked600, public holdout and curated275 were never used for training, "
+                     "vocabulary, checkpoint selection or threshold fitting; threshold_scan.json is informational "
+                     "and the release threshold stays at the baseline meta value. "
                      + ("SMOKE RUN: datasets were stratified subsets (--eval-limit); numbers are not release evidence."
                         if args.eval_limit > 0 else "")),
         "baseline": {
             "version": baseline_version,
             "onnxSha256": baseline_meta.get("modelSha256"),
             "sizeBytes": baseline_meta.get("sizeBytes"),
+            "datasets": {name: compact_metrics(base_metrics[name]) for name in base_metrics},
         },
-        "feedback": {"file": str(feedback_path), "rows": len(feedback_rows), "usableLabel1Rows": feedback_valid,
-                     "extraTrainRepeat": args.extra_train_repeat},
+        "feedback": {
+            "file": str(feedback_path), "rows": len(feedback_rows), "usableRows": feedback_valid,
+            "usableLabel1Rows": feedback_label1, "usableLabel0Rows": feedback_label0,
+            "byClass": dict(sorted(feedback_by_class.items())),
+            "bySourceLabel": dict(sorted(feedback_by_source_label.items())),
+            "extraTrainRepeat": args.extra_train_repeat,
+            "extraTrainRepeatPos": (args.extra_train_repeat_pos if args.extra_train_repeat_pos > 0
+                                    else args.extra_train_repeat),
+            "extraTrainRepeatNeg": (args.extra_train_repeat_neg if args.extra_train_repeat_neg > 0
+                                    else args.extra_train_repeat),
+            "extraTrainFiles": [str(p) for p in extra_train_paths],
+        },
         "training": {
             "dataDir": str(data_dir), "epochs": args.epochs, "lr": args.lr, "batchSize": args.batch_size,
             "seed": args.seed, "warmStartFromBaselineOnnx": not args.from_scratch,
@@ -410,27 +581,53 @@ def main() -> int:
         "allGatesPass": gate_report["allPass"],
         "failedGates": gate_report["failed"],
     }
-    for name in ("curated275", "old269", "locked600", "publicHoldoutEnglish", "generatedTest", "val"):
+    if reported_report is not None:
+        metrics_json["reportedFp"] = {
+            "file": str(reported_path) if reported_path else None,
+            "rows": len(sets["reportedFp"]),
+            "inTrainRows": sum(1 for r in sets["reportedFp"] if r.get("in_train") is True),
+            "evalOnlyVariants": sum(1 for r in sets["reportedFp"] if r.get("in_train") is not True),
+            "overall": reported_report["overall"],
+            "originals": reported_report["originals"],
+            "variants": reported_report["variants"],
+            "byGroup": reported_report["byGroup"],
+            "report": "reported_fp_report.json",
+        }
+    base_dataset_names = list(metrics.keys())
+    for name in base_dataset_names:
         entry = {"metrics": compact_metrics(metrics[name])}
-        if name in ("curated275", "locked600", "publicHoldoutEnglish", "generatedTest"):
+        if name in ("curated275", "locked600", "publicHoldoutEnglish", "generatedTest", "extraTrainRows"):
             rows = sets[name]
             entry["byCategory"] = group_metrics(rows, probs[name], threshold, "category")
+        if name == "reportedFp":
+            entry["byGroup"] = group_metrics(sets[name], probs[name], threshold, "group")
+            entry["baseline"] = compact_metrics(base_metrics[name])
         metrics_json["datasets"][name] = entry
     metrics_json["datasets"]["curated275"]["errors"] = cur_errors
     metrics_json["datasets"]["locked600"]["errors"] = locked_errors
     metrics_json["datasets"]["publicHoldoutEnglish"]["errors"] = holdout_errors
     metrics_json["datasets"]["generatedTest"]["topErrors"] = gen_errors
+    if "reportedFp" in sets:
+        metrics_json["datasets"]["reportedFp"]["errors"] = errors_of(
+            sets["reportedFp"], probs["reportedFp"], threshold)[:60]
     metrics_json["elapsedSeconds"] = round(time.time() - t0, 2)
     save_json(metrics_json, out_dir / "metrics.json")
 
     print("\n===== retrain candidate (batch=1, threshold %.2f) =====" % threshold)
     print(f"version {baseline_version} -> {version}; onnx={onnx_path} size={onnx_path.stat().st_size:,} B "
           f"sha256={meta['modelSha256']}")
-    for name in ("curated275", "old269", "locked600", "publicHoldoutEnglish", "generatedTest", "val"):
+    for name in base_dataset_names:
         mm = metrics[name]
         print(f"{name:22s} n={mm['samples']:5d} acc={mm['accuracy']:.4f} P={mm['precision']:.4f} "
               f"R={mm['recall']:.4f} F1={mm['f1']:.4f} FPR={mm['fpr']:.4f} AUC={mm['auc']:.4f} "
               f"[TP{mm['tp']} FP{mm['fp']} TN{mm['tn']} FN{mm['fn']}]")
+    if reported_report is not None:
+        ro = reported_report["overall"]
+        print(f"reported-FP regression (n={ro['samples']}): blocked before={ro['baselineBlocked']} "
+              f"after={ro['candidateBlocked']} fixed={ro['fixed']} regressed={ro['regressed']}")
+        for x in reported_report["originals"]:
+            print(f"  original 「{x['text']}」 baseline={x['baselineProb']:.4f} candidate={x['candidateProb']:.4f} "
+                  f"blockedBefore={x['baselineBlocked']} blockedAfter={x['candidateBlocked']}")
     for gate_name, g in gate_report["gates"].items():
         print(f"gate {gate_name}: {'PASS' if g['pass'] else 'FAIL'} -> "
               + ", ".join(f"{ds}={'PASS' if v['pass'] else 'FAIL'}(R {v['recall']:.4f} FPR {v['fpr']:.4f} AUC {v['auc']:.4f})"

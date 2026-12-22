@@ -64,6 +64,16 @@ def _units(text: str) -> list[str]:
     return split_units(normalize_text(text))
 
 
+FEEDBACK_CLASS_NAMES = ("missed_ad", "false_positive", "correct_ad")
+
+
+def feedback_class_of(source: str, label: int) -> str:
+    """Three feedback classes: missed ad (label 1), false positive (0), correct block (1)."""
+    if source == "missed_ad":
+        return "missed_ad"
+    return "correct_ad" if int(label) == 1 else "false_positive"
+
+
 def truncate_units(text: str, max_units: int = MAX_UNITS) -> tuple[str, bool]:
     """Trim and truncate to <=160 tokenizer units (special tokens count as one unit)."""
     t = text.strip()
@@ -109,11 +119,54 @@ def validate_line(obj: object, source_hint: str | None = None) -> tuple[dict | N
     out["source"] = src
     out["category"] = "user_missed_ad" if src == "missed_ad" else "user_feedback"
     out["origin"] = "user"
+    out["feedback_class"] = feedback_class_of(src, label)
     for key in ("app", "package", "score", "timestamp", "model_version", "notification_id"):
         if key in obj and obj[key] is not None:
             out[key] = obj[key]
     out["_truncated"] = truncated
     return out, "ok"
+
+
+def reported_fp_guard_texts(rows: list[dict] | None = None,
+                            pattern: str = "reported_fp_*.jsonl") -> list[str]:
+    """Guard texts from reported-FP regression files (``in_train: false`` rows).
+
+    Variants that are near-duplicates (4-gram Jaccard >= SIM_THRESHOLD) of a trainable
+    original (``in_train: true``) are NOT added to the guard: the two user-reported
+    originals are explicitly allowed into training, and a guard built from their own
+    punctuation variants would reject them. Those variants stay in the regression set
+    for reporting only. Everything else remains a hard leakage guard.
+    """
+    if rows is None:
+        rows = []
+        for p in sorted((ML_DIR / "locked_eval").glob(pattern)):
+            for r in read_jsonl(p):
+                if isinstance(r, dict) and r.get("text"):
+                    rows.append(r)
+    originals = [compact(r["text"]) for r in rows
+                 if r.get("text") and r.get("in_train") is True]
+    variants = [compact(r["text"]) for r in rows
+                if r.get("text") and r.get("in_train") is not True]
+    if not originals:
+        return list(dict.fromkeys(variants))
+    grams, inv = build_index(originals)
+    keep = []
+    for v in dict.fromkeys(variants):
+        if v in originals:
+            continue
+        if max_similarity(v, grams, inv) < SIM_THRESHOLD:
+            keep.append(v)
+    return keep
+
+
+def reported_fp_original_texts(pattern: str = "reported_fp_*.jsonl") -> list[str]:
+    """``in_train: true`` original sentences from reported-FP regression files."""
+    out: list[str] = []
+    for p in sorted((ML_DIR / "locked_eval").glob(pattern)):
+        for r in read_jsonl(p):
+            if isinstance(r, dict) and r.get("text") and r.get("in_train") is True:
+                out.append(compact(r["text"]))
+    return list(dict.fromkeys(out))
 
 
 def guard_sets(extra_guard_dirs: list[Path] | None = None) -> list[tuple[str, list[str]]]:
@@ -141,6 +194,9 @@ def guard_sets(extra_guard_dirs: list[Path] | None = None) -> list[tuple[str, li
         rows = load_json(path) if kind == "json" else read_jsonl(path)
         texts = [compact(r["text"]) for r in rows if isinstance(r, dict) and r.get("text")]
         out.append((name, texts))
+    rp = reported_fp_guard_texts()
+    if rp:
+        out.append(("reported_fp_variants", rp))
     return out
 
 
@@ -302,6 +358,7 @@ def import_documents(missed_paths: list[Path], feedback_paths: list[Path], out_d
         "total": len(imported),
         "bySource": dict(sorted(Counter(r["source"] for r in imported).items())),
         "byLabel": dict(sorted(Counter("ad" if r["label"] == 1 else "normal" for r in imported).items())),
+        "byClass": dict(sorted(Counter(r.get("feedback_class", "unknown") for r in imported).items())),
     }
     report["outputs"] = {
         "imported": {"path": str(imported_path), "rows": len(imported),
@@ -366,7 +423,7 @@ def self_test() -> int:
             f.write(json.dumps([1, 2, 3]) + "\n")
         feedback = [
             {"text": "  【反馈】周末和朋友约了打羽毛球，时间改到下午。 ", "label": 0, "source": "feedback"},
-            {"text": "【反馈】快递已到驿站，请凭取件码 1234 领取。", "label": 1, "source": "feedback"},
+            {"text": "【反馈】全场课程限时五折，仅限今晚，点击链接领取优惠券。", "label": 1, "source": "feedback"},
         ]
         fb_file = tmp / "feedback.jsonl"
         _write_jsonl(fb_file, feedback)
@@ -389,6 +446,11 @@ def self_test() -> int:
             "imported_has_missed": any(r["source"] == "missed_ad" for r in imported),
             "imported_has_feedback": any(r["source"] == "feedback" for r in imported),
             "imported_labels_ok": all(r["label"] in (0, 1) for r in imported),
+            "imported_three_classes": {r["feedback_class"] for r in imported}
+            == {"missed_ad", "false_positive", "correct_ad"},
+            "report_by_class": rep["imported"]["byClass"].get("correct_ad") == 1
+            and rep["imported"]["byClass"].get("false_positive") == 1
+            and rep["imported"]["byClass"].get("missed_ad", 0) >= 1,
             "imported_text_nonempty": all(r["text"].strip() for r in imported),
             "imported_len_ok": all(len(_units(r["text"])) <= MAX_UNITS for r in imported),
             "trimmed_feedback": any(r["text"].startswith("【反馈】周末") for r in imported),

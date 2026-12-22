@@ -60,10 +60,16 @@ data class PassedNotification(
     val timestamp: Long
 )
 
-/** 漏拦待导出文档的状态：待导出条数与已标记的放行通知 id 集合。 */
+/**
+ * 统一训练记录文档（待导出文档）的状态：
+ * - [count]：文档内有效记录总数（漏拦 + 反馈两类 source）；
+ * - [markedIds]：漏拦（source=`missed_ad`）记录的 notification_id 集合；
+ * - [markedFeedbackIds]：反馈（source=`feedback`，即历史记录被标记为准确/误拦）记录的历史 id 集合。
+ */
 data class MissedDocumentState(
     val count: Int = 0,
-    val markedIds: Set<Long> = emptySet()
+    val markedIds: Set<Long> = emptySet(),
+    val markedFeedbackIds: Set<Long> = emptySet()
 )
 
 data class ModelInfo(

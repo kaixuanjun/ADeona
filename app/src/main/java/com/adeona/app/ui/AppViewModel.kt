@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.text.Collator
@@ -84,16 +86,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 最近由 AI 放行、未拦截的通知（最多 200 条）。 */
     val passedNotifications: StateFlow<List<PassedNotification>> = repository.passedNotifications
-    /** 漏拦记录文档状态：待导出条数 + 已标记的通知 id。 */
+    /**
+     * 训练记录文档状态：待导出条数 + 已标记的放行通知 id（漏拦） + 已标记的反馈行 id（误拦 / 准确）。
+     */
     val missedDocument: StateFlow<MissedDocumentState> = repository.missedDocument
 
     private val _missedExporting = MutableStateFlow(false)
-    /** 漏拦文档导出进行中（防止重复点击）。 */
+    /** 训练记录文档导出进行中（防止重复点击）。 */
     val missedExporting: StateFlow<Boolean> = _missedExporting.asStateFlow()
 
     private val _missedUploading = MutableStateFlow(false)
     /** 一键反馈上传进行中（禁用按钮并显示进度）。 */
     val missedUploading: StateFlow<Boolean> = _missedUploading.asStateFlow()
+
+    /**
+     * 反馈写入串行锁：快速连点（例如 准确 → 误拦 → 恢复到未标记）时按点击顺序依次落盘，
+     * 保证训练记录文档与数据库中的反馈标签最终一致。
+     */
+    private val feedbackMutex = Mutex()
 
     private val _missedUploadError = MutableStateFlow<String?>(null)
     /** 最近一次一键反馈的失败原因（在弹窗内展示；下次打开弹窗或重试时清空）。 */
@@ -285,16 +295,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // 记录与反馈
     // ---------------------------------------------------------------------
 
+    /**
+     * 提交「准确 / 误拦」反馈或「恢复到未标记」。
+     * 核心层在 IO 落盘时同步更新数据库与训练记录文档，并返回 Boolean 结果；
+     * 这里按结果给出 Snackbar：成功时明确“已加入训练文档 / 已从待导出文档移除”，
+     * 写盘失败或记录已不存在时提示保存失败，不给出误导性的成功提示。
+     */
     fun submitFeedback(id: Long, label: FeedbackLabel) {
-        runCatching { repository.submitFeedback(id, label) }
-            .onFailure { _messages.trySend("保存反馈失败：${it.message ?: "未知错误"}"); return }
-        _messages.trySend(
-            when (label) {
-                FeedbackLabel.CORRECT -> "已标记为「准确」，感谢你的反馈"
-                FeedbackLabel.FALSE_POSITIVE -> "已标记为「误拦」，可在此条记录上信任该发送方"
-                FeedbackLabel.NONE -> "已清除该条反馈"
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                feedbackMutex.withLock { runCatching { repository.submitFeedback(id, label) } }
             }
-        )
+            result.onSuccess { saved ->
+                if (!saved) {
+                    _messages.trySend(
+                        when (label) {
+                            FeedbackLabel.CORRECT,
+                            FeedbackLabel.FALSE_POSITIVE -> "保存失败：未能写入训练文档或记录已不存在，请重试"
+                            FeedbackLabel.NONE -> "恢复失败：未能从待导出文档移除或记录已不存在，请重试"
+                        }
+                    )
+                } else {
+                    _messages.trySend(
+                        when (label) {
+                            FeedbackLabel.CORRECT -> "已加入训练文档：准确"
+                            FeedbackLabel.FALSE_POSITIVE -> "已加入训练文档：误拦，可在此条记录上信任该发送方"
+                            FeedbackLabel.NONE -> "已恢复到未标记，已从待导出文档移除"
+                        }
+                    )
+                }
+            }.onFailure { error ->
+                _messages.trySend("保存反馈失败：${error.message?.takeIf { it.isNotBlank() } ?: "未知错误"}")
+            }
+        }
     }
 
     /** 误拦后信任发送方：以通知标题作为发送方标识，策略层会做 normalizeSender。 */
@@ -318,7 +351,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * 标记 / 取消标记一条 AI 放行的通知为漏拦广告。
-     * 标记时核心层会立即把消息内容写入本机待导出的 JSONL 文档；取消时移除对应行。
+     * 标记时核心层会立即把消息内容写入本机待导出的训练记录文档；取消时移除对应行。
      */
     fun setMissed(id: Long, missed: Boolean) {
         viewModelScope.launch {
@@ -333,7 +366,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 } else {
                     _messages.trySend(
-                        if (missed) "已记录为漏拦，消息内容已写入本机待导出文档"
+                        if (missed) "已记录为漏拦，已写入待导出文档"
                         else "已取消漏拦，已从待导出文档移除"
                     )
                 }
@@ -344,8 +377,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 导出漏拦记录文档到用户通过 SAF 选定的位置，成功后核心层清空原文档开始新一轮。
-     * 导出进行中忽略重复调用。
+     * 导出训练记录文档（漏拦 / 误拦 / 准确三类已标记样本）到用户通过 SAF 选定的位置，
+     * 成功后核心层清空原文档开始新一轮。导出进行中忽略重复调用。
      */
     fun exportMissedDocument(uri: Uri) {
         if (_missedExporting.value) return
@@ -358,8 +391,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             result.onSuccess { count ->
                 when {
-                    count > 0 -> _messages.trySend("已导出 $count 条漏拦记录，原文档已清空")
-                    count == 0 -> _messages.trySend("没有可导出的漏拦记录")
+                    count > 0 -> _messages.trySend("已导出 $count 条训练记录，原文档已清空")
+                    count == 0 -> _messages.trySend("没有可导出的训练记录")
                     else -> _messages.trySend("导出失败，文档保留（写入未完成），请重试")
                 }
             }.onFailure { error ->
@@ -369,7 +402,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---------------------------------------------------------------------
-    // 一键反馈（仅上传已标记的漏拦消息）
+    // 一键反馈（仅上传已标记的漏拦 / 误拦 / 准确消息）
     // ---------------------------------------------------------------------
 
     /** 清空最近一次一键反馈失败原因（关闭弹窗 / 重新打开弹窗时调用）。 */
@@ -378,14 +411,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 一键反馈：仅上传本机待导出文档里“已标记为漏拦”的消息（未标记的消息不在文档中，不会上传）。
-     * 必须先由用户在二次确认弹窗中点击确认才会调用；成功后清空漏拦文档与标记，失败一律保留。
+     * 一键反馈：仅上传本机待导出文档里“已标记”的消息（漏拦 / 误拦 / 准确三类；
+     * 未标记的消息不在文档中，不会上传）。
+     * 必须先由用户在二次确认弹窗中点击确认才会调用；成功后由核心层 clearMissedDocument
+     * 清空文档、标记与反馈标签（ViewModel 不重复清理），失败一律保留。
      */
     fun uploadMissedDocument(uploader: String) {
         if (_missedUploading.value) return
         viewModelScope.launch {
             if (repository.missedDocument.value.count <= 0) {
-                _messages.trySend("没有已标记的漏拦消息可上传，请先在「未拦截」列表标记漏拦")
+                _messages.trySend("没有已标记的记录可上传，请先在「记录」页标记漏拦、误拦或准确")
                 return@launch
             }
             _missedUploading.value = true
@@ -400,7 +435,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 if (document.isBlank()) {
-                    val msg = "没有可上传的已标记漏拦记录"
+                    val msg = "没有可上传的已标记记录"
                     _missedUploadError.value = msg
                     _messages.trySend(msg)
                     return@launch
@@ -413,7 +448,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         return@launch
                     }
                 if (endpoint.isBlank()) {
-                    val msg = "反馈上传地址未配置，暂时不能上传；已标记的消息仍保留在本机"
+                    val msg = "反馈上传地址未配置，暂时不能上传；已标记的记录仍保留在本机"
                     _missedUploadError.value = msg
                     _messages.trySend(msg)
                     return@launch
@@ -448,7 +483,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         _messages.trySend(msg)
                     }
                 } else {
-                    val msg = result.message.ifBlank { "上传失败，已标记的消息仍保留在本机，可稍后重试" }
+                    val msg = result.message.ifBlank { "上传失败，已标记的记录仍保留在本机，可稍后重试" }
                     _missedUploadError.value = msg
                     _messages.trySend(msg)
                 }

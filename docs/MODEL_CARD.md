@@ -1,6 +1,12 @@
-# ADeona 端侧广告分类模型卡（v5.0 发布定稿，候选 F @ 0.75）
+# ADeona 端侧广告分类模型卡（v5.1.0 手动发布版 / v5.0.0 基线）
 
-> 状态：**v5 发布定稿（2026-12-22 lead 决策 + QA 复核；权重候选 F 冻结，不再训练）**。权重与结构未变，发布默认阈值由 0.79 调整为 **0.75**：唯一选择依据是 val（合成 + 公开 val，4,000 行）上的 F1——0.75 时 val F1 **0.969514**（R 0.951576 / FPR 0.013805）高于 0.79 的 0.965047（R 0.93970 / FPR 0.00939）；锁定 600、公开 holdout、手写 275 均**未**参与阈值选择，阈值也未在 locked/holdout 上拟合。`ml/common.py` 的 `DEFAULT_THRESHOLD` 已改为 0.75。发布产物在 `ml/artifacts/v5_candidate_final/`，由 lead 用 `evaluate_v5.py --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias` 生成；`app/src/main/assets/ai/` 三资产与 `v5_candidate_final` 逐字节一致（见 §1，最终 APK 已由 lead 构建，assets 不再改动）；最终独立验收以 QA 报告为准。
+> **当前发布版本（2026-12-22，ADeona v1.3.0）**：v5.1.0，权重为 Pareto 候选 E，已集成到 `app/src/main/assets/ai/` 并写入 `update/model.json`（GitHub Release `model-v5.1.0`）。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未通过（locked600 R .7857 < .85、AUC .9711 < .99），阈值/门禁口径未修改；generatedTest FPR 由 .0037 升至 .0141（仍 ≤ .03）。详细证据、风险与发布记录见 §9、§10。
+
+> v5.1.0 候选（2026-12-22，task-18 / task-20）：三类反馈管线 + 微信误拦难例 warm-start 微调，并做了 5 个分层重复/学习率实验（A–E）；最佳 Pareto 候选 E 位于 `ml/artifacts/v5.1_candidate/`。AI 团队依据自动门禁建议不自动发布，lead 最终决定在 v1.3.0 中手动发布 E。见 §9、§10。
+
+> 以下 §1–§8 的 v5.0.0（F @0.75）三资产哈希、指标与验收记录**保留为历史基线**；v1.3.0 起 App 内置资产与更新清单已切换为 §10 的 v5.1.0 E。
+
+> 历史状态：**v5.0.0 发布定稿（2026-12-22 lead 决策 + QA 复核；权重候选 F 冻结，不再训练）**。权重与结构未变，发布默认阈值由 0.79 调整为 **0.75**：唯一选择依据是 val（合成 + 公开 val，4,000 行）上的 F1——0.75 时 val F1 **0.969514**（R 0.951576 / FPR 0.013805）高于 0.79 的 0.965047（R 0.93970 / FPR 0.00939）；锁定 600、公开 holdout、手写 275 均**未**参与阈值选择，阈值也未在 locked/holdout 上拟合。`ml/common.py` 的 `DEFAULT_THRESHOLD` 已改为 0.75。发布产物在 `ml/artifacts/v5_candidate_final/`，由 lead 用 `evaluate_v5.py --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias` 生成；`app/src/main/assets/ai/` 三资产与 `v5_candidate_final` 逐字节一致（见 §1，最终 APK 已由 lead 构建，assets 不再改动）；最终独立验收以 QA 报告为准。
 >
 > **初始 stretch 门禁未达（如实记录，不改数字、不改测试集、不拟合阈值）**：@0.75 下 old269 recall 0.944954 PASS / FPR 0.0125 PASS / **AUC 0.994782 < 0.995 FAIL**；curated275（275 行口径）R 0.946903 / FPR 0.012346 / AUC 0.995029 **全部 PASS**（stretch）；locked600 **recall 0.755102 < 0.90 FAIL、AUC 0.964677 < 0.995 FAIL**、FPR 0.029703 PASS，关键正常类 chat FPR 0.051724、courier 0.03125 超过 0.03 **FAIL**；publicEnglishHoldout PASS；generated4000 PASS；资产预算 PASS。`metrics.json.gates.allPass = false`，56 点阈值扫描（0.40–0.95）无任何阈值能让全部门禁同时通过。**`0.79` 下的旧口径指标保留在 §5 对照表（历史基线），发布后以本卡 @0.75 数字为准。**
 
@@ -285,9 +291,9 @@ $py = ".\.venv\Scripts\python.exe"
 
 ## 8. 反馈自动重训与发布流水线（task-11，v5.0.0 之后）
 
-- **目标**：把 App 用户主动标记的漏拦通知（仅 `source="missed_ad"`、`label=1`）经 AES-256-GCM 加密上传后，由 GitHub Actions 每周（`cron "23 3 * * 1"` UTC）+ `workflow_dispatch` 自动消费、微调、过门禁，再发布为新的 patch 版本。协议/字段/隐私承诺/完整命令见 `docs/DATASET.md` §11。
+- **目标**：把 App 用户主动标记的通知反馈经 AES-256-GCM 加密上传后，由 GitHub Actions 每周（`cron "23 3 * * 1"` UTC）+ `workflow_dispatch` 自动消费、微调、过门禁，再发布为新的 patch 版本。task-18 起反馈分为三类：漏拦 `source="missed_ad", label=1`、误拦 `source="feedback", label=0`、准确拦截 `source="feedback", label=1`；旧信封（仅漏拦）继续兼容。协议/字段/隐私承诺/完整命令见 `docs/DATASET.md` §11。
 - **基线**：`app/src/main/assets/ai/` 的 v5.0.0（候选 F @ 0.75，FP32 ONNX 2,160,544 B，sha256 `e0e48fdf…f87cee`）。任务期间**不修改** App 资产；只有流水线全部门禁通过并执行 `prepare_release.py`（别名 `publish_model.py`）后，才复制三件套并写 `update/model.json`、累积 `THANKS.md`，以 `[skip ci]` 提交。
-- **训练方式**：从基线 ONNX warm-start（权重加载、词表冻结），数据 = `ml/data_v5_nodebias`（train 42000 / val 4000 / test 4000）+ 本轮反馈（`--extra-train-repeat 10`，经 guard 二次过滤，4-gram Jaccard ≥0.55 与 val/curated/locked/holdout 重复的行不进入训练）；默认 3 epochs、lr 3e-4、batch 256、patience 2、label-smoothing 0.05、token-dropout 0.25、dropout 0.35。**阈值沿用基线 0.75，不在 locked/holdout 上重新拟合**。
+- **训练方式**：从基线 ONNX warm-start（权重加载、词表冻结），数据 = `ml/data_v5_nodebias`（train 42000 / val 4000 / test 4000）+ 本轮反馈（`--extra-train-repeat 10`，经 guard 二次过滤，4-gram Jaccard ≥0.55 与 val/curated/locked/holdout 重复的行不进入训练；同文本不同标签按冲突剔除）+ `ml/data/hard_cases_*.jsonl` 难例（存在时自动加入，同样过 guard；`reported_fp_*.jsonl` 中的评估变体也作为 guard，但与可训练原句近似的变体除外，以保证原句能进训练）。默认 3 epochs、lr 3e-4、batch 256、patience 2、label-smoothing 0.05、token-dropout 0.25、dropout 0.35。**阈值沿用基线 0.75，不在 locked/holdout 上重新拟合**。
 - **版本策略**：`5.0.0 → 5.0.1 → 5.0.2 …`（patch 递增；`--version` 可指定更大版本）。`model_meta.json` 由基线模板派生，保持 `name="AdKillerTinyCNN"`、`quantization="fp32"`、`labels=["normal","ad"]`、`maxLength=160`、`vocabSize=1319`、`inputName=input_ids`、`outputName=logits`；`accuracy/precision/recall/f1/macroF1/FPR/FNR/auc` 来自本轮 @0.75 的 curated275 评估。只导出 FP32 ONNX（int8 量化图在 Android ORT 1.18 上不可用；量化产物在流水线中删除）。
 - **发布门禁（全过才发布；否则 exit 3、不发布，并创建/更新 GitHub issue）**：
 
@@ -302,11 +308,91 @@ $py = ".\.venv\Scripts\python.exe"
 - **发布产物**：GitHub Release `model-v<ver>` 上传三件套；提交 `app/src/main/assets/ai` 三件套 + `update/model.json` + `THANKS.md` + `feedback/processed|quarantine` 迁移；`update/model.json` 为 `{version, publishedAt, files:{<file>:{url,sha256,sizeBytes}}}`，URL 指向对应 Release 资产。
 - **拉取与确认（task-14，Worker KV）**：反馈先由 Worker 暂存在 KV，workflow 通过 `ml/fetch_feedback.py`（`FEEDBACK_EXPORT_URL` + `FEEDBACK_EXPORT_TOKEN`）以 `--no-ack --keys-out <fetched_keys> --consumed-keys-out <consumed_keys>` 拉取并分流 keys：ids 已在 `feedback/processed/**` 或 `feedback/quarantine/**` 的历史 keys（更早成功 push、仅丢失 ack）写入 consumed 文件并在 consume 前立即幂等 `--ack-only`，避免旧 key 占满导出 limit 使新 key 饥饿；新 keys 写入 fetched 文件，仅在 `consume → retrain → release → commit/push` 全部成功后 `--ack-only` 确认。exit 10、门禁失败、异常或 push 失败均不确认新 keys，KV 保留到下一轮。解密/schema 失败的信封不在 fetch 阶段自动 ack，仍落 inbox 由 consume 隔离审计，避免 `FEEDBACK_AES_KEY` 配错时批量误删。该脚本与 workflow 的 fetch/ack 步骤由 backend-ops 在 task-14 实现，协议见 `docs/DATASET.md` §11.6。
 - **风险与限制**：
-  - **反馈标签单一**：只收漏拦（label=1），没有“误拦”负样本，微调存在正向偏置；靠保留全量基线数据与受控重复权重缓解，无法消除。
-  - **小样本过拟合**：一轮最低 20 条、热启动 3 epochs、反馈重复 10 次，可能过拟合这些句子并对其它分布产生遗忘；四组门禁是唯一放行保护，每次发布前应查看 `metrics.json`/`gate_report.json`。
+  - **反馈标签（task-18 已扩展为三类）**：管线现支持漏拦（ad）、误拦（feedback+0 当 normal）、准确拦截（feedback+1 当 ad）三类；同一规范化文本出现不同标签会整组丢弃隔离。当前仓库没有真实三类反馈数据，v5.1.0 仅用 32 行合成 fixture 验证了管线与微调，真实分布下的偏差仍需后续数据检验。
+  - **小样本过拟合**：一轮最低 20 条、热启动 3 epochs、反馈默认重复 10 次；task-20 起可用 `--extra-train-repeat-pos / --extra-train-repeat-neg` 按 label 分层重复额外行。反馈/难例可能过拟合这些句子并对其它分布产生遗忘；四组门禁是唯一放行保护，每次发布前应查看 `metrics.json`/`gate_report.json`。task-18 初版候选 A 曾显示 old275 召回相对基线下降约 2.7 个百分点（仍过门禁）；task-20 的负向加权候选 E 恢复了 curated/old 召回，但 generatedTest FPR 上升且 locked600 仍未过门禁（§9），说明微调遗忘和分布偏移风险需要持续监控。
   - **门禁现状（如实）**：v5.0.0 基线 F @0.75 在锁定 600 上 R=.7551、FPR=.0288、AUC=.9647，R 与 AUC 均未达本流水线门禁（≥.85 / ≥.99）。因此真实首轮会走“门禁失败 → 开/更新 issue、不发布”的路径；要实际产出新版本需先提升锁定集泛化或由 lead 调整门禁口径。其余三组（old275、公开英文 holdout、生成 4000）在基线上达标。
   - **文本截断**：反馈在消费时按生产 tokenizer 单位截断到 ≤160，超长文本后续内容不参与训练。
   - **无效信封滞留**：格式损坏、schema 非法或无法解密的信封不会被 fetch 自动 ack，会留在 inbox 进入 `feedback/quarantine/<round>/` 审计；若长期大量存在，有效新样本数可能一直达不到 20 条门槛（consume exit 10），此时需要人工检查 `FEEDBACK_AES_KEY` 配置与 quarantine 原因后再处理。
   - **感谢名单口径**：`THANKS.md` 的 ×N 表示上传并通过基础格式校验的样本文本行数（去重/隔离前），实际采纳条数见 stats；匿名只显示匿名合计；昵称经 Markdown 转义后写入，仍应在发布前人工查看 release notes。
-  - **未实际发布新模型**：截至本文档写入，App 与 Release 的模型均只有 v5.0.0 基线；自动流水线仅在本地用合成密钥的 smoke 测试（22 项检查 PASS）走通“解密→消费→微调→导出→门禁→manifest→THANKS→summary”，`fetch_feedback.py --self-test` 用本地 mock HTTP 覆盖导出/确认/历史 keys 分流（41/41 PASS，不访问真实 KV）；自动重训产出的新版本发布、GitHub Actions 真实定时调度与成功 push 后的自动 ack 尚无发布记录。`update/model.json` 初版按 v5.0.0 生成（指向 Release `model-v5.0.0` 的三件套）。
+  - **发布记录**：自动流水线在本地用合成密钥的 smoke 测试（23 项检查 PASS）走通“解密→消费→微调→导出→门禁→manifest→THANKS→summary”，`fetch_feedback.py --self-test` 用本地 mock HTTP 覆盖导出/确认/历史 keys 分流（41/41 PASS）；GitHub Actions 已真实跑过 KV 拉取/跳过重训分支（样本不足，不 ack、不发布）。自动门禁仍未产出可发布版本；**v5.1.0 E 是 lead 手动决策发布（不修改门禁），见 §10**，`update/model.json` 已指向 Release `model-v5.1.0` 三件套。
   - **测试范围**：未运行真机/APK E2E，不改变 `model_meta.json` 的 threshold 语义（0.75）。
+
+## 9. v5.1.0 候选迭代：三类反馈 + 微信误拦难例 + 分层权重（task-18 / task-20；最终 E 由 lead 手动发布，见 §10）
+
+**背景与复现**：用户报告微信正常消息「我去牛逼」「你是独立使用dpsk做的吗」被误拦截。用已发布的 v5.0.0 权重（`app/src/main/assets/ai/ad_classifier.onnx`，sha256 `e0e48fdf…f87cee`、阈值 0.75、batch=1 ORT CPU）复现：原句 **p_ad = 0.118436 / 0.082788**，均远低于 0.75，**当前权重本身不会拦截这两句**；带标点/微信标题的变体中最高约 0.166，仍低于 0.75。用户设备当时实际拦截可能涉及更低阈值（App 设置 0.50–0.95 可调，默认 0.75）、本地旧模型或系统通知组合文本差异；未在真机核实，不作推断结论。
+
+**数据（`ml/build_v51_hard_cases.py`，2026-12-22 生成，可复现；明细见 `docs/DATASET.md` §11.10）**：
+
+- `ml/locked_eval/reported_fp_20261222.jsonl`（sha256 `f70a77e1621d9140e724611f83491b0fd13fac112335bc7b68baff7a4ff39214`）：102 行 = 2 条原句（`in_train=true`，可训练）+ 100 条评估变体（`in_train=false`；colloquial 30 / paraphrase_ai 32 / punct 16 / wechat_title 15 / punct_ai 7）。与可训练原句 4-gram Jaccard≥0.55 的 21 条近原句变体不进入 guard（否则原句会被 guard 拦下无法训练），这些变体仍在回归报告中评估；其余评估变体照常作为 guard。
+- `ml/data/hard_cases_20261222.jsonl`（sha256 `7a1d1e53a47a701ca39b4b1811ec72512ae16035b14f746c3effc420fdb135ba`，174 行，0 拒绝）：label 1 的软广/促销口语易混正例 58 条；label 0 的 116 条（口语夸奖/网络热词 30、AI 工具提问 19、快递/聊天 35、促销词正常语境 30、用户原句 2）。全部与 `data_v5_nodebias` val/test、curated275、locked600、public holdout 及评估变体做过 exact + 4-gram Jaccard < 0.55 检查。
+- `ml/data/v51_feedback_fixture.jsonl`（sha256 `8da0ad81d57774c9c2ca607729b86a9a06de3d9e321b103ed30db46d9e9fceaa`，32 行，**合成**）：missed_ad+1（漏拦）12 / feedback+0（误拦）12 / feedback+1（准确）8；仅用于验证三类反馈管线与 warm-start 微调，不是真实用户数据。
+
+**训练与实验设计（task-20 迭代）**：五个候选 A–E 均从 v5.0.0 ONNX warm-start（权重加载、词表冻结 1319、结构不变 embed 128 / channels 160 / kernels 2,3,4,5、538,498 参数、FP32 opset 17），训练集 = `data_v5_nodebias` train 42,000 + 额外 206 行（32 行合成三类反馈 fixture + 174 行难例；同一相对路径重复传入只计一次），按 label 分层重复；验证集 `data_v5_nodebias` val 4,000 仅用于选 best epoch；阈值固定 0.75，未在 locked/holdout 上拟合。`ml/retrain_from_feedback.py` 新增 `--extra-train-repeat-pos / --extra-train-repeat-neg`（0 = 沿用 `--extra-train-repeat`），经 `ml/train.py` 按 label 分层重复额外行（默认额外行重复 10、pos 与 neg 可分开）；batch 256、label-smoothing 0.05、token-dropout 0.25、dropout 0.35、seed 20241221、patience 2 不变。A 与 E 为 8 线程；B/C/D 并行运行且各 4 线程，耗时不可直接比较。
+
+| 候选 | 变化（相对默认） | lr | epochs(best/used) | repeat pos/neg | 耗时(s) | best val F1 |
+|---|---|---|---|---|---|---|
+| A（task-18 原候选，已归档） | 3 epochs、均匀重复 | 3e-4 | 1/3 | 10/10 | 341.98 | .9755 |
+| B | 低 LR、少重复 | 1e-4 | 2/2 | 4/4 | 532.1（并行） | .9757 |
+| C | 正向难例加权 | 1.5e-4 | 2/2 | 16/4 | 546.59（并行） | .9777 |
+| D | 负向难例加权、低 LR | 2e-4 | 1/2 | 2/10 | 543.03（并行） | .9765 |
+| **E（最佳 Pareto，当前 `v5.1_candidate/`）** | 负向加权 + 默认 LR、2 epochs | 3e-4 | 1/2 | 2/10 | 297.09 | **.9768** |
+
+各候选 ONNX sha256：A `3a0f4d7c5e079c4a8dd99a263cce520a4344e49046ba78b1e9cc3e4de0900a4a`；B `79c95dc26078bed04b97202d3c42fcab265cfac18432e79aca7b98bc9f46114e`；C `37682c97b8efeda0d4eff959896029c5ecd6c20d9e7930e8b773fdf2435e7dc3`；D `d887bf404a552add58ee15a02f6ba40da070adbaf8929abcf31bb566f3784142`；E 见下表。全部候选均 2,160,544 B、FP32、opset 17、阈值 0.75、version 5.1.0、词表同基线；完整对照另存 `ml/artifacts/v5.1_comparison.{json,md}`。
+
+**候选产物**（最终最佳 E 位于 `ml/artifacts/v5.1_candidate/`；A 归档于 `ml/artifacts/v5.1_candidate_A/`，B/C/D 位于 `ml/artifacts/v5.1_candidate_B/`、`_C/`、`_D/`；各候选的 work 目录与 `artifacts/v5.1_{B,C,D,E}.log`、`ml/artifacts/v5.1_comparison.{json,md}` 均保留；候选实验阶段均未写入 app assets / update / Release，**最终 E 随后由 lead 手动集成并发布，见 §10**）：
+
+| 文件 | 大小 (B) | sha256 |
+|---|---:|---|
+| ad_classifier.onnx（FP32，opset 17，接口不变） | 2,160,544 | `c5d6b2d36bf1ddde0b8eac2c4963530b91b4d892b129a4934cbb6243dc5044b8` |
+| vocab.json（与基线相同，词表冻结） | 14,457 | `193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75` |
+| model_meta.json（version 5.1.0，threshold 0.75） | 709 | `41e7cf2465d6cdacf928048d46b75b1c8a716d94a64a9ede3159e21db28bf14b` |
+| metrics.json / gate_report.json / threshold_scan.json / reported_fp_report.json / export_info.json | 67,290 / 3,422 / 161,046 / 37,033 / 234 | 见文件 |
+
+E 的 `model_meta.json` 沿用基线 name `AdeonaTinyCNN`，`labels=["normal","ad"]`，`quantization="fp32"`；三资产合计 2,175,710 B（< 4 MiB）。
+
+**评估（batch=1，ORT CPU，阈值 0.75；baseline 数字由同一代码/同一权重重算）**：
+
+| 数据集 | n | v5.0.0 baseline | A | B | C | D | E（最终候选） |
+|---|---:|---|---|---|---|---|---|
+| curated275 | 275 | .9469 / .0123 / .9950 | .9204 / .0123 / .9960 | .9292 / .0123 / .9957 | .9469 / .0185 / .9964 | .9469 / .0123 / .9967 | **.9558 / .0123 / .9966** |
+| old269 | 269 | .9450 / .0125 / .9948 | .9174 / .0125 / .9958 | .9266 / .0125 / .9955 | .9450 / .0187 / .9963 | .9450 / .0125 / .9966 | **.9541 / .0125 / .9964** |
+| locked600 | 600 | .7551 / .0297 / .9647 | .7755 / .0223 / .9703 | .7653 / .0248 / .9676 | .7857 / .0347 / .9702 | .7755 / .0173 / .9710 | **.7857 / .0173 / .9711** |
+| publicEn holdout | 469 | .9070 / 0 / .9944 | .9070 / 0 / .9955 | .9070 / 0 / .9945 | .9070 / 0 / .9948 | .9070 / 0 / .9959 | **.9070 / 0 / .9957** |
+| generatedTest | 4,000 | .9607 / .0037 / .9988 | .9636 / .0147 / .9984 | .9590 / .0061 / .9985 | .9649 / .0116 / .9981 | .9560 / .0110 / .9985 | **.9581 / .0141 / .9983** |
+| val | 4,000 | .9516 / .0138 / .9954 | .9534 / .0017 / .9956 | .9548 / .0028 / .9954 | .9603 / .0050 / .9956 | .9580 / .0050 / .9963 | **.9603 / .0072 / .9962** |
+
+表内为 R / FPR / AUC；各候选 val 行为 `metrics.json` 中 `datasets.val`，baseline 为同一代码重算。
+
+- E 混淆矩阵（@0.75）：curated275 TP108/FP2/TN160/FN5；old269 TP104/FP2/TN158/FN5；locked600 TP154/FP7/TN397/FN42；publicEn TP39/FP0/TN426/FN4；generatedTest TP2265/FP23/TN1613/FN99；val TP2102/FP13/TN1798/FN87（F1 .976766）。
+- E 在 locked600 的弱项：软广 `locked_ad_soft` R .55（11/20）、英文广告 `locked_ad_en` R .6486（24/37）、工具订阅 `locked_ad_tool` R .20（1/5）、健康广告 R .60（3/5）、教育广告 R .714（5/7）；正常类 FP：`locked_chat` 2/58、`locked_hardneg` 4/116、`locked_courier` 1/32（bank/otp/work/schedule/service 为 0）。错误样例：`L0191` “Join the Spring Beauty Event — free mini facial with any $40 purchase this Saturday.”（p_ad .7400，漏拦）；`L0050` “【四月家装】免费量房预约最后3天，出图不满意退定金，回TD退订”（.7161，漏拦）；`L0505` “社区那个旧衣回收箱是公益的，不收费也不给礼品。”（.7850，误报）；`L0393` “你记得关好门窗，今晚要降温到零下了。”（.8479，误报）。
+- **门禁（`retrain_from_feedback.py` 固定口径，阈值 0.75）**：old275（old269 + curated275）、publicEn holdout、generatedTest、接口/资产全部 PASS；**五个候选的 locked600 全部 FAIL（R < .85、AUC < .99）**，`allGatesPass=false`。E：locked R .7857（<.85）、FPR .0173（≤.03 通过）、AUC .9711（<.99）。五份 `threshold_scan.json` 的 56 个阈值（0.40–0.95）均没有能同时通过全部门禁的阈值（`thresholdsWithAllGatesPass=[]`）；仅作信息性诊断，发布阈值保持 0.75，未在 locked/holdout 上选阈值。
+
+**误拦回归（`reported_fp_report.json`，blocked = p_ad ≥ 0.75）**：
+
+| 候选 | 被拦（基线→候选） | fixed | regressed | 我去牛逼（原句） | 你是独立使用dpsk做的吗（原句） |
+|---|---|---|---|---|---|
+| A | 4→2 | 2 | 0 | .118436→.061913 | .082788→.041897 |
+| B | 4→5 | 0 | 1 | .118436→.0953 | .082788→.0560 |
+| C | 4→6 | 0 | 2 | .118436→.0908 | .082788→.0633 |
+| D | 4→3 | 1 | 0 | .118436→.0692 | .082788→.0455 |
+| **E** | **4→3** | **1** | **0** | **.118436→.060142** | **.082788→.040334** |
+
+E 的具体行（perRow）：`FP-VAR-074` “好家伙，这都能行” .7856→.5759（fixed）；仍被拦 3 条：`FP-VAR-090` “哈哈哈哈哈你太逗了” .8918→.8847、`FP-VAR-096` “加油加油，看好你” .8518→.8078、`FP-VAR-098` “干得漂亮！继续冲” .9459→.9327。E 的 100 条变体均值 .1450→.0943，2 条原句均值 .1006→.0502；按组：colloquial 4/30→3/30，original / paraphrase_ai / punct / punct_ai / wechat_title 前后均为 0。
+
+**结论与建议**：五个候选的严格门禁均在 **locked600** 失败（R/AUC 未达 .85/.99；interface/assets/其余三组 PASS），因此按自动门禁标准 **全部不建议自动发布**；候选阶段 App 内置资产保持 v5.0.0。按 task-20 的 Pareto 目标，最佳候选为 **E**（已写入 `ml/artifacts/v5.1_candidate/`）：相对基线 curated/old 召回不降反升（+0.9pp 左右）、locked600 R +.0306 / AUC +.0064 / FPR −.0124、publicEn 持平（AUC +.0013），但 generatedTest 召回 −.0026（在 0.3pp 容差内）、**generatedTest FPR .0037→.0141 上升（未满足“generated FPR 不上升”的目标，仍过 ≤.03 门禁）**，误拦回归仅 4→3（fixed 1、regressed 0，改善幅度小）。A 的误拦改善最大（4→2）且 generated 指标优于 E，但 curated/old 召回下降约 2.7pp（明显回退）；D 保持 curated/old 持平，但 generated 召回 −.0047 超出 0.3pp 容差。因此没有任何候选同时满足 task-20 全部目标与严格门禁，E 仅为 Pareto 最佳，维持“不自动发布”的建议；**lead 随后决定在 v1.3.0 中手动发布 E，门禁与阈值未改动**。后续方向：积累真实三类反馈与更多自然口吻软广/英文广告样本，提升锁定集鲁棒性后再评估；不针对 locked600 拟合。本轮未修改任何锁定/评估集标签、阈值或 `app/**`。验证：`smoke_feedback_pipeline.py` 23 项 PASS（39.0 s），临时脚本 `ml/_tmp_guardcheck.py`、`ml/_tmp_repro.py` 已删除。
+
+## 10. v5.1.0 手动发布记录（ADeona v1.3.0，2026-12-22）
+
+- **决策**：lead 综合用户报告的正常口语误拦与“继续训练提升准确性”要求，决定发布 Pareto 最佳候选 E。**没有修改自动门禁口径、阈值或评估集**；AI 团队按自动门禁给出的“不自动发布”建议保留在 §9，发布事实与风险在此单列，避免混淆自动发布与手动发布。
+- **发布理由**：相对 v5.0.0 @0.75，E 的 curated275 召回 .9469→.9558、old269 召回 .9450→.9541、locked600 召回 .7551→.7857 / FPR .0297→.0173 / AUC .9647→.9711、publicEn 召回持平 .9070（AUC .9944→.9957），val FPR .0138→.0072；`reported_fp` 回归集被拦 4→3（fixed 1，regressed 0），两条用户原句 p_ad 分别 .1184→.0601、.0828→.0403。
+- **已知代价（必须披露）**：① locked600 仍未达到自动发布门禁（R .7857 < .85、AUC .9711 < .99）；② generatedTest FPR .0037→.0141（仍 ≤ .03）、召回 .9607→.9581、AUC .9988→.9983；③ 微信误拦回归集仍有 3 条高概率口语变体（.8078–.9327）会被拦；④ 两条用户原句在 v5.0.0 权重下本来就低于 .75，未在用户真机核实当时实际使用的模型版本/阈值/组合文本。
+- **发布资产（GitHub Release `model-v5.1.0`）**：
+
+| 文件 | 大小 (B) | SHA-256 |
+|---|---:|---|
+| `ad_classifier.onnx` | 2,160,544 | `c5d6b2d36bf1ddde0b8eac2c4963530b91b4d892b129a4934cbb6243dc5044b8` |
+| `vocab.json` | 14,457 | `193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75` |
+| `model_meta.json` | 709 | `41e7cf2465d6cdacf928048d46b75b1c8a716d94a64a9ede3159e21db28bf14b` |
+
+- **集成**：上述三资产已写入 `app/src/main/assets/ai/`（逐字节与 E 一致），`update/model.json` 版本 5.1.0、`publishedAt` `2026-12-22T13:33:00Z`，URL 指向 `https://github.com/kaixuanjun/ADeona/releases/download/model-v5.1.0/<file>`。ADeona v1.3.0（versionCode 6）本地签名 release 构建为 63,848,429 B，SHA-256 `723624194518f55ddf51e1a95dbcc7b506ccfeb580c8670ae95780ce6338a6a9`（release 证书 24a492b3…9fa7f）。GitHub Actions 重新构建的正式发布产物与 QA 最终验收结果见 `docs/QA_REPORT.md` §20 与 GitHub Release `client-v1.3.0`；CI 与本地构建的 APK 哈希会因构建环境不同而不同，以 `update/client.json` 为准。
+- **后续**：继续积累真实三类反馈（漏拦/误拦/准确）并补自然口吻口语负样本与锁定集泛化；只有自动门禁全过时流水线才会自动发布，手动发布不改变该保护。重训说明与三类反馈验证见 §9、`docs/DATASET.md` §11.10。

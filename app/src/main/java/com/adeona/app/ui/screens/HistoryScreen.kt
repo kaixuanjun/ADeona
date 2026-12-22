@@ -83,9 +83,12 @@ import com.adeona.app.ui.components.ProbabilityBadge
 import com.adeona.app.ui.components.StatusPill
 import com.adeona.app.ui.theme.LocalBrandColors
 import com.adeona.app.ui.util.ExternalFlowGuard
+import com.adeona.app.ui.util.TrainingDocCounts
 import com.adeona.app.ui.util.formatPercent
 import com.adeona.app.ui.util.formatTimestamp
 import com.adeona.app.ui.util.limitUploaderInput
+import com.adeona.app.ui.util.summarizeTrainingDocument
+import com.adeona.app.ui.util.trainingDocSubtitle
 import com.adeona.app.ui.util.uploaderDisplayName
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -113,9 +116,11 @@ private enum class HistoryFilter(val label: String) {
 /**
  * 记录页：
  * - 一级切换「已拦截 N / 未拦截 N」；已拦截保留筛选、准确/误拦反馈、误拦后信任发送方与清空二次确认；
- * - 未拦截列出 AI 最近放行的通知，可标记为漏拦（标记即写入本机 JSONL 文档）；
- * - 顶部「漏拦记录文档」卡片显示待导出条数：可经系统保存面板「导出并清空」，
- *   也可在二次确认弹窗中「一键反馈」仅上传已标记的消息（未标记的消息不上传）。
+ * - 未拦截列出 AI 最近放行的通知，可标记为漏拦（标记即写入本机训练记录文档）；
+ * - 顶部「训练记录文档」卡片显示三类已标记样本计数（漏拦 / 误拦 / 准确），
+ *   可经系统保存面板「导出并清空」，也可在二次确认弹窗中「一键反馈」仅上传已标记的消息
+ *   （未标记的消息不进入文档、不上传，软件也绝不会自动上传任何数据）；
+ * - 已拦截记录标记「准确 / 误拦」后同样进入训练记录文档，并可「恢复到未标记」从文档移除。
  */
 @Composable
 fun HistoryScreen(
@@ -142,8 +147,11 @@ fun HistoryScreen(
     var uploaderInput by rememberSaveable { mutableStateOf("") }
     var uploaderFocused by remember { mutableStateOf(false) }
 
-    // 上传成功后 ViewModel 会清空漏拦文档（count == 0），此时自动关闭弹窗并清理输入。
-    LaunchedEffect(missed.count, showUploadDialog) {
+    // 训练记录文档三类样本计数（漏拦 / 误拦 / 准确）；仅用于展示，真实数据以核心层文档状态为准。
+    val docCounts = remember(history, missed) { summarizeTrainingDocument(history, missed) }
+
+    // 上传成功后 ViewModel 会清空训练记录文档（count == 0），此时自动关闭弹窗并清理输入。
+    LaunchedEffect(missed.count, showUploadDialog, uploadingMissed) {
         if (showUploadDialog && missed.count == 0 && !uploadingMissed) {
             showUploadDialog = false
             uploaderInput = ""
@@ -259,7 +267,7 @@ fun HistoryScreen(
 
         item(key = "missed-doc") {
             MissedDocumentCard(
-                count = missed.count,
+                counts = docCounts,
                 exporting = exportingMissed,
                 uploading = uploadingMissed,
                 onExportClick = {
@@ -403,7 +411,7 @@ fun HistoryScreen(
             title = { Text(text = "清空拦截记录？") },
             text = {
                 Text(
-                    text = "将永久删除本机保存的 ${history.size} 条已拦截记录、${passed.size} 条未拦截（AI 放行）记录以及已提交的反馈；已标记的漏拦记录文档会保留。此操作不可撤销。",
+                    text = "将永久删除本机保存的 ${history.size} 条已拦截记录、${passed.size} 条未拦截（AI 放行）记录以及已提交的反馈；已标记的训练记录文档会保留。此操作不可撤销。",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -452,20 +460,24 @@ fun HistoryScreen(
     }
 }
 
-/** 生成漏拦文档的建议文件名：adeona_missed_yyyyMMdd_HHmmss.jsonl（点击导出时生成）。 */
+/**
+ * 生成训练记录文档的建议文件名：adeona_missed_yyyyMMdd_HHmmss.jsonl（点击导出时生成）。
+ * 文件名前缀保持不变，与文档/QA 报告中的既有描述兼容；文档内容已包含漏拦 / 误拦 / 准确三类样本。
+ */
 private fun missedDocumentFileName(): String {
     val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
     return "adeona_missed_$stamp.jsonl"
 }
 
 /**
- * 漏拦记录文档卡片：显示待导出条数；说明“标记即写入本机 JSONL、导出/上传成功后原文档清空开始新一轮”。
+ * 训练记录文档卡片：显示三类已标记样本计数（漏拦 / 误拦 / 准确）与待导出总数；
+ * 说明“在未拦截标漏拦、在已拦截标准确/误拦即写入本机待导出文档；导出/上传成功后原文档清空开始新一轮”。
  * 「导出并清空」与「一键反馈」并排（FlowRow 在大字体下自动换行，不截断按钮文字）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MissedDocumentCard(
-    count: Int,
+    counts: TrainingDocCounts,
     exporting: Boolean,
     uploading: Boolean,
     onExportClick: () -> Unit,
@@ -474,12 +486,12 @@ private fun MissedDocumentCard(
     AppCard {
         CardHeader(
             icon = Icons.Rounded.SaveAlt,
-            title = "漏拦记录文档",
-            subtitle = if (count > 0) "待导出 $count 条 · 本机 JSONL" else "暂无待导出的漏拦记录",
+            title = "训练记录文档",
+            subtitle = trainingDocSubtitle(counts),
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "在「未拦截」列表中把漏下的广告标记为漏拦后，消息内容会立即写入本机待导出文档。你可以「导出并清空」保存到本机文件，也可以「一键反馈」在确认后仅上传已标记的消息（未标记的消息不会上传，软件也绝不会自动上传任何数据）。导出或上传成功后原文档清空，开始新一轮记录。",
+            text = "在「未拦截」列表里标记漏拦、在「已拦截」列表里标记「准确」或「误拦」，消息就会立即写入本机待导出文档。你可以「导出并清空」保存到本机文件，也可以「一键反馈」在确认后仅上传已标记的消息；未标记的消息不会进入文档、不会上传，软件也绝不会自动上传任何数据。导出或上传成功后原文档清空，开始新一轮记录。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -491,7 +503,7 @@ private fun MissedDocumentCard(
         ) {
             Button(
                 onClick = onExportClick,
-                enabled = count > 0 && !exporting && !uploading,
+                enabled = !counts.isEmpty && !exporting && !uploading,
                 modifier = Modifier.heightIn(min = 48.dp),
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -517,7 +529,7 @@ private fun MissedDocumentCard(
             }
             OutlinedButton(
                 onClick = onUploadClick,
-                enabled = count > 0 && !uploading && !exporting,
+                enabled = !counts.isEmpty && !uploading && !exporting,
                 modifier = Modifier.heightIn(min = 48.dp),
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -542,10 +554,10 @@ private fun MissedDocumentCard(
                 )
             }
         }
-        if (count == 0) {
+        if (counts.isEmpty) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "先在下方「未拦截」列表里把漏拦广告标记出来，才有可导出或反馈的内容。",
+                text = "先在「未拦截」标记漏拦，或在「已拦截」标记「准确 / 误拦」，才有可导出或反馈的内容。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -554,7 +566,8 @@ private fun MissedDocumentCard(
 }
 
 /**
- * 「一键反馈」二次确认弹窗：明确告知仅上传已标记的消息；上传人留空则匿名（灰色 placeholder）。
+ * 「一键反馈」二次确认弹窗：明确告知仅上传已标记的漏拦 / 误拦 / 准确三类消息，
+ * 未标记的消息不上传、软件绝不自动上传；上传人留空则匿名（灰色 placeholder）。
  * 上传进行中不可关闭、不可重复提交。
  */
 @Composable
@@ -588,7 +601,7 @@ private fun UploadMissedDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "将上传已标记为漏拦的 $count 条消息，用于帮助 ADeona 训练和更新模型。请确认这些标记都是你愿意分享的数据；未标记的消息不会上传，软件也绝不会自动上传任何数据。",
+                    text = "将上传已标记为漏拦、误拦或准确的 $count 条消息，用于帮助 ADeona 训练和更新模型。请确认这些标记都是你愿意分享的数据；未标记的消息不会上传，软件也绝不会自动上传任何数据。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -781,6 +794,7 @@ private fun PassedNotificationCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryCard(
     item: HistoryItem,
@@ -851,20 +865,40 @@ private fun HistoryCard(
         }
         if (isCorrect || isFalsePositive) {
             Spacer(Modifier.height(6.dp))
-            if (isCorrect) {
-                StatusPill(
-                    text = "已反馈 · 准确",
-                    container = brand.successContainer,
-                    content = brand.onSuccessContainer,
-                    icon = Icons.Rounded.CheckCircle,
-                )
-            } else {
-                StatusPill(
-                    text = "已反馈 · 误拦",
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    content = MaterialTheme.colorScheme.onErrorContainer,
-                    icon = Icons.Rounded.Error,
-                )
+            // 已标记状态 + 明确的「恢复到未标记」按钮：点击即把该条样本从训练记录文档移除并重置为未标记。
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (isCorrect) {
+                    StatusPill(
+                        text = "已加入训练文档 · 准确",
+                        container = brand.successContainer,
+                        content = brand.onSuccessContainer,
+                        icon = Icons.Rounded.CheckCircle,
+                    )
+                } else {
+                    StatusPill(
+                        text = "已加入训练文档 · 误拦",
+                        container = MaterialTheme.colorScheme.errorContainer,
+                        content = MaterialTheme.colorScheme.onErrorContainer,
+                        icon = Icons.Rounded.Error,
+                    )
+                }
+                TextButton(
+                    onClick = { onFeedback(FeedbackLabel.NONE) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Undo,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(text = "恢复到未标记", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -879,7 +913,7 @@ private fun HistoryCard(
                 selectedContent = brand.onSuccess,
                 unselectedContent = MaterialTheme.colorScheme.primary,
                 icon = Icons.Rounded.ThumbUp,
-                onClick = { onFeedback(FeedbackLabel.CORRECT) },
+                onClick = { if (!isCorrect) onFeedback(FeedbackLabel.CORRECT) },
                 modifier = Modifier.weight(1f),
             )
             FeedbackButton(
@@ -889,7 +923,7 @@ private fun HistoryCard(
                 selectedContent = MaterialTheme.colorScheme.onErrorContainer,
                 unselectedContent = MaterialTheme.colorScheme.error,
                 icon = Icons.Rounded.ThumbDown,
-                onClick = { onFeedback(FeedbackLabel.FALSE_POSITIVE) },
+                onClick = { if (!isFalsePositive) onFeedback(FeedbackLabel.FALSE_POSITIVE) },
                 modifier = Modifier.weight(1f),
             )
         }

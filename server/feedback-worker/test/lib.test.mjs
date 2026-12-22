@@ -77,32 +77,56 @@ function expectValidationError(fn, code, status = 400) {
   });
 }
 
-test("normalizeLine keeps a minimal missed_ad line and exactly label=1", () => {
+test("normalizeLine accepts the three marked categories and rejects other missed_ad labels", () => {
   assert.deepEqual(normalizeLine({ text: "ad", label: 1, source: "missed_ad" }), {
     text: "ad",
     label: 1,
     source: "missed_ad",
   });
-  for (const label of [0, 2, -1, "1", true, null, undefined]) {
+  for (const label of [0, 1]) {
+    assert.deepEqual(normalizeLine({ text: "ad", label, source: "feedback" }), {
+      text: "ad",
+      label,
+      source: "feedback",
+    });
+  }
+  for (const label of [0, 2, -1, 0.5, "1", true, false, null, undefined]) {
     expectValidationError(() => normalizeLine({ text: "ad", label, source: "missed_ad" }), "invalid_label");
   }
 });
 
-test("normalizeLine rejects every non-missed_ad source, including mixed documents", () => {
-  for (const source of ["feedback", "ads", "", undefined, null, 1]) {
+test("normalizeLine rejects unknown sources and invalid feedback labels", () => {
+  for (const source of ["ads", "Feedback", "MISSED_AD", "missed_ad ", "", undefined, null, 1]) {
     expectValidationError(() => normalizeLine({ text: "ad", label: 1, source }), "invalid_source");
   }
-  const document = [
-    JSON.stringify(validLine()),
-    JSON.stringify({ text: "用户主动反馈", label: 1, source: "feedback" }),
-  ].join("\n");
-  expectValidationError(() => parseFeedbackDocument(document), "invalid_source");
+  for (const label of [2, -1, 0.5, 1.5, "0", "1", true, false, null, undefined, Number.NaN]) {
+    expectValidationError(() => normalizeLine({ text: "ad", label, source: "feedback" }), "invalid_label");
+  }
+});
 
-  const labelZero = [
-    JSON.stringify(validLine()),
-    JSON.stringify({ text: "not an ad", label: 0, source: "missed_ad" }),
-  ].join("\n");
-  expectValidationError(() => parseFeedbackDocument(labelZero), "invalid_label");
+test("parseFeedbackDocument accepts mixed missed_ad and feedback lines and preserves source/label", () => {
+  const lines = [
+    validLine({ text: "漏拦广告" }),
+    { text: "误拦正常通知", label: 0, source: "feedback" },
+    { text: "准确拦截广告", label: 1, source: "feedback" },
+  ];
+  const document = `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`;
+  assert.deepEqual(parseFeedbackDocument(document), lines);
+});
+
+test("parseFeedbackDocument rejects unknown sources and invalid labels in mixed documents", () => {
+  const badLines = [
+    [{ text: "未知来源", label: 1, source: "ads" }, "invalid_source"],
+    [{ text: "漏拦负标签", label: 0, source: "missed_ad" }, "invalid_label"],
+    [{ text: "误拦标签 2", label: 2, source: "feedback" }, "invalid_label"],
+    [{ text: "误拦布尔标签", label: true, source: "feedback" }, "invalid_label"],
+    [{ text: "误拦浮点标签", label: 0.5, source: "feedback" }, "invalid_label"],
+    [{ text: "误拦字符串标签", label: "0", source: "feedback" }, "invalid_label"],
+  ];
+  for (const [badLine, code] of badLines) {
+    const document = [JSON.stringify(validLine()), JSON.stringify(badLine)].join("\n");
+    expectValidationError(() => parseFeedbackDocument(document), code);
+  }
 });
 
 test("normalizeLine validates text: non-blank string, <= 4000 Unicode code points", () => {
@@ -118,6 +142,14 @@ test("normalizeLine validates text: non-blank string, <= 4000 Unicode code point
   );
   expectValidationError(
     () => normalizeLine({ text: "🙂".repeat(MAX_TEXT_CHARS + 1), label: 1, source: "missed_ad" }),
+    "text_too_long",
+  );
+  expectValidationError(
+    () => normalizeLine({ text: "   ", label: 0, source: "feedback" }),
+    "invalid_text",
+  );
+  expectValidationError(
+    () => normalizeLine({ text: "a".repeat(MAX_TEXT_CHARS + 1), label: 1, source: "feedback" }),
     "text_too_long",
   );
 });
@@ -436,8 +468,35 @@ test("buildPlaintext strips unknown top-level and line fields and re-normalizes 
   expectValidationError(() => buildPlaintext({ receivedAt: FIXED_ISO, lines: [] }), "empty_document");
   expectValidationError(() => buildPlaintext({ receivedAt: "", lines: [validLine()] }), "invalid_received_at");
   expectValidationError(
-    () => buildPlaintext({ receivedAt: FIXED_ISO, lines: [validLine({ source: "feedback" })] }),
+    () => buildPlaintext({ receivedAt: FIXED_ISO, lines: [validLine({ source: "unknown" })] }),
     "invalid_source",
+  );
+  assert.deepEqual(
+    buildPlaintext({
+      receivedAt: FIXED_ISO,
+      lines: [{ text: "误拦正常通知", label: 0, source: "feedback" }],
+    }).lines,
+    [{ text: "误拦正常通知", label: 0, source: "feedback" }],
+  );
+});
+
+test("buildPlaintext and AES-GCM round trip preserve all three feedback categories", async () => {
+  const lines = [
+    validLine({ text: "漏拦广告" }),
+    { text: "误拦正常通知", label: 0, source: "feedback" },
+    { text: "准确拦截广告", label: 1, source: "feedback" },
+  ];
+  const plaintext = buildPlaintext({ uploader: "u", receivedAt: FIXED_ISO, lines });
+  assert.deepEqual(plaintext.lines, lines);
+
+  const key = await importFeedbackKey(TEST_KEY_B64);
+  const envelope = await encryptFeedback({ plaintext, id: TEST_ID, key });
+  assert.deepEqual(Object.keys(envelope), ["v", "id", "alg", "iv", "data"]);
+  const decrypted = await decryptFeedback(envelope, key);
+  assert.deepEqual(decrypted.lines, lines);
+  assert.deepEqual(
+    decrypted.lines.map((line) => [line.source, line.label]),
+    [["missed_ad", 1], ["feedback", 0], ["feedback", 1]],
   );
 });
 

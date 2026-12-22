@@ -137,15 +137,28 @@ function copyOptionalFiniteNumber(obj, out, key) {
  * whitelisted fields. Unknown fields (prompts, titles, device ids, etc.) are
  * dropped rather than rejected or forwarded.
  *
- * Required: text (non-empty, <= 4000 code points), source === "missed_ad",
- * label === 1. Optional known fields: app, package, score, timestamp,
+ * Required: text (non-empty, <= 4000 code points), source + label in one of
+ * the three marked categories:
+ *   - source === "missed_ad" && label === 1 (missed ad);
+ *   - source === "feedback"  && label === 0 (false positive);
+ *   - source === "feedback"  && label === 1 (correct block).
+ * Label must be a JSON integer (booleans, strings and fractional numbers are
+ * rejected). Optional known fields: app, package, score, timestamp,
  * model_version, notification_id.
  */
 export function normalizeLine(input) {
   if (!isRecord(input)) throw new ValidationError("invalid_line");
 
-  if (input.source !== "missed_ad") throw new ValidationError("invalid_source");
-  if (input.label !== 1) throw new ValidationError("invalid_label");
+  const source = input.source;
+  if (source !== "missed_ad" && source !== "feedback") {
+    throw new ValidationError("invalid_source");
+  }
+  const label = input.label;
+  const labelAllowed =
+    typeof label === "number" &&
+    Number.isInteger(label) &&
+    (source === "missed_ad" ? label === 1 : label === 0 || label === 1);
+  if (!labelAllowed) throw new ValidationError("invalid_label");
   if (typeof input.text !== "string" || input.text.trim().length === 0) {
     throw new ValidationError("invalid_text");
   }
@@ -155,8 +168,8 @@ export function normalizeLine(input) {
 
   const out = {
     text: input.text,
-    label: 1,
-    source: "missed_ad",
+    label,
+    source,
   };
 
   copyOptionalString(input, out, "app", MAX_OPTIONAL_LINE_STRING_CHARS);
@@ -175,9 +188,10 @@ function byteLength(text) {
 
 /**
  * Parse an entire JSONL document. The document is accepted only when EVERY
- * non-empty line is a valid, marked missed_ad line. Any bad/mixed line rejects
- * the whole document (400). A trailing newline (and trailing blank lines) is
- * harmless; blank lines between records are rejected.
+ * non-empty line is a valid, marked feedback line (missed_ad label=1,
+ * feedback label=0/1). Any bad/mixed line rejects the whole document (400).
+ * A trailing newline (and trailing blank lines) is harmless; blank lines
+ * between records are rejected.
  */
 export function parseFeedbackDocument(document) {
   if (typeof document !== "string") {

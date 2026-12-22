@@ -754,11 +754,11 @@ private fun ExportCard(
         CardHeader(
             icon = Icons.Rounded.Description,
             title = "导出反馈数据",
-            subtitle = "JSONL 格式 · 每行一条已反馈记录",
+            subtitle = "准确 / 误拦 JSONL · 不包含漏拦",
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "已反馈 ${stats.feedbackCount} 条（准确 ${stats.correctFeedback} · 误拦 ${stats.falsePositives}）。仅「准确 / 误拦」记录会被导出，未反馈记录不包含在内。",
+            text = "已反馈 ${stats.feedbackCount} 条（准确 ${stats.correctFeedback} · 误拦 ${stats.falsePositives}）。这里仅导出「准确 / 误拦」两类反馈记录，不包含漏拦；包含漏拦、误拦、准确三类已标记样本的「训练记录文档」在「记录」页查看、导出或一键反馈。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1137,7 +1137,7 @@ private fun PrivacyCard() {
         PrivacyRow(
             icon = Icons.Rounded.CloudOff,
             title = "通知内容与反馈不会自动上传",
-            description = "网络仅在你主动点击「检查更新 / 下载更新 / 更新模型」，或在二次确认弹窗中点击「同意并上传」后使用；前者只访问更新服务获取版本与安装包，后者只上传已标记为漏拦的消息，未标记的消息与你明确提交的「准确 / 误拦」反馈不会上传。",
+            description = "网络仅在你主动点击「检查更新 / 下载更新 / 更新模型」，或在二次确认弹窗中点击「同意并上传」后使用；前者只访问更新服务获取版本与安装包，后者只上传已标记为漏拦、误拦或准确的消息，未标记的消息不会上传，软件也绝不会自动上传。",
         )
         PrivacyRow(
             icon = Icons.Rounded.Memory,
@@ -1151,8 +1151,8 @@ private fun PrivacyCard() {
         )
         PrivacyRow(
             icon = Icons.Rounded.Description,
-            title = "放行通知与漏拦文档仅在本机留存",
-            description = "为便于复查，AI 放行的通知最多在本机保留最近 200 条；标记的漏拦消息写入本机待导出文档，手动导出删除或一键反馈成功后才清空；软件不会自动上传。",
+            title = "放行通知与训练记录文档仅在本机留存",
+            description = "为便于复查，AI 放行的通知最多在本机保留最近 200 条；在「未拦截」标记漏拦、在「已拦截」标记准确 / 误拦的消息写入本机待导出文档，手动导出删除或一键反馈成功后才清空；软件不会自动上传。",
         )
     }
 }

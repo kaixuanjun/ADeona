@@ -1,0 +1,96 @@
+{
+  "tool": "ml/build_v51_hard_cases.py",
+  "generatedAt": "2026-12-22T12:19:12Z",
+  "simThreshold": 0.55,
+  "reportedFp": {
+    "path": "C:\\Users\\Kai_x\\Downloads\\AD Killer\\ml\\locked_eval\\reported_fp_20261222.jsonl",
+    "rows": 102,
+    "originals": 2,
+    "variantsEvalOnly": 100,
+    "dedupedNormalizedVariants": 4,
+    "byGroup": {
+      "colloquial": 30,
+      "original": 2,
+      "paraphrase_ai": 32,
+      "punct": 16,
+      "punct_ai": 7,
+      "wechat_title": 15
+    },
+    "guardExcludedNearOriginal": [
+      "微信你是独立使用dpsk做的吗",
+      "微信:你是独立使用dpsk做的吗?",
+      "微信:你是独立使用dpsk做的吗",
+      "微信你是独立使用dpsk做的吗?",
+      "张三:你是独立使用dpsk做的吗?",
+      "张三你是独立使用dpsk做的吗",
+      "你是独立使用dpsk做的吗?",
+      "你是独立使用dpsk做的吗!",
+      "你是独立使用dpsk做的吗。",
+      "你是独立使用dpsk做的吗...",
+      "你是独立使用dpsk做的吗?!",
+      "你是独立使用dpsk做的吗??",
+      "你是独立使用dpsk做的吗~",
+      "你是独立使用dpsk做出来的吗",
+      "你是自己独立使用dpsk做的吗",
+      "这是你独立使用dpsk做的吗",
+      "你这东西是独立使用dpsk做的吗",
+      "你是不是独立使用dpsk做的",
+      "你是独立使用dpsk做的,对吧",
+      "你独立使用dpsk做的吗",
+      "你是独立使用dpsk做的嘛"
+    ]
+  },
+  "hardCases": {
+    "path": "C:\\Users\\Kai_x\\Downloads\\AD Killer\\ml\\data\\hard_cases_20261222.jsonl",
+    "guardRows": 9432,
+    "simThreshold": 0.55,
+    "candidates": 174,
+    "accepted": 174,
+    "rejected": 0,
+    "rejectedByReason": {},
+    "rejects": [],
+    "byLabel": {
+      "ad": 58,
+      "normal": 116
+    },
+    "byCategory": {
+      "hard_negative_chat_courier": 35,
+      "hard_negative_colloquial_praise": 30,
+      "hard_negative_promo_vocab_normal": 30,
+      "hard_negative_reported_fp": 2,
+      "hard_negative_tool_ai_question": 19,
+      "hard_positive_soft_ad": 58
+    }
+  },
+  "feedbackFixture": {
+    "path": "C:\\Users\\Kai_x\\Downloads\\AD Killer\\ml\\data\\v51_feedback_fixture.jsonl",
+    "synthetic": true,
+    "candidates": 32,
+    "accepted": 32,
+    "rejected": 0,
+    "rejects": [],
+    "bySourceLabel": {
+      "feedback:0": 12,
+      "feedback:1": 8,
+      "missed_ad:1": 12
+    }
+  },
+  "evalGuards": {
+    "dataDir": "C:\\Users\\Kai_x\\Downloads\\AD Killer\\ml\\data_v5_nodebias",
+    "rows": 9432,
+    "sets": [
+      "data_v5_nodebias/val",
+      "data_v5_nodebias/test",
+      "test_cases.json",
+      "curated_test_cases.json",
+      "locked_cases.json",
+      "public_holdout",
+      "reported_fp_*.jsonl in_train=false excl. near-original variants"
+    ]
+  },
+  "sha256": {
+    "reportedFp": "f70a77e1621d9140e724611f83491b0fd13fac112335bc7b68baff7a4ff39214",
+    "hardCases": "7a1d1e53a47a701ca39b4b1811ec72512ae16035b14f746c3effc420fdb135ba",
+    "feedbackFixture": "8da0ad81d57774c9c2ca607729b86a9a06de3d9e321b103ed30db46d9e9fceaa"
+  }
+}

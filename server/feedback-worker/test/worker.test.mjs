@@ -174,6 +174,41 @@ test("POST /v1/feedback: valid batch is validated, encrypted and stored in KV", 
   assert.equal(JSON.stringify(plaintext).includes("DO_NOT_STORE"), false);
 });
 
+test("POST /v1/feedback: mixed missed_ad and feedback lines survive encryption, KV and export", async () => {
+  const lines = [
+    validLine({ text: "漏拦广告" }),
+    { text: "误拦正常通知", label: 0, source: "feedback", app: "微信" },
+    { text: "准确拦截广告", label: 1, source: "feedback" },
+  ];
+  const payload = validPayload({
+    document: `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`,
+  });
+  const kv = new FakeKv();
+  const response = await handleRequest(makeRequest(payload), makeEnv(kv), {
+    now: NOW,
+    randomBytes: deterministicRandom(),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, id: FIRST_ID, accepted: 3 });
+
+  const key = await importFeedbackKey(TEST_KEY_B64);
+  const plaintext = await decryptFeedback(storedEnvelope(kv), key);
+  assert.deepEqual(plaintext.lines, lines);
+
+  const exported = await handleRequest(makeRequest(undefined, {
+    method: "GET",
+    path: "/v1/export?limit=10",
+    headers: { authorization: `Bearer ${TEST_TOKEN}` },
+  }), makeEnv(kv));
+  assert.equal(exported.status, 200);
+  const body = await exported.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].key, `inbox:${FIRST_ID}`);
+  const exportedPlaintext = await decryptFeedback(body.items[0].envelope, key);
+  assert.deepEqual(exportedPlaintext.lines, lines);
+  assert.deepEqual(kv.deleteCalls, [], "export must not delete acknowledged keys");
+});
+
 test("POST /v1/feedback: blank uploader -> 匿名 and minimal fields are accepted", async () => {
   const payload = {
     schema: "adeona-feedback-v1",
@@ -247,8 +282,12 @@ test("POST /v1/feedback: invalid, mixed and oversized documents reject before to
     { code: "empty_document", payload: validPayload({ document: " \n\n" }) },
     { code: "invalid_line_json", payload: validPayload({ document: `${JSON.stringify(validLine())}\n{broken` }) },
     { code: "invalid_line_blank", payload: validPayload({ document: `${JSON.stringify(validLine())}\n\n${JSON.stringify(validLine())}` }) },
-    { code: "invalid_source", payload: validPayload({ document: doc(validLine(), { text: "主动反馈", label: 1, source: "feedback" }) }) },
-    { code: "invalid_label", payload: validPayload({ document: doc(validLine(), { text: "负样本", label: 0, source: "missed_ad" }) }) },
+    { code: "invalid_source", payload: validPayload({ document: doc(validLine(), { text: "未知来源", label: 1, source: "ads" }) }) },
+    { code: "invalid_label", payload: validPayload({ document: doc(validLine(), { text: "漏拦负标签", label: 0, source: "missed_ad" }) }) },
+    { code: "invalid_label", payload: validPayload({ document: doc(validLine(), { text: "误拦标签 2", label: 2, source: "feedback" }) }) },
+    { code: "invalid_label", payload: validPayload({ document: doc(validLine(), { text: "误拦布尔标签", label: true, source: "feedback" }) }) },
+    { code: "invalid_label", payload: validPayload({ document: doc(validLine(), { text: "误拦浮点标签", label: 0.5, source: "feedback" }) }) },
+    { code: "invalid_label", payload: validPayload({ document: doc(validLine(), { text: "误拦字符串标签", label: "0", source: "feedback" }) }) },
     { code: "invalid_text", payload: validPayload({ document: doc(validLine(), { text: "   ", label: 1, source: "missed_ad" }) }) },
     { code: "text_too_long", payload: validPayload({ document: doc(validLine({ text: longText })) }) },
     { code: "too_many_lines", payload: validPayload({ document: lines2001 }) },
@@ -583,7 +622,7 @@ test("request handling never writes user text, tokens, keys or upstream bodies t
     assert.equal(response.status, 200);
 
     response = await handleRequest(
-      makeRequest(validPayload({ document: JSON.stringify({ text: "PRIVATE_USER_TEXT", label: 1, source: "feedback" }) })),
+      makeRequest(validPayload({ document: JSON.stringify({ text: "PRIVATE_USER_TEXT", label: 1, source: "ads" }) })),
       env,
       { now: NOW, randomBytes: deterministicRandom() },
     );

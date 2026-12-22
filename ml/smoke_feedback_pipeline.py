@@ -30,7 +30,8 @@ ML_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ML_DIR))
 
 from common import load_json, read_jsonl, save_json, write_jsonl  # noqa: E402
-from consume_feedback import make_envelope  # noqa: E402
+from consume_feedback import (CLASS_CORRECT, CLASS_FALSE_POSITIVE, CLASS_MISSED,  # noqa: E402
+                              make_envelope)
 
 PY = sys.executable
 APP_ASSETS = ML_DIR.parent / "app" / "src" / "main" / "assets" / "ai"
@@ -111,6 +112,21 @@ def main() -> int:
         for r in lines_env3:
             r["label"] = 1
         lines_env1.append({"text": "【烟测】格式错误行", "label": "1", "source": "missed_ad"})  # invalid label type
+        # three feedback classes: false positive (feedback+0) and correct block (feedback+1)
+        lines_env1 += [
+            {"text": "【烟测误拦00】今天下午三点开组会，地点改到二楼会议室，别迟到。", "label": 0,
+             "source": "feedback", "app": "烟测应用", "package": "com.example.adeona.smoke",
+             "model_version": "5.0.0", "notification_id": "e1-fp-00"},
+            {"text": "【烟测误拦01】周末一起去看电影吗？我先买票，回头你转我就行。", "label": 0,
+             "source": "feedback", "app": "烟测应用", "package": "com.example.adeona.smoke",
+             "model_version": "5.0.0", "notification_id": "e1-fp-01"},
+            {"text": "【烟测准确00】直播间限时下单立减30元，点击链接领取专属优惠券，先到先得。", "label": 1,
+             "source": "feedback", "app": "烟测应用", "package": "com.example.adeona.smoke",
+             "model_version": "5.0.0", "notification_id": "e1-ok-00"},
+            {"text": "【烟测准确01】新会员注册即送百元礼包，专属福利仅限今天，回复1立即领取。", "label": 1,
+             "source": "feedback", "app": "烟测应用", "package": "com.example.adeona.smoke",
+             "model_version": "5.0.0", "notification_id": "e1-ok-01"},
+        ]
         env1 = make_envelope(key, "20261222-010101-aaaaaa", "烟测用户甲", lines_env1)
         env3 = make_envelope(key, "20261222-010102-bbbbbb", "烟测用户乙", lines_env3)
         env4 = make_envelope(key, "20261222-010103-cccccc", "   ", lines_env1[:2])
@@ -132,7 +148,11 @@ def main() -> int:
         fb_rows = read_jsonl(fb_round_p) if fb_round_p.exists() else []
         checks["consume_exit0"] = rc == 0
         checks["consume_kept"] = len(fb_rows) >= 20 and stats.get("counts", {}).get("kept") == len(fb_rows)
-        checks["consume_label1_no_uploader"] = all(r["label"] == 1 and r.get("source") == "missed_ad" and "uploader" not in r for r in fb_rows)
+        checks["consume_three_classes"] = (
+            all("uploader" not in r for r in fb_rows)
+            and {(r["source"], r["label"]) for r in fb_rows} == {("missed_ad", 1), ("feedback", 0), ("feedback", 1)}
+            and stats.get("byClass", {}).get("kept") == {CLASS_MISSED: 24, CLASS_FALSE_POSITIVE: 2, CLASS_CORRECT: 2}
+            and stats.get("keptByLabel") == {"ad": 26, "normal": 2})
         checks["consume_moved"] = len(stats.get("moved", {}).get("processed", [])) == 3 and len(stats.get("moved", {}).get("quarantine", [])) == 1
 
         # ---------- tiny training data for smoke ----------
@@ -168,10 +188,14 @@ def main() -> int:
         checks["retrain_fp32_onnx"] = meta.get("quantization") == "fp32" and gate.get("interface", {}).get("pass") is True
         checks["retrain_vocab_size_same"] = meta.get("vocabSize") == len(load_json(APP_ASSETS / "vocab.json")["tokens"])
         checks["retrain_extra_train_used"] = (mj.get("feedback", {}).get("usableLabel1Rows", 0) >= 20 and
+                                             mj.get("feedback", {}).get("usableLabel0Rows") == 2 and
+                                             mj.get("feedback", {}).get("byClass", {}).get(CLASS_MISSED) == 24 and
                                              mj.get("training", {}).get("extraTrain", {}).get("added", 0) >= 20)
         checks["retrain_metrics_present"] = all(k in mj.get("datasets", {}) for k in
                                                  ("curated275", "old269", "locked600", "publicHoldoutEnglish",
-                                                  "generatedTest", "val")) and bool(mj.get("gates"))
+                                                  "generatedTest", "val", "reportedFp")) and bool(mj.get("gates"))
+        checks["retrain_reports_present"] = all((cand / f).exists() for f in
+                                                ("threshold_scan.json", "reported_fp_report.json"))
         checks["retrain_history"] = load_json(work / "train_history.json").get("totalSeconds") is not None
 
         # ---------- prepare_release (temp targets) ----------

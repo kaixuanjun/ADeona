@@ -28,7 +28,7 @@ data class FeedbackUploadResult(
  * POST <endpoint>
  * Content-Type: application/json; charset=utf-8
  * {"schema":"adeona-feedback-v1","consent":true,"uploader":"昵称或匿名",
- *  "clientVersion":"1.2.0","modelVersion":"5.0.0","document":"<已标记漏拦 JSONL>"}
+ *  "clientVersion":"1.2.0","modelVersion":"5.0.0","document":"<已标记记录 JSONL（漏拦 missed_ad + 反馈 feedback）>"}
  * ```
  * 仅当 HTTP 2xx 且响应 JSON `ok:true` 才算成功；成功响应字段 `id`（兼容 `uploadId`）、
  * `accepted`、`message`。失败时保留 pending 文档，由调用方决定是否清空（清空只能由调用方在成功后执行）。
@@ -91,7 +91,7 @@ object FeedbackUploader {
     }
 
     /**
-     * 上传已标记漏拦 JSONL。永不抛出：超时/非 2xx/网络错误/坏响应都返回 ok=false 的可展示信息。
+     * 上传已标记记录 JSONL（统一训练记录文档）。永不抛出：超时/非 2xx/网络错误/坏响应都返回 ok=false 的可展示信息。
      * 成功且 ok:true 时调用方负责调用 repository.clearMissedDocument() 清空 pending 文档。
      */
     suspend fun upload(
@@ -114,7 +114,7 @@ object FeedbackUploader {
             return@withContext FeedbackUploadResult(false, "反馈上传地址必须使用 HTTPS")
         }
         if (documentJsonl.isBlank()) {
-            return@withContext FeedbackUploadResult(false, "没有可上传的已标记漏拦记录")
+            return@withContext FeedbackUploadResult(false, "没有可上传的已标记记录")
         }
         val payload = buildPayload(documentJsonl, uploader, clientVersion, modelVersion)
         val bytes = payload.toByteArray(Charsets.UTF_8)
