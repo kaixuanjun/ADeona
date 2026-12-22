@@ -874,3 +874,69 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
   - `scripts/qa/.venv/Scripts/python.exe scripts/qa/verify_adeona_v12_release.py`（48/0/1/3，见 stdout）
   - `scripts/qa/.venv/Scripts/python.exe scripts/qa/inspect_db.py scripts/qa/artifacts/adeona_v12_e2e/06_adeona.db --json-out scripts/qa/artifacts/adeona_v12_e2e/06_db_dump.json`（DB 解析）
   - `scripts/qa/.venv/Scripts/python.exe scripts/qa/validate_missed_jsonl.py <file> --expect-count N`（各 pending/export 文件校验）
+
+## 16. 最终 debug APK 16BA53D0 聚焦复验（2026-12-22 12:18–12:28 +08，前置证据）
+
+### 16.1 被测对象与安装
+
+- APK 快照：`scripts/qa/artifacts/adeona_v12_final/app-debug-adeona-v1.2.0-final.apk`，**70,538,828 B**，SHA-256 `16ba53d0011d03e4431b3038f81945d08e0fa040c89711e5b4c5f9c51e83d0a7`；`aapt2`：com.adeona.app / versionCode 4 / versionName 1.2.0 / ADeona，`excludeFromRecents=true`；笼统的旧 debug 证据见 §15（D220BA3A）。
+- 干净安装后撤销通知权限、关闭 listener；启动显示系统通知权限弹窗，点 ALLOW 后 `POST_NOTIFICATIONS: granted=true`；首页保护中。初始常驻通知“ADeona 常驻防护运行中 / 等待开启通知使用权 · 今日已拦截 0 条”，`GuardService isForeground=true foregroundId=1001 types=40000000`；allow_listener 后文案变为“通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 0 条”，UI 通知使用权“已连接”。证据：`01_permission_dialog.png`、`04_disallow_listener.txt`、`07_permission.txt`、`08_guard_service_initial.txt`、`09_notification_after_listener.txt`、`ui_02_home.xml`、`ui_03_home_connected.xml`、`03_home_connected.png`。
+- 发正常通知“周末聚餐 / 听说你中奖了，恭喜！周末有空一起吃饭吗？”→首页今日扫描 1/拦截 0；记录页“未拦截 1”；标记得 pending 247 B 单行 id1；UI“待导出 1 条 · 本机 JSONL”。证据：`10_post_normal.txt`、`11_notification_after_normal.txt`、`ui_04_home_after.xml`、`ui_06_passed.xml`、`ui_07_marked.xml`、`13_pending_validate.json`。
+- 注意：`13_pending_after_mark.jsonl`（248 B）经 `adb shell cat` 拉取被 PTY 转成 CRLF，validator 报 CR 错误；这是传输问题，改用 `exec-out` 的正确字节以 `20_pending_second_mark.jsonl` 223 B 校验通过。
+
+### 16.2 一键反馈上传与 QA-A02 观察项
+
+- 第一次上传（正常通知 id1，endpoint 为 gcore `update/config.json` 的 `https://adeona-feedback.pages.dev/v1/feedback`）：点“同意并上传”，5 s 后 `14_pending_after_upload.jsonl` 为 **0 B**（`14_pending_validate.json` ok count0），但弹窗仍停留并显示“将以上传人「匿名」上传 0 条已标记消息”；点取消后 UI 回到“暂无待导出的漏拦记录”、未拦截 1 条保留。证据：`07_feedback_dialog.png`、`ui_08_feedback_dialog.xml`、`ui_09_after_upload.xml`、`08_after_upload.png`、`ui_10_after_cancel.xml`。
+- 第二次（项目提醒 id2）：`20_pending_second_mark.jsonl` 223 B / id2 校验通过；点同意后 4 s 内弹窗自动关闭，Snackbar“已上传 1 条，原文档已清空”，UI 暂无待导出、未拦截 2 条保留；`21_pending_after_upload2.jsonl` 0 B（`21_pending_validate2.json`）。证据：`ui_18_feedback2_dialog.xml`、`21_feedback2_after_upload.png`、`ui_19_feedback2_after_upload.xml`、`ui_20_feedback2_after_6s.xml`、`22_logcat_upload2.txt`。
+- **观察项 QA-A02（轻微 UI 时序，非阻塞）**：第一次上传成功清空 pending 后弹窗未自动关闭，第二次正常。当前源码 `app/src/main/java/com/adeona/app/ui/screens/HistoryScreen.kt:146-153` 的 `LaunchedEffect(missed.count, showUploadDialog)` 条件为 `if (showUploadDialog && missed.count == 0 && !uploadingMissed)`，key 未包含 `uploadingMissed`；当 `missed.count` 先于 `uploadingMissed=false` 变化时 effect 不重跑。`AppViewModel.kt:433-454` 成功才清 pending 并 finally 复位 uploading（pending 0 B 只能来自成功路径）。建议把 `uploadingMissed` 加入 key。release 单次上传未见此现象（§17）。
+
+### 16.3 设置检查更新与最近任务（16BA）
+
+- update 卡初始/点击后：客户端“失败 / 当前 1.2.0 · 最新版本未获取”，离线模型“已是最新 / 当前 5.0.0 · 最新 5.0.0”，错误“下载失败（HTTP 404）”；`16_logcat_update_check.txt` 仅 `W UpdateManager: 检查客户端更新失败: UpdateException: 下载失败（HTTP 404）`。gcore：`update/model.json` 200、`config.json` 200（feedbackEndpoint 已配置）、`client.json` 404。证据：`ui_12/13/14_settings_*.xml`、`10_settings_update_before.png`、`11_settings_checking.png`、`12_settings_after_check.png`、`cdn_config.json.txt`。
+- 最近任务 QA-A01 在 16BA 的 API 34 AVD 上仍间歇复现：序列 A 直接 `KEYCODE_APP_SWITCH` 后 1/3/6 s 截图均见 ADeona Home 卡（`18_recents_a1_t1.png`、`19_recents_a1_t3.png`、`20_recents_a1_t6.png`，sha 相同）；之后三次 direct/Home 重进只显示 Settings（`21/22/23/24/25/26`）。force-stop 冷启动后再测：t1 为占位卡（`28_fresh_recents_t1.png`），t3/t6 为 ADeona UI 卡（`29_fresh_recents_t3.png`、`30_fresh_recents_t6.png`），两次 relaunch direct 1/4 s 仍有 ADeona 卡（`31–34`），Home→最近任务 1/4 s 仅 Settings（`35/36`）；所有节点 `dumpsys activity recents` 对 com.adeona.app 0 匹配，焦点/任务列表显示 launcher。最终 FGS 存活（`24_final_fgs_line.txt`），logcat FATAL/崩溃 0、crash buffer 0 B（`23_logcat_crash_buffer.txt`）。
+- 源码已含 `setRecentsScreenshotEnabled(false)`、`finishAndRemoveTask()`（`MainActivity.kt:172/181-186`），但未能消除直接入口的间歇卡片；结论维持 QA-A01（API 34 AVD Quickstep 侧残留，Home 路径正常，不阻断常驻防护），不修改生产代码。
+
+### 16.4 证据归档
+
+- `scripts/qa/artifacts/adeona_v12_final/`（89 文件）：APK 快照、`aapt2_badging.txt`、`manifest_xmltree.txt`、UI XML/截图、pending JSONL 与校验 JSON、logcat/更新日志、recents 截图与 `18_recents_fresh_timeline.txt`。
+
+## 17. 最终发布对象：ADeona 1.2.0 固定签名 release APK（25DC4F68，2026-12-22 12:27–12:36 +08）
+
+### 17.1 被测对象、签名与资产
+
+- 交付包：`scripts/qa/artifacts/adeona_v12_release/app-release-adeona-v1.2.0.apk`（原构建输出 `app/build/outputs/apk/release/app-release.apk`），**63,848,033 B**，SHA-256 `25DC4F688E5AB316FF9C961717E6A2CE717449E3573275363ABE24291815B12F`。
+- `apksigner verify --verbose --print-certs`：**Verifies**（APK Signature Scheme v2=true；v1/v3=false），Signer #1 `CN=ADeona, O=ADeona, C=CN`，RSA 4096；证书 SHA-256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`（`apksigner_verify.txt`）。
+- `aapt2`/`dumpsys package`：package com.adeona.app、versionCode 4 / versionName 1.2.0、label ADeona；`pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]`（无 DEBUGGABLE）、targetSdk 34；主进程 ABI x86_64。安装后设备 `/data/app/.../base.apk` 回拉 SHA-256 与交付包完全一致（`installed_release_base.apk`、`29_pm_path.txt`、`30_final_package.txt`）。
+- 包内模型资产（`release_apk_assets.json`）：`assets/ai/ad_classifier.onnx` 2,160,544 B `E0E48FDF…87CEE`、`vocab.json` 14,457 B `193B6479…9C89B75`、`model_meta.json` 710 B `86BB5BDB…584C2C71`，三项与本地 `app/src/main/assets/ai` 逐字节一致，allMatch=true；与 §13 最终 v5.0.0 权重一致，阈值 0.75。
+- 发布 CDN 探测（`40_gcore_probe.txt`，gcore `@main/update/`）：`model.json` 200 / 823 B / `e1bd1a23…098061`（与本地 `update/model.json` 一致）；`config.json` 200 / 77 B / `1b049a8c…dc9810`，`feedbackEndpoint=https://adeona-feedback.pages.dev/v1/feedback`；`client.json` **404**（74 B，尚未发布）。`update/model.json` 三文件 release URL 及 CDN repo copy 在 §15 的 `release_verify` 中已验证可下载且哈希一致（48 PASS / 0 FAIL / 1 UNVERIFIED / 3 INFO，唯一 UNVERIFIED 为 client.json 404）。
+
+### 17.2 安装、权限、监听与分类（真 release 包）
+
+- 卸载 16BA debug（`Success`，`01_uninstall_debug.txt`）→ 安装 release（`Success`，`02_install_release.txt`）→ 启动显示系统通知权限弹窗（`01_permission_dialog.png`、`ui_01_permission_dialog.xml`）；点 ALLOW 后 `POST_NOTIFICATIONS: granted=true`（`04_permission_version.txt`）。
+- `GuardService` 前台：`isForeground=true foregroundId=1001 types=40000000`；初始通知标题“ADeona 常驻防护运行中”、正文“等待开启通知使用权 · 今日已拦截 0 条”；`cmd notification allow_listener` 后正文“通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 0 条”，首页通知使用权“已连接”。证据：`05_guard_initial.txt`、`06_notification_initial.txt`、`07_notification_after_listener.txt`、`08_guard_after_listener.txt`、`09_enabled_listeners.txt`、`02_home_after_allow.png`、`03_home_connected.png`、`ui_03_home_connected.xml`。
+- 发正常通知（`项目提醒 / 明天上午十点开会，别迟到`）与广告通知（`限时特惠 / 限时特惠，全场5折，手慢无！`）各 1 条：5 s 后正常通知保留在活跃通知，广告通知不在活跃列表；首页“今日拦截 1 / 今日扫描 2”，累计拦截 1 / 扫描 2，常驻通知“今日已拦截 1 条”。DB（adb root 拉取 `33_adeona.db*`，`inspect_db.py` → `33_db_dump.json`）：`allowed_recent` 1 行 id1 `项目提醒` p=0.025499、`history` 1 行 BLOCKED `限时特惠` p=0.956222（reason `AI 判定为广告营销 (p=0.96)`、model 5.0.0）、`daily_stats` 2026-12-22 scanned=2 blocked=1。证据：`10_post_normal.txt`、`11_post_ad.txt`、`12_notification_after_posts.txt`、`04_home_after_posts.png`、`ui_04_home_after_posts.xml`、`13_guard_after_posts.txt`、`33_db_dump.json`。
+
+### 17.3 漏拦标记、匿名上传弹窗与配置上传
+
+- 记录页→未拦截 Tab（`未拦截 1`，卡片“项目提醒 广告概率 3% 模型 5.0.0 标记为漏拦”）→点击“标记为漏拦”→UI“待导出 1 条 · 本机 JSONL”，卡片胶囊“已记为漏拦 · 已写入待导出文档”，Toast“已记录为漏拦，消息内容已写入本机待导出文档”。证据：`ui_05_history.xml`、`ui_06_passed.xml`、`ui_07_marked.xml`、`05_passed_list.png`。
+- release 不可调试：`run-as com.adeona.app cat files/missed_ads_pending.jsonl` 返回 `run-as: package not debuggable: com.adeona.app`（47 B），**不是 app 数据**；该 47 B 输出另存 `14_runas_not_debuggable.txt` / `14_pending_marked.jsonl`（及 14b）。通过 `adb root`（emulator 支持）读取真实 pending：`14c_pending_marked.jsonl` **223 B / 1 行 / id1**，`validate_missed_jsonl.py --expect-count 1` → ok（`14c_pending_validate.json`），内容 `{"text":"项目提醒 明天上午十点开会，别迟到","label":1,"source":"missed_ad","app":"Shell","package":"com.android.shell","score":0.025499,"timestamp":1797913817618,"model_version":"5.0.0","notification_id":1}`。
+- 点“一键反馈”：弹窗完整显示标题“一键反馈”、说明“将上传已标记为漏拦的 1 条消息…未标记的消息不会上传，软件也绝不会自动上传任何数据。”、输入框“上传人（选填）”/placeholder“匿名”（未聚焦）、支持文本“留空将匿名上传；填写昵称后会出现在模型更新感谢名单中”、汇总“将以上传人「匿名」上传 1 条已标记消息”、按钮“取消/同意并上传”。证据：`06_feedback_dialog.png`、`ui_08_feedback_dialog.xml`。
+- 点“同意并上传”，等待 6 s：弹窗自动关闭，UI 回到记录页“暂无待导出的漏拦记录”、未拦截 1 条仍保留、可重新标记；`15_pending_after_upload.jsonl` **0 B**（`15_pending_validate.json` ok count0）；`33_pending_final.jsonl` 0 B。证据：`07_after_upload.png`、`ui_09_after_upload.xml`、`15_pending_after_upload.jsonl`。**配置 endpoint 的本机上传流程 PASS**：gcore config 已配置非空 HTTPS endpoint，点击同意后 pending 清空且仅成功路径会 `clearMissedDocument()`；**服务端实际接收/落库/感谢名单为 UNVERIFIED**（未抓包，无服务端查询结果）。
+
+### 17.4 设置检查更新
+
+- 设置页顶部“判定阈值 0.75 / 默认值 0.75”（`ui_11_settings_top.xml`、`08_settings_top.png`）；滚至“自动更新”卡（`ui_15_settings_update_after.xml`、`13_settings_update_after.png`）：点击“检查更新”后显示 **客户端 失败 / 当前 1.2.0 · 最新版本未获取**，**离线模型 已是最新 / 当前 5.0.0 · 最新 5.0.0**，错误红字 **下载失败（HTTP 404）**，按钮恢复可用；`12_logcat_update_check.txt` 记录 `W UpdateManager: 检查客户端更新失败: UpdateException: 下载失败（HTTP 404）`，无其它异常。
+- 结论：模型清单读取与“已是最新 v5.0.0”判定 PASS；客户端检查因 CDN `update/client.json` 尚未发布而 404（与 gcore 探测一致），客户端新版本下载/安装为 **UNVERIFIED**，不判 app 缺陷。
+
+### 17.5 最近任务路径（QA-A01 在 release 的复测）
+
+- 首次 release 直接路径（`am start` 1.2 s → `KEYCODE_APP_SWITCH`，1.2/3.4/6.4 s）：`20/21/22_recents_direct_t*` 仅显示 Settings 卡片，无 ADeona；`dumpsys activity recents` 0 匹配（`20_recents_direct_dumpsys.txt`）。Home 路径（app→Home→再次 APP_SWITCH）：`24_recents_after_home_path.png` 仅 Settings（sha 与 22 相同）。
+- 第二次 release 对照（先确认 `mCurrentFocus=com.adeona.app/.MainActivity`，截图 `25_app_before_direct.png` 显示 ADeona 首页，再 `KEYCODE_APP_SWITCH`）：`26_recents_direct2_t1.png`（1.3 s）与 `27_recents_direct2_t3.png`（3.5 s）均显示 **ADeona 卡片**（“保护中 / 今日拦截 1 / 今日扫描 2 / 通知使用权已连接”）；同时 `25_recents_direct2_dumpsys.txt` 中 `com.adeona.app` **0 匹配**，焦点在 `QuickstepLauncher`。随后 Home→启动→Home→最近任务：`28_recents_after_home2.png` 仅 Settings（`26_recents_home2_dumpsys.txt` 0 匹配）。
+- 结论：**QA-A01 间歇现象在 release 上也复现**（release 直接入口 2 次中 1 次在概览中保留 ADeona 卡片 1.3–3.5 s+；另一次及 Home 路径 2/2 无卡片）；任务已从系统 recents 移除、进程与 FGS 继续存活（`27_guard_final.txt`）。维持 §15.4 的 API 34 AVD Quickstep 限制/非阻塞定级，不因签名或截图开关变化而彻底消除；UI 负责人/lead 可决定是否后续在 app 侧调整移除时机。
+
+### 17.6 日志、完整性及最终结论
+
+- 日志：release 证据目录内 4 个 `*logcat*.txt`（含 `12_logcat_update_check.txt`、`16_logcat_upload.txt`、`28_logcat_release_final.txt` 856 行）汇总扫描 `FATAL EXCEPTION|ANR in com.adeona|OrtException|Process: com.adeona.app|模型加载失败` 命中 **0**；crash buffer 0 B（`28b_logcat_crash.txt`）。最终设备状态：POST_NOTIFICATIONS granted=true、enabled listener 含 `com.adeona.app/com.adeona.app.service.AdGuardListenerService`、GuardService isForeground=true id1001 types40000000、常驻通知“通知监听已连接 · 广告拦截已就绪 · Shizuku 增强未开启 · 今日已拦截 1 条”（`30_final_package.txt`、`31_final_listeners.txt`、`32_final_notifications.txt`、`27_guard_final.txt`）。
+- **最终验收对象**：`app-release.apk` / 快照 `adeona_v12_release/app-release-adeona-v1.2.0.apk`，63,848,033 B，SHA-256 `25DC4F688E5AB316FF9C961717E6A2CE717449E3573275363ABE24291815B12F`，v2 签名证书 SHA-256 `24a492b3fba3e917a3768bf2f65b1ef9bc747a6457295cb02567345a25e9fa7f`。§15（D220BA3A）与 §16（16BA53D0）debug 证据作为前置迭代证据保留，不替代本 release 对象。
+- **结论（固定签名 release）**：安装/启动、通知权限、常驻前台服务、通知监听就绪文案、正常通知保留与广告通知拦截（p=0.0255 allowed / p=0.9562 BLOCKED）、未拦截标记与 pending JSONL、匿名上传弹窗与本机上传清空、设置页阈值/版本与模型更新检查、Home 路径最近任务清理、无 FATAL 均 **PASS**。**OPEN/UNVERIFIED**：① QA-A01 最近任务直接入口间歇性卡片残留（API34 AVD，任务已从系统移除、防护不中断，非阻塞）；② `update/client.json` 仍 404，客户端更新下载/安装未验证（UNVERIFIED）；③ 反馈真实服务端接收/落库未抓包验证（本机成功路径与 pending 清空 PASS，服务端 UNVERIFIED）；④ QA-A02 反馈弹窗关闭时序（16BA 第一次复现，源码 key 未含 uploadingMissed，release 单次正常，建议修复为非阻塞轻微 UI 观察项）。模型硬门禁 4 项 FAIL 沿用 §13（old269 AUC、locked600 R/AUC、locked key normals、overall），本次验收不改变该结论，发布说明不得写“全部门禁通过”。
+- **证据归档**：`scripts/qa/artifacts/adeona_v12_release/`（95+ 文件，含 release APK 快照、`apksigner_verify.txt`、`aapt2_badging.txt`、`release_apk_assets.json`、`40_gcore_probe.txt`、UI XML/截图、pending JSONL/校验、DB 与 `33_db_dump.json`、4 份 logcat 与 crash buffer）；`scripts/qa/artifacts/adeona_v12_final/`（89 文件，16BA 前置复验）。
