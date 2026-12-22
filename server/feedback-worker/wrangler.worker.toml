@@ -1,0 +1,15 @@
+#:schema node_modules/wrangler/config-schema.json
+# OPTIONAL direct Cloudflare Worker deployment (the primary target is Pages,
+# configured in wrangler.toml). Deploy with:
+#   npx wrangler deploy --config wrangler.worker.toml
+# `main` is not supported by Pages configuration, hence this separate file.
+name = "adeona-feedback-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "FEEDBACK_KV"
+id = "8e87289d4e6f4742a01198cbb7f39f4d"
+
+[observability]
+enabled = true

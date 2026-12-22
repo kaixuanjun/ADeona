@@ -86,12 +86,48 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Build debug APK
+      - name: Prepare release signing keystore
         shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ADEONA_KEYSTORE_BASE64 }}
+          KEYSTORE_PATH: ${{ runner.temp }}/adeona-release.jks
+          ADEONA_KEYSTORE_PASSWORD: ${{ secrets.ADEONA_KEYSTORE_PASSWORD }}
+          ADEONA_KEY_ALIAS: ${{ secrets.ADEONA_KEY_ALIAS }}
+          ADEONA_KEY_PASSWORD: ${{ secrets.ADEONA_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$ADEONA_KEYSTORE_PASSWORD" ] || [ -z "$ADEONA_KEY_ALIAS" ] || [ -z "$ADEONA_KEY_PASSWORD" ]; then
+            echo "::error::Missing release signing secrets: ADEONA_KEYSTORE_BASE64, ADEONA_KEYSTORE_PASSWORD, ADEONA_KEY_ALIAS and ADEONA_KEY_PASSWORD are required." >&2
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$(dirname "$KEYSTORE_PATH")"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$KEYSTORE_PATH"
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "::error::ADEONA_KEYSTORE_BASE64 did not decode to a non-empty keystore." >&2
+            exit 1
+          fi
+          chmod 600 "$KEYSTORE_PATH"
+          if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ADEONA_KEYSTORE_PASSWORD" -alias "$ADEONA_KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::Could not validate the release keystore with ADEONA_KEYSTORE_PASSWORD and ADEONA_KEY_ALIAS." >&2
+            exit 1
+          fi
+
+      - name: Build release APK
+        shell: bash
+        env:
+          ADEONA_KEYSTORE_PATH: ${{ runner.temp }}/adeona-release.jks
+          ADEONA_KEYSTORE_PASSWORD: ${{ secrets.ADEONA_KEYSTORE_PASSWORD }}
+          ADEONA_KEY_ALIAS: ${{ secrets.ADEONA_KEY_ALIAS }}
+          ADEONA_KEY_PASSWORD: ${{ secrets.ADEONA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ ! -s "$ADEONA_KEYSTORE_PATH" ] || [ -z "$ADEONA_KEYSTORE_PASSWORD" ] || [ -z "$ADEONA_KEY_ALIAS" ] || [ -z "$ADEONA_KEY_PASSWORD" ]; then
+            echo "::error::Release signing is not configured; refusing to build an APK that could fall back to the debug keystore." >&2
+            exit 1
+          fi
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+          ./gradlew --no-daemon :app:assembleRelease
 
       - name: Stage APK and compute checksum
         id: package
@@ -102,7 +138,7 @@ jobs:
           NOTES_INPUT: ${{ inputs.notes }}
         run: |
           set -euo pipefail
-          SRC="app/build/outputs/apk/debug/app-debug.apk"
+          SRC="app/build/outputs/apk/release/app-release.apk"
           if [ ! -s "$SRC" ]; then
             echo "::error::Expected APK not found at $SRC" >&2
             exit 1
@@ -161,16 +197,18 @@ jobs:
                   raise SystemExit(f"Cannot parse existing update/client.json: {exc}")
           if isinstance(old, dict) and isinstance(old.get("versionCode"), int):
               old_code = old["versionCode"]
-              old_sha = str(old.get("sha256", "")).lower()
+              old_version = str(old.get("versionName", ""))
               if version_code < old_code:
                   raise SystemExit(
                       f"Refusing downgrade: built versionCode {version_code} is below published {old_code}."
                   )
-              if version_code == old_code and old_sha and old_sha != sha256:
+              if version_code == old_code and old_version and old_version != version_name:
                   raise SystemExit(
-                      "Refusing to replace a published APK with the same versionCode but a different sha256. "
+                      f"Refusing versionCode {old_code} with versionName {version_name!r} because the published manifest uses {old_version!r}. "
                       "Bump versionCode/versionName in app/build.gradle.kts."
                   )
+              # Rebuilding the same version is allowed for recovery: the fixed release keystore
+              # keeps the signer compatible while the build's SHA-256 may change.
 
           manifest = {
               "versionCode": version_code,
@@ -226,3 +264,23 @@ jobs:
           git fetch origin main
           git rebase origin/main
           git push origin HEAD:main
+
+      - name: Purge jsDelivr cache for update/client.json (best effort)
+        # GitHub-hosted runners may not reach purge.jsdelivr.net; a failure only
+        # warns because the manifest is already committed to main. See
+        # docs/DEPLOYMENT.md section 8.1 for cache expiry and manual purge.
+        shell: bash
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          purge_url="https://purge.jsdelivr.net/gh/${REPO}@main/update/client.json"
+          if ! curl -fsS --max-time 20 "$purge_url"; then
+            echo "::warning::jsDelivr purge did not respond successfully; the CDN may serve the previous update/client.json until its cache expires."
+          fi
+          echo
+
+      - name: Remove decoded release keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/adeona-release.jks"

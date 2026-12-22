@@ -167,6 +167,10 @@ class MainActivity : ComponentActivity() {
 
     /** 运行时再把当前任务标记为不进入最近任务（与 Manifest 的 excludeFromRecents 双保险）。 */
     private fun excludeTaskFromRecents() {
+        // Android 13+：不生成最近任务截图，避免部分 Quickstep 在任务已移除后仍短暂复用旧截图卡片。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { setRecentsScreenshotEnabled(false) }
+        }
         runCatching {
             getSystemService(ActivityManager::class.java)
                 ?.appTasks

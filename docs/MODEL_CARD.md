@@ -282,3 +282,31 @@ $py = ".\.venv\Scripts\python.exe"
 - **表面标记依赖**：合成广告大量带【品牌】/退订/ CTA/URL，而真实通知式广告少得多；E 的初步去风格增强反而引入误报与英文召回下降，最终 F 未采用（见 `docs/DATASET.md` §10）。生成 test 错误中可见模板槽位错配（品牌×品类/动作不合常识）。
 - **结构容量**：本候选参数量 538,498（约 2.16 MB FP32），三资产 2,175,713 B，仍在 4 MiB 约束内；ONNX 只含 FP32 算子以兼容 Android ORT 1.18（`ConvInteger` 曾在真机 ORT 1.18 上导致加载失败，见 v4.1 记录）。**本卡不包含 Android/APK E2E 结果**（不在 ml 任务范围）；最终独立验收由 QA 完成。
 - **误报成本**：@0.75 下，手写 275 有 2 个 FP（`normal_chat` 妈妈留汤 0.9061、`normal_work` 飞书需求池 0.7950）；锁定 600 有 12 个 FP（含 1 条日文物流通知）；正产能接受之前应评估误拦体验。
+
+## 8. 反馈自动重训与发布流水线（task-11，v5.0.0 之后）
+
+- **目标**：把 App 用户主动标记的漏拦通知（仅 `source="missed_ad"`、`label=1`）经 AES-256-GCM 加密上传后，由 GitHub Actions 每周（`cron "23 3 * * 1"` UTC）+ `workflow_dispatch` 自动消费、微调、过门禁，再发布为新的 patch 版本。协议/字段/隐私承诺/完整命令见 `docs/DATASET.md` §11。
+- **基线**：`app/src/main/assets/ai/` 的 v5.0.0（候选 F @ 0.75，FP32 ONNX 2,160,544 B，sha256 `e0e48fdf…f87cee`）。任务期间**不修改** App 资产；只有流水线全部门禁通过并执行 `prepare_release.py`（别名 `publish_model.py`）后，才复制三件套并写 `update/model.json`、累积 `THANKS.md`，以 `[skip ci]` 提交。
+- **训练方式**：从基线 ONNX warm-start（权重加载、词表冻结），数据 = `ml/data_v5_nodebias`（train 42000 / val 4000 / test 4000）+ 本轮反馈（`--extra-train-repeat 10`，经 guard 二次过滤，4-gram Jaccard ≥0.55 与 val/curated/locked/holdout 重复的行不进入训练）；默认 3 epochs、lr 3e-4、batch 256、patience 2、label-smoothing 0.05、token-dropout 0.25、dropout 0.35。**阈值沿用基线 0.75，不在 locked/holdout 上重新拟合**。
+- **版本策略**：`5.0.0 → 5.0.1 → 5.0.2 …`（patch 递增；`--version` 可指定更大版本）。`model_meta.json` 由基线模板派生，保持 `name="AdKillerTinyCNN"`、`quantization="fp32"`、`labels=["normal","ad"]`、`maxLength=160`、`vocabSize=1319`、`inputName=input_ids`、`outputName=logits`；`accuracy/precision/recall/f1/macroF1/FPR/FNR/auc` 来自本轮 @0.75 的 curated275 评估。只导出 FP32 ONNX（int8 量化图在 Android ORT 1.18 上不可用；量化产物在流水线中删除）。
+- **发布门禁（全过才发布；否则 exit 3、不发布，并创建/更新 GitHub issue）**：
+
+| 数据集 | 条数 | Recall ≥ | FPR ≤ | AUC ≥ |
+|---|---|---|---|---|
+| old275（curated275，另同步校验 old269） | 275 / 269 | .90 | .02 | .99 |
+| 锁定 600 `locked_cases.json` | 600 | .85 | .03 | .99 |
+| 公开英文 holdout | 469 | .85 | .03 | .99 |
+| 生成测试 `data_v5_nodebias/test.jsonl` | 4000 | .90 | .03 | .99 |
+
+  另检查：ONNX 无量化算子、opset ≤ 17、`input_ids int64 [1,160] → logits float [1,2]`、三件套 ≤ 4 MB。
+- **发布产物**：GitHub Release `model-v<ver>` 上传三件套；提交 `app/src/main/assets/ai` 三件套 + `update/model.json` + `THANKS.md` + `feedback/processed|quarantine` 迁移；`update/model.json` 为 `{version, publishedAt, files:{<file>:{url,sha256,sizeBytes}}}`，URL 指向对应 Release 资产。
+- **拉取与确认（task-14，Worker KV）**：反馈先由 Worker 暂存在 KV，workflow 通过 `ml/fetch_feedback.py`（`FEEDBACK_EXPORT_URL` + `FEEDBACK_EXPORT_TOKEN`）以 `--no-ack --keys-out <fetched_keys> --consumed-keys-out <consumed_keys>` 拉取并分流 keys：ids 已在 `feedback/processed/**` 或 `feedback/quarantine/**` 的历史 keys（更早成功 push、仅丢失 ack）写入 consumed 文件并在 consume 前立即幂等 `--ack-only`，避免旧 key 占满导出 limit 使新 key 饥饿；新 keys 写入 fetched 文件，仅在 `consume → retrain → release → commit/push` 全部成功后 `--ack-only` 确认。exit 10、门禁失败、异常或 push 失败均不确认新 keys，KV 保留到下一轮。解密/schema 失败的信封不在 fetch 阶段自动 ack，仍落 inbox 由 consume 隔离审计，避免 `FEEDBACK_AES_KEY` 配错时批量误删。该脚本与 workflow 的 fetch/ack 步骤由 backend-ops 在 task-14 实现，协议见 `docs/DATASET.md` §11.6。
+- **风险与限制**：
+  - **反馈标签单一**：只收漏拦（label=1），没有“误拦”负样本，微调存在正向偏置；靠保留全量基线数据与受控重复权重缓解，无法消除。
+  - **小样本过拟合**：一轮最低 20 条、热启动 3 epochs、反馈重复 10 次，可能过拟合这些句子并对其它分布产生遗忘；四组门禁是唯一放行保护，每次发布前应查看 `metrics.json`/`gate_report.json`。
+  - **门禁现状（如实）**：v5.0.0 基线 F @0.75 在锁定 600 上 R=.7551、FPR=.0288、AUC=.9647，R 与 AUC 均未达本流水线门禁（≥.85 / ≥.99）。因此真实首轮会走“门禁失败 → 开/更新 issue、不发布”的路径；要实际产出新版本需先提升锁定集泛化或由 lead 调整门禁口径。其余三组（old275、公开英文 holdout、生成 4000）在基线上达标。
+  - **文本截断**：反馈在消费时按生产 tokenizer 单位截断到 ≤160，超长文本后续内容不参与训练。
+  - **无效信封滞留**：格式损坏、schema 非法或无法解密的信封不会被 fetch 自动 ack，会留在 inbox 进入 `feedback/quarantine/<round>/` 审计；若长期大量存在，有效新样本数可能一直达不到 20 条门槛（consume exit 10），此时需要人工检查 `FEEDBACK_AES_KEY` 配置与 quarantine 原因后再处理。
+  - **感谢名单口径**：`THANKS.md` 的 ×N 表示上传并通过基础格式校验的样本文本行数（去重/隔离前），实际采纳条数见 stats；匿名只显示匿名合计；昵称经 Markdown 转义后写入，仍应在发布前人工查看 release notes。
+  - **未实际发布新模型**：截至本文档写入，App 与 Release 的模型均只有 v5.0.0 基线；自动流水线仅在本地用合成密钥的 smoke 测试（22 项检查 PASS）走通“解密→消费→微调→导出→门禁→manifest→THANKS→summary”，`fetch_feedback.py --self-test` 用本地 mock HTTP 覆盖导出/确认/历史 keys 分流（41/41 PASS，不访问真实 KV）；自动重训产出的新版本发布、GitHub Actions 真实定时调度与成功 push 后的自动 ack 尚无发布记录。`update/model.json` 初版按 v5.0.0 生成（指向 Release `model-v5.0.0` 的三件套）。
+  - **测试范围**：未运行真机/APK E2E，不改变 `model_meta.json` 的 threshold 语义（0.75）。

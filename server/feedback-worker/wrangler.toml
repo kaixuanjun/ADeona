@@ -1,18 +1,19 @@
 #:schema node_modules/wrangler/config-schema.json
+# Cloudflare Pages project configuration (source of truth for bindings).
+# Build `_worker.js` first: npm run build:pages
+# Deploy from this directory: npx wrangler pages deploy --branch main
 name = "adeona-feedback"
-main = "src/index.js"
+pages_build_output_dir = "dist"
 compatibility_date = "2025-01-01"
 
-# 运行时 secrets（不要写进该文件）：
-#   npx wrangler secret put GITHUB_TOKEN
-#   npx wrangler secret put FEEDBACK_AES_KEY
-#
-# FEEDBACK_REPO / FEEDBACK_BRANCH 是可选的非敏感配置；不设置时分别默认
-# kaixuanjun/ADeona 与 main。可在 Cloudflare Dashboard 配置为 Variables，
-# 或取消下面注释后通过 wrangler.toml 配置。
-# [vars]
-# FEEDBACK_REPO = "kaixuanjun/ADeona"
-# FEEDBACK_BRANCH = "main"
+# KV namespace created by the project lead for encrypted feedback envelopes.
+[[kv_namespaces]]
+binding = "FEEDBACK_KV"
+id = "8e87289d4e6f4742a01198cbb7f39f4d"
 
-[observability]
-enabled = true
+# Runtime secrets (never put values in this file):
+#   npx wrangler pages secret put FEEDBACK_AES_KEY --project-name adeona-feedback
+#   npx wrangler pages secret put FEEDBACK_EXPORT_TOKEN --project-name adeona-feedback
+#
+# Direct Worker deployment is optional and uses the separate
+# wrangler.worker.toml, because `main` is a Workers-only config field.

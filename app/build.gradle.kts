@@ -4,6 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// 固定的发布签名由 CI/本机通过环境变量提供；缺失时 release 构建回退到 debug 签名，便于本地构建。
+val adeonaReleaseStore: String? = System.getenv("ADEONA_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val adeonaReleaseStorePassword: String? = System.getenv("ADEONA_KEYSTORE_PASSWORD")
+val adeonaReleaseKeyAlias: String? = System.getenv("ADEONA_KEY_ALIAS")
+val adeonaReleaseKeyPassword: String? = System.getenv("ADEONA_KEY_PASSWORD")
+val adeonaHasReleaseSigning: Boolean = adeonaReleaseStore != null && file(adeonaReleaseStore).exists()
+
 android {
     namespace = "com.adeona.app"
     compileSdk = 34
@@ -17,8 +24,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val updateBaseUrl = (project.findProperty("adeonaUpdateBaseUrl") as String?)
-            ?: "https://raw.githubusercontent.com/kaixuanjun/ADeona/main/update/"
-        val feedbackEndpoint = (project.findProperty("adeonaFeedbackEndpoint") as String?) ?: ""
+            ?: "https://gcore.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/"
+        // 内置当前线上反馈入口作为兜底；运行时仍优先使用 config.json 下发的地址，便于后续迁移。
+        val feedbackEndpoint = (project.findProperty("adeonaFeedbackEndpoint") as String?)
+            ?: "https://adeona-feedback.pages.dev/v1/feedback"
         buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
         buildConfigField("String", "FEEDBACK_ENDPOINT", "\"$feedbackEndpoint\"")
         buildConfigField("String", "GITHUB_REPO_URL", "\"https://github.com/kaixuanjun/ADeona\"")
@@ -27,8 +36,24 @@ android {
         }
     }
 
+    signingConfigs {
+        if (adeonaHasReleaseSigning) {
+            create("release") {
+                storeFile = file(adeonaReleaseStore!!)
+                storePassword = adeonaReleaseStorePassword
+                keyAlias = adeonaReleaseKeyAlias
+                keyPassword = adeonaReleaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (adeonaHasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

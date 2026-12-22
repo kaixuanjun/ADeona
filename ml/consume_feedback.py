@@ -134,6 +134,11 @@ def decrypt_envelope_file(path: Path, key: bytes) -> tuple[dict | None, str]:
         env = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return None, "not_json"
+    return decrypt_envelope_obj(env, key)
+
+
+def decrypt_envelope_obj(env: object, key: bytes) -> tuple[dict | None, str]:
+    """Validate and decrypt an envelope object (same rules as decrypt_envelope_file)."""
     if not isinstance(env, dict):
         return None, "envelope_not_object"
     if set(env.keys()) != ENVELOPE_KEYS:

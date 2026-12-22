@@ -1,10 +1,13 @@
 name: Retrain model from feedback
 
 # Weekly (Monday low-traffic UTC window) + manual dispatch.
-# Pipeline: decrypt feedback/inbox/** -> validate/dedupe/quarantine -> merge feedback into the
-# baseline v5 training data -> warm-start fine-tune -> FP32 ONNX export -> release gates ->
-# only when every gate passes: GitHub Release model-v<ver> + app assets + update/model.json +
-# THANKS.md, committed with [skip ci]. Gate failures never publish; they open/update an issue.
+# Pipeline: fetch encrypted KV export -> stage feedback/inbox/** -> decrypt/validate/dedupe/quarantine
+# -> merge feedback into the baseline v5 training data -> warm-start fine-tune -> FP32 ONNX export ->
+# release gates -> only when every gate passes: GitHub Release model-v<ver> + app assets +
+# update/model.json + THANKS.md, committed with [skip ci]; only after that push succeeds are the
+# fetched new KV keys acked. Gate failures and consume exit 10 never publish and never ack new keys.
+# Keys already present under feedback/processed or feedback/quarantine belong to an earlier pushed
+# round and are acked right after fetch, so a lost ack cannot starve newer keys behind the export limit.
 on:
   schedule:
     - cron: "23 3 * * 1"
@@ -65,6 +68,30 @@ jobs:
           print("torch", torch.__version__, "onnx", onnx.__version__, "ort", onnxruntime.__version__,
                 "numpy", numpy.__version__, "cryptography", cryptography.__version__)
           PY
+
+      - name: Fetch encrypted feedback from KV export (no ack yet)
+        env:
+          FEEDBACK_EXPORT_URL: ${{ secrets.FEEDBACK_EXPORT_URL }}
+          FEEDBACK_EXPORT_TOKEN: ${{ secrets.FEEDBACK_EXPORT_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p ml/artifacts
+          python ml/fetch_feedback.py \
+            --no-ack \
+            --limit 100 \
+            --keys-out ml/artifacts/fetched_keys.json \
+            --consumed-keys-out ml/artifacts/fetched_consumed_keys.json \
+            2>&1 | tee ml/artifacts/fetch_feedback.log
+
+      - name: Acknowledge KV keys already consumed in earlier rounds
+        env:
+          FEEDBACK_EXPORT_URL: ${{ secrets.FEEDBACK_EXPORT_URL }}
+          FEEDBACK_EXPORT_TOKEN: ${{ secrets.FEEDBACK_EXPORT_TOKEN }}
+        run: |
+          set -euo pipefail
+          python ml/fetch_feedback.py \
+            --ack-only \
+            --keys-file ml/artifacts/fetched_consumed_keys.json
 
       - name: Consume encrypted feedback inbox
         id: consume
@@ -223,6 +250,17 @@ jobs:
           echo "unable to push release state after 3 attempts" >&2
           exit 1
 
+      - name: Acknowledge fetched KV keys after successful release push
+        if: steps.consume.outputs.skip != 'true' && steps.retrain.outputs.retrain_ok == 'true' && steps.retrain.outputs.gate_failed != 'true'
+        env:
+          FEEDBACK_EXPORT_URL: ${{ secrets.FEEDBACK_EXPORT_URL }}
+          FEEDBACK_EXPORT_TOKEN: ${{ secrets.FEEDBACK_EXPORT_TOKEN }}
+        run: |
+          set -euo pipefail
+          python ml/fetch_feedback.py \
+            --ack-only \
+            --keys-file ml/artifacts/fetched_keys.json
+
       - name: Upload reports and logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -232,6 +270,9 @@ jobs:
           path: |
             ml/artifacts/feedback_round_stats.json
             ml/artifacts/consume_feedback.log
+            ml/artifacts/fetch_feedback.log
+            ml/artifacts/fetched_keys.json
+            ml/artifacts/fetched_consumed_keys.json
             ml/artifacts/retrain.log
             ml/artifacts/release_candidate/metrics.json
             ml/artifacts/release_candidate/gate_report.json

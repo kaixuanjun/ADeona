@@ -3,17 +3,21 @@ import assert from "node:assert/strict";
 import { createCipheriv } from "node:crypto";
 
 import {
+  ACK_MAX_KEYS,
   ANONYMOUS_UPLOADER,
   ConfigurationError,
-  DEFAULT_FEEDBACK_BRANCH,
-  DEFAULT_FEEDBACK_REPO,
+  EXPORT_DEFAULT_LIMIT,
+  EXPORT_MAX_LIMIT,
   FEEDBACK_AAD,
+  FEEDBACK_KV_PREFIX,
+  FEEDBACK_KV_TTL_SECONDS,
   MAX_BODY_BYTES,
   MAX_DOCUMENT_BYTES,
   MAX_LINES,
   MAX_TEXT_CHARS,
   MAX_UPLOADER_CHARS,
   ValidationError,
+  ackFeedback,
   base64ToBytes,
   buildPlaintext,
   bytesToBase64,
@@ -21,19 +25,22 @@ import {
   createFeedbackId,
   decryptFeedback,
   encryptFeedback,
+  exportFeedback,
+  extractBearerToken,
   feedbackIdForDate,
-  feedbackPath,
-  githubContentsUrl,
+  feedbackIdFromKey,
+  feedbackKvKey,
   importFeedbackKey,
-  normalizeBranch,
+  isExportAuthorized,
+  normalizeAckKeys,
   normalizeLine,
   normalizeMeta,
   normalizeUploader,
+  parseExportLimit,
   parseFeedbackDocument,
-  parseRepo,
-  publishFeedback,
-  putFeedbackFile,
-  resolveGithubConfig,
+  publishFeedbackToKv,
+  resolveExportToken,
+  resolveFeedbackKv,
   validateFeedbackPayload,
 } from "../src/lib.js";
 
@@ -245,7 +252,7 @@ test("uploader normalization: trim, controls removed, blank -> 匿名, <= 32 cod
   assert.equal(normalizeMeta(undefined), "");
 });
 
-test("UTC ids and inbox paths use yyyyMMdd-HHmmss-<6 lowercase hex>", () => {
+test("UTC ids use yyyyMMdd-HHmmss-<6 lowercase hex>", () => {
   assert.equal(feedbackIdForDate(FIXED_DATE, "ab12cd"), TEST_ID);
   assert.equal(feedbackIdForDate(new Date("2026-01-02T03:04:05.000Z"), "00000a"), "20260102-030405-00000a");
   assert.equal(feedbackIdForDate(new Date("2026-12-31T23:59:59.999Z"), "ffffff"), "20261231-235959-ffffff");
@@ -257,11 +264,6 @@ test("UTC ids and inbox paths use yyyyMMdd-HHmmss-<6 lowercase hex>", () => {
   });
   assert.equal(randomArgs, 3);
   assert.equal(id, TEST_ID);
-
-  for (const badId of ["", "bad", "20261222-110000-AB12CD", "20261222-110000-ab12c", "20261222-110000-ab12cde", "../20261222-110000-ab12cd"]) {
-    assert.throws(() => feedbackPath(badId), /invalid_feedback_id/);
-  }
-  assert.equal(feedbackPath(TEST_ID), "feedback/inbox/2026/20261222-110000-ab12cd.json");
 
   assert.throws(() => feedbackIdForDate(FIXED_DATE, "xyz123"), /invalid_random_hex/);
   assert.throws(() => feedbackIdForDate(FIXED_DATE, "ABCDEF"), /invalid_random_hex/);
@@ -439,240 +441,292 @@ test("buildPlaintext strips unknown top-level and line fields and re-normalizes 
   );
 });
 
-test("repository, branch and Contents API URL validation", () => {
-  assert.deepEqual(parseRepo("kaixuanjun/ADeona"), { owner: "kaixuanjun", name: "ADeona", slug: "kaixuanjun/ADeona" });
-  for (const bad of ["", "bad", "a/b/c", "/repo", "owner/", "../x", "owner/..", "owner/repo name", "owner/repo\n", null, 1]) {
-    assert.throws(() => parseRepo(bad), (error) => error instanceof ConfigurationError);
+test("KV keys, id mapping, TTL and export limits follow the storage contract", () => {
+  assert.equal(FEEDBACK_KV_PREFIX, "inbox:");
+  assert.equal(FEEDBACK_KV_TTL_SECONDS, 90 * 24 * 60 * 60);
+  assert.equal(EXPORT_DEFAULT_LIMIT, 100);
+  assert.equal(EXPORT_MAX_LIMIT, 500);
+  assert.equal(ACK_MAX_KEYS, 500);
+
+  assert.equal(feedbackKvKey(TEST_ID), `inbox:${TEST_ID}`);
+  assert.equal(feedbackIdFromKey(`inbox:${TEST_ID}`), TEST_ID);
+  for (const badId of ["", "bad", "20261222-110000-ABC123", "../x", null, 1]) {
+    assert.throws(() => feedbackKvKey(badId), /invalid_feedback_id/);
   }
-  assert.equal(normalizeBranch("main"), "main");
-  assert.equal(normalizeBranch(" release/1.0 "), "release/1.0");
-  for (const bad of ["", "   ", "a b", "x..y", "/main", "main/", "main//x", ".hidden", "main.lock", "main;drop", "a\nb", null]) {
-    assert.throws(() => normalizeBranch(bad), (error) => error instanceof ConfigurationError);
-  }
-  assert.equal(
-    githubContentsUrl("kaixuanjun/ADeona", "feedback/inbox/2026/20261222-110000-ab12cd.json"),
-    "https://api.github.com/repos/kaixuanjun/ADeona/contents/feedback/inbox/2026/20261222-110000-ab12cd.json",
-  );
-  assert.equal(githubContentsUrl({ owner: "a", name: "b" }, "x/y.json"), "https://api.github.com/repos/a/b/contents/x/y.json");
-  for (const badPath of ["", "/abs", "a/../b", "a//b", "a/b c", "a/./b", "../x"]) {
-    assert.throws(() => githubContentsUrl("a/b", badPath), (error) => error instanceof ConfigurationError);
+  for (const badKey of [
+    "",
+    TEST_ID,
+    `outbox:${TEST_ID}`,
+    "inbox:",
+    "inbox:../x",
+    "inbox:20261222-110000-AB12CD",
+    "inbox:20261222-110000-ab12cd/extra",
+    null,
+    1,
+  ]) {
+    assert.throws(() => feedbackIdFromKey(badKey), /invalid_feedback_key/);
   }
 });
 
-test("resolveGithubConfig defaults repo/branch and requires token", () => {
-  assert.deepEqual(resolveGithubConfig({ GITHUB_TOKEN: " token " }), {
-    token: "token",
-    repo: { owner: "kaixuanjun", name: "ADeona", slug: DEFAULT_FEEDBACK_REPO },
-    branch: DEFAULT_FEEDBACK_BRANCH,
-  });
-  assert.equal(resolveGithubConfig({ GITHUB_TOKEN: "t", FEEDBACK_REPO: " ", FEEDBACK_BRANCH: "" }).repo.slug, "kaixuanjun/ADeona");
-  assert.equal(resolveGithubConfig({ GITHUB_TOKEN: "t", FEEDBACK_BRANCH: "   " }).branch, "main");
-});
 
-test("resolveGithubConfig custom values and invalid values", () => {
-  const config = resolveGithubConfig({
-    GITHUB_TOKEN: " t ",
-    FEEDBACK_REPO: "example/Test_Repo",
-    FEEDBACK_BRANCH: " release/feedback ",
-  });
-  assert.deepEqual(config, {
-    token: "t",
-    repo: { owner: "example", name: "Test_Repo", slug: "example/Test_Repo" },
-    branch: "release/feedback",
-  });
+class FakeKv {
+  constructor(entries = {}) {
+    this.store = new Map(Object.entries(entries));
+    this.putCalls = [];
+    this.listCalls = [];
+    this.deleteCalls = [];
+  }
+  async get(key) {
+    return this.store.has(key) ? this.store.get(key) : null;
+  }
+  async put(key, value, options) {
+    this.putCalls.push({ key, value, options });
+    this.store.set(key, value);
+  }
+  async delete(key) {
+    this.deleteCalls.push(key);
+    this.store.delete(key);
+  }
+  async list({ prefix = "", limit = 1000 } = {}) {
+    this.listCalls.push({ prefix, limit });
+    const keys = [...this.store.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .sort()
+      .slice(0, limit);
+    return { keys: keys.map((name) => ({ name })), list_complete: true };
+  }
+}
+
+test("resolveFeedbackKv requires a full KV binding and resolveExportToken validates its secret", () => {
+  const kv = new FakeKv();
+  assert.equal(resolveFeedbackKv({ FEEDBACK_KV: kv }), kv);
   for (const env of [
     null,
     {},
-    { GITHUB_TOKEN: "   " },
-    { GITHUB_TOKEN: "bad\ntoken" },
-    { GITHUB_TOKEN: "t", FEEDBACK_REPO: "no-slash" },
-    { GITHUB_TOKEN: "t", FEEDBACK_BRANCH: "../main" },
+    { FEEDBACK_KV: {} },
+    { FEEDBACK_KV: { get() {}, put() {}, delete() {} } },
+    { FEEDBACK_KV: { get: "nope", put() {}, delete() {}, list() {} } },
   ]) {
-    assert.throws(() => resolveGithubConfig(env), (error) => error instanceof ConfigurationError);
+    assert.throws(() => resolveFeedbackKv(env), (error) => error instanceof ConfigurationError);
+  }
+
+  assert.equal(resolveExportToken({ FEEDBACK_EXPORT_TOKEN: "  export-secret  " }), "export-secret");
+  for (const env of [
+    null,
+    {},
+    { FEEDBACK_EXPORT_TOKEN: "" },
+    { FEEDBACK_EXPORT_TOKEN: "   " },
+    { FEEDBACK_EXPORT_TOKEN: "bad\ntoken" },
+    { FEEDBACK_EXPORT_TOKEN: "bad\rtoken" },
+    { FEEDBACK_EXPORT_TOKEN: 123 },
+  ]) {
+    assert.throws(() => resolveExportToken(env), (error) => error instanceof ConfigurationError);
   }
 });
 
-test("putFeedbackFile sends PUT with base64 content, branch, token and optional sha", async () => {
-  const calls = [];
-  const envelope = { v: 1, id: TEST_ID, alg: "A256GCM", iv: "AAAA", data: "BBBB" };
-  const fetchImpl = async (url, init) => {
-    calls.push({ url, init });
-    return new Response(JSON.stringify({ content: { path: "x" } }), { status: 201 });
-  };
-  const result = await putFeedbackFile({
-    token: " test-token ",
-    repo: "kaixuanjun/ADeona",
-    branch: "main",
-    path: "feedback/inbox/2026/20261222-110000-ab12cd.json",
-    envelope,
-    fetchImpl,
-  });
-  assert.deepEqual(result, { ok: true, status: 201 });
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, "https://api.github.com/repos/kaixuanjun/ADeona/contents/feedback/inbox/2026/20261222-110000-ab12cd.json");
-  assert.equal(calls[0].init.method, "PUT");
-  assert.equal(calls[0].init.headers.Authorization, "Bearer test-token");
-  assert.equal(calls[0].init.headers.Accept, "application/vnd.github+json");
-  assert.equal(calls[0].init.headers["Content-Type"], "application/json; charset=utf-8");
-  const body = JSON.parse(calls[0].init.body);
-  assert.deepEqual(Object.keys(body).sort(), ["branch", "content", "message"]);
-  assert.equal(body.branch, "main");
-  assert.equal(body.message, `feedback: ${TEST_ID}`);
-  assert.equal("sha" in body, false);
-  assert.equal(Buffer.from(body.content, "base64").toString("utf8"), JSON.stringify(envelope));
-  assert.equal(body.content, bytesToBase64(utf8Encoder.encode(JSON.stringify(envelope))));
+test("Bearer token parsing and export authorization reject missing and wrong credentials", async () => {
+  assert.equal(extractBearerToken("Bearer abc.def"), "abc.def");
+  assert.equal(extractBearerToken("bearer   abc"), "abc");
+  assert.equal(extractBearerToken("Bearer\tabc"), "abc");
+  for (const bad of [null, undefined, "", "Bearer", "Bearer ", "Basic abc", "Bearer a b", "Token abc", 123]) {
+    assert.equal(extractBearerToken(bad), null);
+  }
 
-  const withSha = [];
-  await putFeedbackFile({
-    token: "t",
-    repo: { owner: "a", name: "b" },
-    branch: "release/1.0",
-    path: "feedback/inbox/2026/20261222-110000-ab12cd.json",
-    envelope,
-    sha: "abc123",
-    fetchImpl: async (url, init) => {
-      withSha.push({ url, init });
-      return new Response("{}", { status: 200 });
+  assert.equal(await isExportAuthorized("Bearer export-secret", "export-secret"), true);
+  assert.equal(await isExportAuthorized("bearer export-secret", "export-secret"), true);
+  assert.equal(await isExportAuthorized("Bearer wrong-secret", "export-secret"), false);
+  assert.equal(await isExportAuthorized("Bearer export-secret", "other"), false);
+  assert.equal(await isExportAuthorized("Basic export-secret", "export-secret"), false);
+  assert.equal(await isExportAuthorized(null, "export-secret"), false);
+  assert.equal(await isExportAuthorized("Bearer export-secret", ""), false);
+});
+
+test("parseExportLimit accepts 1..500 and rejects everything else", () => {
+  assert.equal(parseExportLimit(null), EXPORT_DEFAULT_LIMIT);
+  assert.equal(parseExportLimit(undefined), EXPORT_DEFAULT_LIMIT);
+  assert.equal(parseExportLimit("1"), 1);
+  assert.equal(parseExportLimit("100"), 100);
+  assert.equal(parseExportLimit("500"), EXPORT_MAX_LIMIT);
+  for (const bad of ["0", "-1", "501", "9999", "1.5", "abc", "", " 1", "1 ", "1e2", "01", "+1", 1, 100]) {
+    expectValidationError(() => parseExportLimit(bad), "invalid_limit");
+  }
+});
+
+test("publishFeedbackToKv encrypts only validated fields and stores inbox:<id> with a 90-day TTL", async () => {
+  const kv = new FakeKv();
+  const key = await importFeedbackKey(TEST_KEY_B64);
+  const feedback = validateFeedbackPayload(
+    validPayload({
+      uploader: "  测试用户\u0007  ",
+      clientVersion: "1.2.0\n",
+      modelVersion: "2026.12.1",
+      document: `${JSON.stringify(validLine({ secret: "DO_NOT_STORE", app: "com.example", score: 0.25 }))}\n`,
+    }),
+  );
+  let randomCalls = 0;
+  const result = await publishFeedbackToKv({
+    feedback,
+    key,
+    kv,
+    now: FIXED_DATE,
+    randomBytes: (length) => {
+      randomCalls += 1;
+      if (length === 3) return Uint8Array.of(0, 0, 3);
+      if (length === 12) return new Uint8Array(12).fill(7);
+      throw new Error(`unexpected random length ${length}`);
     },
   });
-  const updateBody = JSON.parse(withSha[0].init.body);
-  assert.equal(updateBody.sha, "abc123");
-  assert.equal(updateBody.branch, "release/1.0");
+
+  assert.deepEqual(result, { ok: true, id: "20261222-110000-000003", accepted: 1 });
+  assert.equal(randomCalls, 2);
+  assert.equal(kv.putCalls.length, 1);
+  const call = kv.putCalls[0];
+  assert.equal(call.key, "inbox:20261222-110000-000003");
+  assert.deepEqual(call.options, { expirationTtl: FEEDBACK_KV_TTL_SECONDS });
+  assert.equal(typeof call.value, "string");
+  assert.equal(kv.store.get(call.key), call.value);
+
+  const envelope = JSON.parse(call.value);
+  assert.deepEqual(Object.keys(envelope).sort(), ["alg", "data", "id", "iv", "v"]);
+  assert.equal(envelope.v, 1);
+  assert.equal(envelope.id, "20261222-110000-000003");
+  assert.equal(envelope.alg, "A256GCM");
+  assert.equal(base64ToBytes(envelope.iv).byteLength, 12);
+  assert.equal(base64ToBytes(envelope.data).byteLength > 16, true);
+
+  const plaintext = await decryptFeedback(envelope, key);
+  assert.deepEqual(Object.keys(plaintext), [
+    "schema",
+    "uploader",
+    "clientVersion",
+    "modelVersion",
+    "receivedAt",
+    "lines",
+  ]);
+  assert.equal(plaintext.schema, "adeona-feedback-v1");
+  assert.equal(plaintext.uploader, "测试用户");
+  assert.equal(plaintext.clientVersion, "1.2.0");
+  assert.equal(plaintext.modelVersion, "2026.12.1");
+  assert.equal(plaintext.receivedAt, FIXED_ISO);
+  assert.deepEqual(plaintext.lines, [
+    { text: "这是一条漏拦广告", label: 1, source: "missed_ad", app: "com.example", score: 0.25 },
+  ]);
+  assert.equal(JSON.stringify(plaintext).includes("DO_NOT_STORE"), false);
+  assert.equal(JSON.stringify(plaintext).includes("secret"), false);
+  assert.equal(call.value.includes("DO_NOT_STORE"), false);
 });
 
-test("putFeedbackFile classifies conflicts and errors without exposing upstream bodies", async () => {
-  const envelope = { v: 1, id: TEST_ID, alg: "A256GCM", iv: "AAAA", data: "BBBB" };
-  const base = {
-    token: "t",
-    repo: "kaixuanjun/ADeona",
-    branch: "main",
-    path: "feedback/inbox/2026/20261222-110000-ab12cd.json",
-    envelope,
+test("publishFeedbackToKv propagates storage failures and never accepts invalid payloads", async () => {
+  const key = await importFeedbackKey(TEST_KEY_B64);
+  const feedback = validateFeedbackPayload(validPayload());
+  const kv = new FakeKv();
+  kv.put = async () => {
+    throw new Error("KV unavailable: DO_NOT_LEAK");
   };
-  for (const status of [409, 422]) {
-    const result = await putFeedbackFile({
-      ...base,
-      fetchImpl: async () =>
-        new Response(JSON.stringify({ message: "user text DO_NOT_LEAK" }), { status }),
-    });
-    assert.deepEqual(result, { ok: false, conflict: true, status, code: "github_conflict" });
-    assert.equal(JSON.stringify(result).includes("DO_NOT_LEAK"), false);
-  }
-  for (const status of [401, 403, 404, 500]) {
-    const result = await putFeedbackFile({
-      ...base,
-      fetchImpl: async () =>
-        new Response(JSON.stringify({ message: "DO_NOT_LEAK" }), { status }),
-    });
-    assert.deepEqual(result, { ok: false, conflict: false, status, code: "github_error" });
-    assert.equal(JSON.stringify(result).includes("DO_NOT_LEAK"), false);
-  }
-  const network = await putFeedbackFile({
-    ...base,
-    fetchImpl: async () => {
-      throw new Error("network with DO_NOT_LEAK");
-    },
-  });
-  assert.deepEqual(network, { ok: false, conflict: false, status: 0, code: "github_network_error" });
+  await assert.rejects(
+    () => publishFeedbackToKv({ feedback, key, kv, now: FIXED_DATE }),
+    /KV unavailable: DO_NOT_LEAK/,
+  );
+  await assert.rejects(() => publishFeedbackToKv({ feedback, key, kv: {}, now: FIXED_DATE }));
 });
 
-// Keep module constants exercised in one place, guarding accidental drift.
-test("exported limits match the protocol contract", () => {
+test("exportFeedback lists inbox: with the requested limit, returns valid objects and skips corrupt entries", async () => {
+  const key = await importFeedbackKey(TEST_KEY_B64);
+  const feedback = validateFeedbackPayload(validPayload());
+  const idA = "20261222-110000-aaaaaa";
+  const idB = "20261222-110001-bbbbbb";
+  const envelopeA = await encryptFeedback({
+    plaintext: buildPlaintext({ ...feedback, receivedAt: FIXED_ISO }),
+    id: idA,
+    key,
+    iv: new Uint8Array(12).fill(1),
+  });
+  const envelopeB = await encryptFeedback({
+    plaintext: buildPlaintext({ ...feedback, receivedAt: "2026-12-22T11:00:01.000Z" }),
+    id: idB,
+    key,
+    iv: new Uint8Array(12).fill(2),
+  });
+  const kv = new FakeKv({
+    [`inbox:${idB}`]: JSON.stringify(envelopeB),
+    [`inbox:${idA}`]: JSON.stringify(envelopeA),
+    "inbox:20261222-110002-cccccc": "{not json",
+    "inbox:20261222-110003-dddddd": "[]",
+    "inbox:20261222-110004-eeeeee": "null",
+    "inbox:bad": JSON.stringify(envelopeA),
+    "outbox:20261222-110005-ffffff": JSON.stringify(envelopeA),
+  });
+
+  const result = await exportFeedback({ kv, limit: 10 });
+  assert.deepEqual(result.items.map((item) => item.key), [`inbox:${idA}`, `inbox:${idB}`]);
+  assert.deepEqual(Object.keys(result.items[0]), ["key", "envelope"]);
+  assert.equal(result.items[0].envelope.id, idA);
+  assert.equal(result.items[1].envelope.id, idB);
+  assert.deepEqual(kv.listCalls, [{ prefix: "inbox:", limit: 10 }]);
+  assert.deepEqual(kv.deleteCalls, []);
+  assert.equal(kv.store.size, 7);
+  assert.deepEqual((await decryptFeedback(result.items[0].envelope, key)).lines, [validLine()]);
+
+  const limited = await exportFeedback({ kv, limit: 1 });
+  assert.deepEqual(limited.items.map((item) => item.key), [`inbox:${idA}`]);
+  assert.deepEqual(kv.listCalls[1], { prefix: "inbox:", limit: 1 });
+});
+
+test("normalizeAckKeys requires strict {keys:[]}, dedupes in order, and rejects invalid keys", () => {
+  const idOther = "20261222-110001-bbbbbb";
+  assert.deepEqual(
+    normalizeAckKeys({ keys: [`inbox:${TEST_ID}`, `inbox:${idOther}`, `inbox:${TEST_ID}`] }),
+    [`inbox:${TEST_ID}`, `inbox:${idOther}`],
+  );
+  assert.deepEqual(normalizeAckKeys({ keys: [] }), []);
+
+  for (const body of [null, undefined, [], {}, { keys: "x" }, { keys: null }, { keys: {} }]) {
+    expectValidationError(() => normalizeAckKeys(body), "invalid_ack_body");
+  }
+  expectValidationError(
+    () => normalizeAckKeys({ keys: Array(ACK_MAX_KEYS + 1).fill(`inbox:${TEST_ID}`) }),
+    "invalid_ack_keys",
+  );
+  for (const key of [1, null, {}, "", TEST_ID, `outbox:${TEST_ID}`, "inbox:bad", `inbox:${TEST_ID}/x`]) {
+    const code = typeof key === "string" ? "invalid_ack_key" : "invalid_ack_keys";
+    expectValidationError(() => normalizeAckKeys({ keys: [key] }), code);
+  }
+});
+
+test("ackFeedback deletes only requested unique keys, leaves others, and is idempotent", async () => {
+  const idOther = "20261222-110001-bbbbbb";
+  const kv = new FakeKv({
+    [`inbox:${TEST_ID}`]: "envelope-a",
+    [`inbox:${idOther}`]: "envelope-b",
+    "outbox:not-an-inbox-key": "leave-me",
+  });
+  const first = await ackFeedback({
+    kv,
+    keys: [`inbox:${TEST_ID}`, `inbox:${TEST_ID}`, `inbox:${idOther}`],
+  });
+  assert.deepEqual(first, { ok: true, deleted: 2 });
+  assert.equal(kv.store.has(`inbox:${TEST_ID}`), false);
+  assert.equal(kv.store.has(`inbox:${idOther}`), false);
+  assert.equal(kv.store.get("outbox:not-an-inbox-key"), "leave-me");
+  assert.deepEqual(kv.deleteCalls, [`inbox:${TEST_ID}`, `inbox:${idOther}`]);
+
+  const again = await ackFeedback({ kv, keys: [`inbox:${TEST_ID}`] });
+  assert.deepEqual(again, { ok: true, deleted: 1 });
+  assert.deepEqual(kv.deleteCalls, [`inbox:${TEST_ID}`, `inbox:${idOther}`, `inbox:${TEST_ID}`]);
+  assert.equal(kv.store.get("outbox:not-an-inbox-key"), "leave-me");
+
+  await assert.rejects(() => ackFeedback({ kv: {}, keys: [] }));
+});
+
+test("exported protocol limits remain fixed", () => {
   assert.equal(MAX_BODY_BYTES, 2 * 1024 * 1024);
   assert.equal(MAX_DOCUMENT_BYTES, 2 * 1024 * 1024);
   assert.equal(MAX_LINES, 2000);
   assert.equal(MAX_TEXT_CHARS, 4000);
   assert.equal(MAX_UPLOADER_CHARS, 32);
-  assert.equal(DEFAULT_FEEDBACK_REPO, "kaixuanjun/ADeona");
-  assert.equal(DEFAULT_FEEDBACK_BRANCH, "main");
-});
-
-test("publishFeedback retries conflicts with fresh ids and stops on success", async () => {
-  const key = await importFeedbackKey(TEST_KEY_B64);
-  const feedback = validateFeedbackPayload(validPayload());
-  const github = resolveGithubConfig({ GITHUB_TOKEN: "t" });
-  const requests = [];
-  const responses = [409, 422, 201];
-  let attempt = 0;
-  let randomCounter = 0;
-  const result = await publishFeedback({
-    feedback,
-    key,
-    github,
-    now: FIXED_DATE,
-    randomBytes: (length) => {
-      if (length === 3) return Uint8Array.of(0, 0, ++randomCounter);
-      if (length === 12) return new Uint8Array(12).fill(7);
-      throw new Error(`unexpected random length ${length}`);
-    },
-    fetchImpl: async (url, init) => {
-      requests.push({ url, init });
-      return new Response("{}", { status: responses[attempt++] });
-    },
-  });
-  assert.deepEqual(result, { ok: true, id: "20261222-110000-000003", accepted: 1, attempts: 3 });
-  assert.equal(requests.length, 3);
-  assert.equal(randomCounter, 3);
-  const ids = requests.map(({ init }) => JSON.parse(init.body).content);
-  const envelopes = ids.map((content) => JSON.parse(Buffer.from(content, "base64").toString("utf8")));
-  assert.deepEqual(envelopes.map((e) => e.id), [
-    "20261222-110000-000001",
-    "20261222-110000-000002",
-    "20261222-110000-000003",
-  ]);
-  for (const envelope of envelopes) {
-    const plaintext = await decryptFeedback(envelope, key);
-    assert.equal(plaintext.receivedAt, FIXED_ISO);
-    assert.equal(plaintext.uploader, "测试用户");
-    assert.equal(plaintext.lines.length, 1);
-  }
-  assert.ok(requests.every(({ init }) => init.method === "PUT" && init.headers.Authorization === "Bearer t"));
-  assert.ok(requests.every(({ init }) => JSON.parse(init.body).branch === "main"));
-  assert.ok(requests.every(({ init }) => !("sha" in JSON.parse(init.body))));
-});
-
-test("publishFeedback exhausts 3 retries (4 attempts total), never returns text, and does not retry non-conflicts", async () => {
-  const key = await importFeedbackKey(TEST_KEY_B64);
-  const feedback = validateFeedbackPayload(validPayload());
-  const github = resolveGithubConfig({ GITHUB_TOKEN: "t", FEEDBACK_BRANCH: "feedback-branch" });
-  let calls = 0;
-  let counter = 0;
-  const conflictResult = await publishFeedback({
-    feedback,
-    key,
-    github,
-    now: FIXED_DATE,
-    randomBytes: (length) => {
-      if (length === 3) return Uint8Array.of(0, 0, ++counter);
-      return new Uint8Array(12).fill(9);
-    },
-    fetchImpl: async () => {
-      calls += 1;
-      return new Response(JSON.stringify({ message: "仓库存放冲突" }), { status: 409 });
-    },
-  });
-  assert.equal(calls, 4);
-  assert.equal(counter, 4);
-  assert.deepEqual(conflictResult, { ok: false, code: "github_conflict", status: 502, attempts: 4, lastStatus: 409 });
-
-  calls = 0;
-  let errorResult;
-  let body = "";
-  const fetchImpl = async (url, init) => {
-    calls += 1;
-    body = init.body;
-    return new Response(JSON.stringify({ message: "DO_NOT_LEAK" }), { status: 401 });
-  };
-  errorResult = await publishFeedback({
-    feedback,
-    key,
-    github,
-    now: FIXED_DATE,
-    randomBytes: (length) => (length === 3 ? Uint8Array.of(0, 0, 1) : new Uint8Array(12).fill(1)),
-    fetchImpl,
-  });
-  assert.equal(calls, 1);
-  assert.deepEqual(errorResult, { ok: false, code: "github_upload_failed", status: 502, attempts: 1 });
-  assert.equal(JSON.stringify(errorResult).includes("DO_NOT_LEAK"), false);
-  assert.equal(JSON.parse(body).branch, "feedback-branch");
+  assert.equal(FEEDBACK_KV_PREFIX, "inbox:");
+  assert.equal(FEEDBACK_KV_TTL_SECONDS, 90 * 24 * 60 * 60);
+  assert.equal(EXPORT_DEFAULT_LIMIT, 100);
+  assert.equal(EXPORT_MAX_LIMIT, 500);
+  assert.equal(ACK_MAX_KEYS, 500);
 });

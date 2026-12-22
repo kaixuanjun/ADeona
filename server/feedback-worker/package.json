@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ADeona feedback intake Worker: validates marked missed-ad feedback, encrypts it with AES-256-GCM, and commits an envelope to a GitHub repository.",
+  "description": "ADeona feedback intake in Cloudflare Pages advanced mode: validates marked missed-ad feedback, encrypts it with AES-256-GCM, and stores envelopes in KV for model export.",
   "scripts": {
     "test": "node --test test/*.mjs",
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "build": "node build-pages.mjs",
+    "build:pages": "node build-pages.mjs",
+    "deploy:pages": "npm run build:pages && wrangler pages deploy --branch main"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

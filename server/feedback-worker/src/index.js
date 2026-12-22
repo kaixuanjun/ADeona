@@ -1,14 +1,20 @@
 import {
   MAX_BODY_BYTES,
   ValidationError,
+  ackFeedback,
+  exportFeedback,
   importFeedbackKey,
-  resolveGithubConfig,
+  isExportAuthorized,
+  normalizeAckKeys,
+  parseExportLimit,
+  publishFeedbackToKv,
+  resolveExportToken,
+  resolveFeedbackKv,
   secureRandomBytes,
   validateFeedbackPayload,
-  publishFeedback,
 } from "./lib.js";
 
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+const requestUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -50,7 +56,7 @@ async function readJsonBody(request) {
 
   let text;
   try {
-    text = utf8Decoder.decode(bytes);
+    text = requestUtf8Decoder.decode(bytes);
   } catch {
     return { ok: false, status: 400, code: "invalid_utf8" };
   }
@@ -60,6 +66,26 @@ async function readJsonBody(request) {
   } catch {
     return { ok: false, status: 400, code: "invalid_json" };
   }
+}
+
+/** Verify the export/ack bearer token. Configuration errors never echo values. */
+async function authorizeExport(request, env) {
+  let expected;
+  try {
+    expected = resolveExportToken(env);
+  } catch {
+    return { response: errorResponse(500, "server_misconfigured") };
+  }
+  const authorized = await isExportAuthorized(
+    request.headers.get("authorization"),
+    expected,
+  );
+  if (!authorized) {
+    return {
+      response: errorResponse(401, "unauthorized", { "WWW-Authenticate": "Bearer" }),
+    };
+  }
+  return { ok: true };
 }
 
 async function handleFeedback(request, env, deps) {
@@ -74,38 +100,93 @@ async function handleFeedback(request, env, deps) {
     return errorResponse(400, "invalid_request");
   }
 
-  let github;
+  let kv;
   let key;
   try {
-    github = resolveGithubConfig(env);
+    kv = resolveFeedbackKv(env);
     key = await importFeedbackKey(env?.FEEDBACK_AES_KEY);
   } catch {
-    // Missing/invalid secrets: never echo env values or stack traces.
+    // Missing/invalid secret or KV binding: never echo env values or stack traces.
     return errorResponse(500, "server_misconfigured");
   }
 
   let result;
   try {
-    result = await publishFeedback({
+    result = await publishFeedbackToKv({
       feedback,
       key,
-      github,
+      kv,
       now: deps.now,
       randomBytes: deps.randomBytes ?? secureRandomBytes,
-      fetchImpl: deps.fetchImpl ?? globalThis.fetch.bind(globalThis),
     });
   } catch {
-    // Includes crypto/random failures. No user text or upstream response in logs.
-    return errorResponse(500, "internal_error");
+    // Includes crypto/random/KV failures. No user text or upstream response is logged.
+    return errorResponse(500, "storage_error");
   }
 
-  if (!result.ok) return errorResponse(result.status, result.code);
   return jsonResponse({ ok: true, id: result.id, accepted: result.accepted }, 200);
+}
+
+async function handleExport(request, env, url) {
+  const auth = await authorizeExport(request, env);
+  if (!auth.ok) return auth.response;
+
+  let kv;
+  let limit;
+  try {
+    kv = resolveFeedbackKv(env);
+  } catch {
+    return errorResponse(500, "server_misconfigured");
+  }
+  try {
+    limit = parseExportLimit(url.searchParams.get("limit"));
+  } catch (error) {
+    if (error instanceof ValidationError) return errorResponse(error.status, error.code);
+    return errorResponse(400, "invalid_limit");
+  }
+
+  try {
+    const result = await exportFeedback({ kv, limit });
+    return jsonResponse({ items: result.items }, 200);
+  } catch {
+    return errorResponse(500, "storage_error");
+  }
+}
+
+async function handleAck(request, env) {
+  const auth = await authorizeExport(request, env);
+  if (!auth.ok) return auth.response;
+
+  let kv;
+  try {
+    kv = resolveFeedbackKv(env);
+  } catch {
+    return errorResponse(500, "server_misconfigured");
+  }
+
+  const parsedBody = await readJsonBody(request);
+  if (!parsedBody.ok) return errorResponse(parsedBody.status, parsedBody.code);
+
+  let keys;
+  try {
+    keys = normalizeAckKeys(parsedBody.value);
+  } catch (error) {
+    if (error instanceof ValidationError) return errorResponse(error.status, error.code);
+    return errorResponse(400, "invalid_ack_body");
+  }
+
+  try {
+    const result = await ackFeedback({ kv, keys });
+    return jsonResponse({ ok: true, deleted: result.deleted }, 200);
+  } catch (error) {
+    if (error instanceof ValidationError) return errorResponse(error.status, error.code);
+    return errorResponse(500, "storage_error");
+  }
 }
 
 /**
  * Worker-compatible request handler. The third argument exists only so tests
- * can inject a fixed clock, deterministic randomness and a mock fetch.
+ * can inject a fixed clock and deterministic randomness.
  */
 export async function handleRequest(request, env, deps = {}) {
   try {
@@ -124,6 +205,16 @@ export async function handleRequest(request, env, deps = {}) {
     if (url.pathname === "/v1/feedback") {
       if (request.method !== "POST") return methodNotAllowed("POST");
       return await handleFeedback(request, env, deps);
+    }
+
+    if (url.pathname === "/v1/export") {
+      if (request.method !== "GET") return methodNotAllowed("GET");
+      return await handleExport(request, env, url);
+    }
+
+    if (url.pathname === "/v1/ack") {
+      if (request.method !== "POST") return methodNotAllowed("POST");
+      return await handleAck(request, env);
     }
 
     return errorResponse(404, "not_found");

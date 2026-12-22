@@ -10,17 +10,50 @@ import {
   normalizeUploader,
 } from "../src/lib.js";
 
-const TEST_TOKEN = "github_pat_TEST_TOKEN_DO_NOT_LEAK";
+const TEST_TOKEN = "export-token_TEST_DO_NOT_LEAK";
 const TEST_KEY_B64 = Buffer.from(Uint8Array.from({ length: 32 }, (_, i) => i + 11)).toString("base64");
-const ENV = Object.freeze({
-  GITHUB_TOKEN: TEST_TOKEN,
-  FEEDBACK_AES_KEY: TEST_KEY_B64,
-  FEEDBACK_REPO: "kaixuanjun/ADeona",
-  FEEDBACK_BRANCH: "main",
-});
 const NOW = new Date("2026-12-22T11:00:00.000Z");
 const NOW_ISO = NOW.toISOString();
 const FIRST_ID = "20261222-110000-000001";
+
+class FakeKv {
+  constructor(entries = {}) {
+    this.store = new Map(Object.entries(entries));
+    this.putCalls = [];
+    this.listCalls = [];
+    this.deleteCalls = [];
+    this.getCalls = [];
+  }
+  async get(key) {
+    this.getCalls.push(key);
+    return this.store.has(key) ? this.store.get(key) : null;
+  }
+  async put(key, value, options) {
+    this.putCalls.push({ key, value, options });
+    this.store.set(key, value);
+  }
+  async delete(key) {
+    this.deleteCalls.push(key);
+    this.store.delete(key);
+  }
+  async list({ prefix = "", limit = 1000 } = {}) {
+    this.listCalls.push({ prefix, limit });
+    const keys = [...this.store.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .sort()
+      .slice(0, limit);
+    return { keys: keys.map((name) => ({ name })), list_complete: true };
+  }
+}
+
+function makeEnv(kv = new FakeKv(), overrides = {}) {
+  return {
+    FEEDBACK_KV: kv,
+    FEEDBACK_AES_KEY: TEST_KEY_B64,
+    FEEDBACK_EXPORT_TOKEN: TEST_TOKEN,
+    ...overrides,
+  };
+}
 
 function validLine(overrides = {}) {
   return { text: "这是一条漏拦广告", label: 1, source: "missed_ad", ...overrides };
@@ -38,7 +71,12 @@ function validPayload(overrides = {}) {
   };
 }
 
-function makeRequest(body, { path = "/v1/feedback", method = "POST", raw = false, headers = {} } = {}) {
+function makeRequest(body, {
+  path = "/v1/feedback",
+  method = "POST",
+  raw = false,
+  headers = {},
+} = {}) {
   const init = { method, headers: { "content-type": "application/json", ...headers } };
   if (method !== "GET" && method !== "HEAD" && body !== undefined) {
     init.body = raw ? body : JSON.stringify(body);
@@ -46,29 +84,13 @@ function makeRequest(body, { path = "/v1/feedback", method = "POST", raw = false
   return new Request(`https://feedback.adeona.test${path}`, init);
 }
 
-/** Deterministic random source: id random bytes 000001, 000002, ... and fixed 12-byte IV. */
+/** Deterministic random source: id random bytes 000001, ... and fixed 12-byte IV. */
 function deterministicRandom() {
   let counter = 0;
   return (length) => {
     if (length === 3) return Uint8Array.of(0, 0, ++counter);
     if (length === 12) return Uint8Array.from({ length: 12 }, (_, i) => 0x30 + i);
     throw new Error(`unexpected random byte request: ${length}`);
-  };
-}
-
-/** Mock GitHub fetch; records every call. responses entries: {status, body, throw} */
-function mockFetch(calls, responses = []) {
-  let index = 0;
-  return async (url, init) => {
-    calls.push({ url: String(url), init });
-    const next = responses[index] ?? { status: 201, body: { content: { path: "feedback" } } };
-    index += 1;
-    if (next.throw) throw new Error(next.message ?? "network failure DO_NOT_LEAK");
-    const body = next.body === undefined ? {} : next.body;
-    return new Response(typeof body === "string" ? body : JSON.stringify(body), {
-      status: next.status ?? 201,
-      headers: { "content-type": "application/json" },
-    });
   };
 }
 
@@ -81,13 +103,14 @@ async function assertErrorResponse(response, status, code) {
   return body;
 }
 
-function decodeGitHubBody(init) {
-  const body = JSON.parse(init.body);
-  const fileText = Buffer.from(body.content, "base64").toString("utf8");
-  return { body, fileText, envelope: JSON.parse(fileText) };
+function storedEnvelope(kv, key = null) {
+  if (key !== null) return JSON.parse(kv.store.get(key));
+  const values = [...kv.store.values()];
+  assert.equal(values.length, 1);
+  return JSON.parse(values[0]);
 }
 
-test("POST /v1/feedback: valid mixed-length batch is validated, encrypted and PUT to the inbox", async () => {
+test("POST /v1/feedback: valid batch is validated, encrypted and stored in KV", async () => {
   const line1 = {
     text: "需要拦截的广告文本🚫",
     label: 1,
@@ -104,43 +127,31 @@ test("POST /v1/feedback: valid mixed-length batch is validated, encrypted and PU
     document: `${JSON.stringify({ ...line1, title: "DO_NOT_STORE", deviceId: "DO_NOT_STORE" })}\r\n${JSON.stringify({ ...line2, prompt: "DO_NOT_STORE" })}\n\n`,
     extraTopLevel: "DO_NOT_STORE",
   });
-
-  const calls = [];
-  const fetchImpl = mockFetch(calls);
+  const kv = new FakeKv();
   let randomCalls = 0;
   const baseRandom = deterministicRandom();
-  const randomBytes = (length) => {
-    randomCalls += 1;
-    return baseRandom(length);
-  };
+  const response = await handleRequest(makeRequest(payload), makeEnv(kv), {
+    now: NOW,
+    randomBytes: (length) => {
+      randomCalls += 1;
+      return baseRandom(length);
+    },
+  });
 
-  const response = await handleRequest(makeRequest(payload), ENV, { fetchImpl, now: NOW, randomBytes });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.deepEqual(await response.json(), { ok: true, id: FIRST_ID, accepted: 2 });
   assert.equal(randomCalls, 2, "one 3-byte id draw and one 12-byte IV draw");
+  assert.equal(kv.putCalls.length, 1);
+  const call = kv.putCalls[0];
+  assert.equal(call.key, `inbox:${FIRST_ID}`);
+  assert.deepEqual(call.options, { expirationTtl: 90 * 24 * 60 * 60 });
 
-  assert.equal(calls.length, 1);
-  const { url, init } = calls[0];
-  assert.equal(
-    url,
-    `https://api.github.com/repos/kaixuanjun/ADeona/contents/feedback/inbox/2026/${FIRST_ID}.json`,
-  );
-  assert.equal(init.method, "PUT");
-  assert.equal(init.headers.Authorization, `Bearer ${TEST_TOKEN}`);
-  assert.equal(init.headers.Accept, "application/vnd.github+json");
-  assert.equal(init.headers["Content-Type"], "application/json; charset=utf-8");
-  assert.equal(init.headers["X-GitHub-Api-Version"], "2022-11-28");
-
-  const { body: githubBody, fileText, envelope } = decodeGitHubBody(init);
-  assert.deepEqual(Object.keys(githubBody).sort(), ["branch", "content", "message"]);
-  assert.equal(githubBody.branch, "main");
-  assert.equal(githubBody.message, `feedback: ${FIRST_ID}`);
-  assert.equal("sha" in githubBody, false, "new inbox files are created without sha");
-  assert.equal(fileText.includes("需要拦截"), false, "user text is not stored in plaintext");
-  assert.equal(fileText.includes("DO_NOT_STORE"), false);
+  const envelope = JSON.parse(call.value);
   assert.deepEqual(Object.keys(envelope), ["v", "id", "alg", "iv", "data"]);
+  assert.equal(call.value.includes("需要拦截"), false, "user text is not stored in plaintext");
+  assert.equal(call.value.includes("DO_NOT_STORE"), false);
   assert.equal(envelope.v, 1);
   assert.equal(envelope.id, FIRST_ID);
   assert.equal(envelope.alg, "A256GCM");
@@ -149,7 +160,9 @@ test("POST /v1/feedback: valid mixed-length batch is validated, encrypted and PU
 
   const key = await importFeedbackKey(TEST_KEY_B64);
   const plaintext = await decryptFeedback(envelope, key);
-  assert.deepEqual(Object.keys(plaintext), ["schema", "uploader", "clientVersion", "modelVersion", "receivedAt", "lines"]);
+  assert.deepEqual(Object.keys(plaintext), [
+    "schema", "uploader", "clientVersion", "modelVersion", "receivedAt", "lines",
+  ]);
   assert.deepEqual(plaintext, {
     schema: "adeona-feedback-v1",
     uploader: "测试用户",
@@ -158,35 +171,25 @@ test("POST /v1/feedback: valid mixed-length batch is validated, encrypted and PU
     receivedAt: NOW_ISO,
     lines: [line1, line2],
   });
-  assert.equal(plaintext.lines.length, 2);
   assert.equal(JSON.stringify(plaintext).includes("DO_NOT_STORE"), false);
-  assert.equal(JSON.stringify(plaintext).includes("extraTopLevel"), false);
 });
 
-test("POST /v1/feedback: defaults repo/branch, blank uploader -> 匿名, minimal fields", async () => {
+test("POST /v1/feedback: blank uploader -> 匿名 and minimal fields are accepted", async () => {
   const payload = {
     schema: "adeona-feedback-v1",
     consent: true,
     uploader: " \u0000\t ",
     document: JSON.stringify({ text: "广告", label: 1, source: "missed_ad" }),
   };
-  const calls = [];
-  const response = await handleRequest(makeRequest(payload), {
-    GITHUB_TOKEN: TEST_TOKEN,
-    FEEDBACK_AES_KEY: TEST_KEY_B64,
-  }, { fetchImpl: mockFetch(calls), now: NOW, randomBytes: deterministicRandom() });
-
+  const kv = new FakeKv();
+  const response = await handleRequest(makeRequest(payload), makeEnv(kv), {
+    now: NOW,
+    randomBytes: deterministicRandom(),
+  });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, id: FIRST_ID, accepted: 1 });
-  assert.equal(calls.length, 1);
-  assert.equal(
-    calls[0].url,
-    `https://api.github.com/repos/kaixuanjun/ADeona/contents/feedback/inbox/2026/${FIRST_ID}.json`,
-  );
-  const { body, envelope } = decodeGitHubBody(calls[0].init);
-  assert.equal(body.branch, "main");
   const key = await importFeedbackKey(TEST_KEY_B64);
-  const plaintext = await decryptFeedback(envelope, key);
+  const plaintext = await decryptFeedback(storedEnvelope(kv), key);
   assert.deepEqual(plaintext, {
     schema: "adeona-feedback-v1",
     uploader: "匿名",
@@ -195,21 +198,6 @@ test("POST /v1/feedback: defaults repo/branch, blank uploader -> 匿名, minimal
     receivedAt: NOW_ISO,
     lines: [{ text: "广告", label: 1, source: "missed_ad" }],
   });
-});
-
-test("POST /v1/feedback: FEEDBACK_REPO and FEEDBACK_BRANCH override the defaults", async () => {
-  const env = { ...ENV, FEEDBACK_REPO: "example/Test_Repo", FEEDBACK_BRANCH: "release/feedback" };
-  const calls = [];
-  const response = await handleRequest(makeRequest(validPayload()), env, {
-    fetchImpl: mockFetch(calls),
-    now: NOW,
-    randomBytes: deterministicRandom(),
-  });
-  assert.equal(response.status, 200);
-  assert.equal(calls[0].url, `https://api.github.com/repos/example/Test_Repo/contents/feedback/inbox/2026/${FIRST_ID}.json`);
-  const { body } = decodeGitHubBody(calls[0].init);
-  assert.equal(body.branch, "release/feedback");
-  assert.equal(body.message, `feedback: ${FIRST_ID}`);
 });
 
 test("POST /v1/feedback: uploader handling through the HTTP path", async () => {
@@ -228,23 +216,25 @@ test("POST /v1/feedback: uploader handling through the HTTP path", async () => {
   for (const uploader of inputs) {
     const payload = validPayload({ uploader, document: `${JSON.stringify(validLine())}\n` });
     if (uploader === undefined) delete payload.uploader;
-    const calls = [];
-    const response = await handleRequest(makeRequest(payload), ENV, {
-      fetchImpl: mockFetch(calls),
+    const kv = new FakeKv();
+    const response = await handleRequest(makeRequest(payload), makeEnv(kv), {
       now: NOW,
       randomBytes: deterministicRandom(),
     });
     assert.equal(response.status, 200);
     const key = await importFeedbackKey(TEST_KEY_B64);
-    const plaintext = await decryptFeedback(decodeGitHubBody(calls[0].init).envelope, key);
+    const plaintext = await decryptFeedback(storedEnvelope(kv), key);
     assert.equal(plaintext.uploader, normalizeUploader(uploader));
   }
 });
 
-test("POST /v1/feedback: invalid, blank, mixed and oversized-line documents reject the whole batch before fetch", async () => {
+test("POST /v1/feedback: invalid, mixed and oversized documents reject before touching KV", async () => {
   const doc = (...lines) => lines.map((line) => JSON.stringify(line)).join("\n");
   const longText = "a".repeat(4001);
-  const lines2001 = Array.from({ length: MAX_LINES + 1 }, (_, i) => JSON.stringify(validLine({ text: `line ${i}` }))).join("\n");
+  const lines2001 = Array.from(
+    { length: MAX_LINES + 1 },
+    (_, i) => JSON.stringify(validLine({ text: `line ${i}` })),
+  ).join("\n");
   const cases = [
     { code: "schema_mismatch", payload: validPayload({ schema: "adeona-feedback-v2" }) },
     { code: "consent_required", payload: validPayload({ consent: false }) },
@@ -264,70 +254,61 @@ test("POST /v1/feedback: invalid, blank, mixed and oversized-line documents reje
     { code: "too_many_lines", payload: validPayload({ document: lines2001 }) },
   ];
 
-  let fetchCalls = 0;
-  const fetchImpl = async () => {
-    fetchCalls += 1;
-    throw new Error("fetch must not be called for invalid input");
-  };
-
+  const kv = new FakeKv();
   for (const { code, payload } of cases) {
     // Even without any Worker secrets, validation runs first and returns 400.
-    const response = await handleRequest(makeRequest(payload), {}, { fetchImpl, now: NOW, randomBytes: deterministicRandom() });
+    const response = await handleRequest(makeRequest(payload), {}, {
+      now: NOW,
+      randomBytes: deterministicRandom(),
+    });
     await assertErrorResponse(response, 400, code);
   }
-  assert.equal(fetchCalls, 0);
-
   for (const raw of ["null", "[]", '"string"', "42"]) {
-    const response = await handleRequest(makeRequest(raw, { raw: true }), ENV, { fetchImpl, now: NOW });
+    const response = await handleRequest(makeRequest(raw, { raw: true }), makeEnv(kv), {
+      now: NOW,
+      randomBytes: deterministicRandom(),
+    });
     await assertErrorResponse(response, 400, "invalid_payload");
   }
-  assert.equal(fetchCalls, 0);
+  assert.equal(kv.putCalls.length, 0);
+  assert.equal(kv.store.size, 0);
 });
 
-test("POST /v1/feedback: malformed JSON/UTF-8 and bodies over 2 MiB -> 400/413 before fetch", async () => {
-  let fetchCalls = 0;
-  const fetchImpl = async () => {
-    fetchCalls += 1;
-    throw new Error("fetch must not be called");
-  };
-
-  let response = await handleRequest(makeRequest("{broken", { raw: true }), ENV, { fetchImpl, now: NOW });
+test("POST /v1/feedback: malformed JSON/UTF-8 and bodies over 2 MiB -> 400/413 before KV", async () => {
+  const kv = new FakeKv();
+  let response = await handleRequest(makeRequest("{broken", { raw: true }), makeEnv(kv), { now: NOW });
   await assertErrorResponse(response, 400, "invalid_json");
 
-  response = await handleRequest(makeRequest("", { raw: true }), ENV, { fetchImpl, now: NOW });
+  response = await handleRequest(makeRequest("", { raw: true }), makeEnv(kv), { now: NOW });
   await assertErrorResponse(response, 400, "invalid_json");
 
-  response = await handleRequest(makeRequest(new Uint8Array([0xff, 0xfe, 0xfd]), { raw: true }), ENV, { fetchImpl, now: NOW });
+  response = await handleRequest(
+    makeRequest(new Uint8Array([0xff, 0xfe, 0xfd]), { raw: true }),
+    makeEnv(kv),
+    { now: NOW },
+  );
   await assertErrorResponse(response, 400, "invalid_utf8");
 
   const oversized = JSON.stringify({ ...validPayload(), document: "a".repeat(MAX_BODY_BYTES) });
   assert.ok(Buffer.byteLength(oversized) > MAX_BODY_BYTES);
-  response = await handleRequest(makeRequest(oversized, { raw: true }), ENV, { fetchImpl, now: NOW });
+  response = await handleRequest(makeRequest(oversized, { raw: true }), makeEnv(kv), { now: NOW });
   await assertErrorResponse(response, 413, "request_too_large");
-
-  assert.equal(fetchCalls, 0);
+  assert.equal(kv.putCalls.length, 0);
 });
 
-test("POST /v1/feedback: missing/invalid secrets -> 500 server_misconfigured, no fetch and no leaks", async () => {
+test("POST /v1/feedback: missing/invalid KV binding or AES key -> 500 server_misconfigured without leaks", async () => {
   const badEnvs = [
-    { ...ENV, GITHUB_TOKEN: undefined },
-    { ...ENV, GITHUB_TOKEN: "   " },
-    { ...ENV, FEEDBACK_AES_KEY: undefined },
-    { ...ENV, FEEDBACK_AES_KEY: "" },
-    { ...ENV, FEEDBACK_AES_KEY: "not-base64!!" },
-    { ...ENV, FEEDBACK_AES_KEY: Buffer.alloc(16).toString("base64") },
-    { ...ENV, FEEDBACK_AES_KEY: Buffer.alloc(33).toString("base64") },
-    { ...ENV, FEEDBACK_REPO: "not-a-repo" },
-    { ...ENV, FEEDBACK_BRANCH: "../main" },
+    { ...makeEnv(), FEEDBACK_AES_KEY: undefined },
+    { ...makeEnv(), FEEDBACK_AES_KEY: "" },
+    { ...makeEnv(), FEEDBACK_AES_KEY: "not-base64!!" },
+    { ...makeEnv(), FEEDBACK_AES_KEY: Buffer.alloc(16).toString("base64") },
+    { ...makeEnv(), FEEDBACK_AES_KEY: Buffer.alloc(33).toString("base64") },
+    { ...makeEnv(), FEEDBACK_KV: undefined },
+    { ...makeEnv(), FEEDBACK_KV: {} },
+    { ...makeEnv(), FEEDBACK_KV: { get() {}, put() {}, delete() {} } },
   ];
-  let fetchCalls = 0;
-  const fetchImpl = async () => {
-    fetchCalls += 1;
-    throw new Error("fetch must not be called");
-  };
   for (const env of badEnvs) {
     const response = await handleRequest(makeRequest(validPayload()), env, {
-      fetchImpl,
       now: NOW,
       randomBytes: deterministicRandom(),
     });
@@ -337,153 +318,255 @@ test("POST /v1/feedback: missing/invalid secrets -> 500 server_misconfigured, no
     assert.equal(text.includes(TEST_KEY_B64), false);
     assert.equal(text.includes("这是一条漏拦广告"), false);
   }
-  assert.equal(fetchCalls, 0);
 });
 
-test("POST /v1/feedback: 409/422 conflicts retry with fresh id/IV and eventually succeed", async () => {
-  const calls = [];
-  const responses = [
-    { status: 409, body: { message: "conflict DO_NOT_LEAK" } },
-    { status: 422, body: { message: "sha mismatch DO_NOT_LEAK" } },
-    { status: 201, body: { content: { path: "ok" } } },
-  ];
-  const response = await handleRequest(makeRequest(validPayload()), ENV, {
-    fetchImpl: mockFetch(calls, responses),
+test("POST /v1/feedback: KV put failure -> 500 storage_error without retry or leak", async () => {
+  const kv = new FakeKv();
+  kv.put = async () => {
+    throw new Error("KV exploded DO_NOT_LEAK");
+  };
+  const response = await handleRequest(makeRequest(validPayload()), makeEnv(kv), {
     now: NOW,
     randomBytes: deterministicRandom(),
   });
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, id: "20261222-110000-000003", accepted: 1 });
-  assert.equal(calls.length, 3);
-
-  const expectedIds = ["20261222-110000-000001", "20261222-110000-000002", "20261222-110000-000003"];
-  const key = await importFeedbackKey(TEST_KEY_B64);
-  for (let i = 0; i < calls.length; i += 1) {
-    const url = `https://api.github.com/repos/kaixuanjun/ADeona/contents/feedback/inbox/2026/${expectedIds[i]}.json`;
-    assert.equal(calls[i].url, url);
-    assert.equal(calls[i].init.method, "PUT");
-    const { body, envelope } = decodeGitHubBody(calls[i].init);
-    assert.equal(envelope.id, expectedIds[i]);
-    assert.equal(body.message, `feedback: ${expectedIds[i]}`);
-    assert.equal(body.branch, "main");
-    assert.equal("sha" in body, false);
-    assert.equal(await decryptFeedback(envelope, key).then((p) => p.uploader), "测试用户");
-  }
-});
-
-test("POST /v1/feedback: conflict retries stop after 4 attempts with 502 github_conflict", async () => {
-  const calls = [];
-  const responses = Array.from({ length: 6 }, () => ({
-    status: 409,
-    body: { message: "upstream DO_NOT_LEAK" },
-  }));
-  const response = await handleRequest(makeRequest(validPayload()), ENV, {
-    fetchImpl: mockFetch(calls, responses),
-    now: NOW,
-    randomBytes: deterministicRandom(),
-  });
-  const errorBody = await assertErrorResponse(response, 502, "github_conflict");
-  assert.equal(calls.length, 4, "1 initial attempt + 3 retries");
-  const ids = calls.map(({ init }) => decodeGitHubBody(init).envelope.id);
-  assert.deepEqual(ids, [
-    "20261222-110000-000001",
-    "20261222-110000-000002",
-    "20261222-110000-000003",
-    "20261222-110000-000004",
-  ]);
-  const text = JSON.stringify(errorBody);
-  assert.equal(text.includes("DO_NOT_LEAK"), false);
-  assert.equal(text.includes("这是一条漏拦广告"), false);
-});
-
-test("POST /v1/feedback: non-conflict GitHub failures and network errors -> 502 github_upload_failed without retry/leak", async () => {
-  let calls = [];
-  let response = await handleRequest(makeRequest(validPayload()), ENV, {
-    fetchImpl: mockFetch(calls, [{ status: 401, body: { message: "bad credentials DO_NOT_LEAK" } }]),
-    now: NOW,
-    randomBytes: deterministicRandom(),
-  });
-  let errorBody = await assertErrorResponse(response, 502, "github_upload_failed");
-  assert.equal(calls.length, 1);
-  let text = JSON.stringify(errorBody);
+  const body = await assertErrorResponse(response, 500, "storage_error");
+  const text = JSON.stringify(body);
   assert.equal(text.includes("DO_NOT_LEAK"), false);
   assert.equal(text.includes(TEST_TOKEN), false);
   assert.equal(text.includes("这是一条漏拦广告"), false);
-
-  calls = [];
-  response = await handleRequest(makeRequest(validPayload()), ENV, {
-    fetchImpl: mockFetch(calls, [{ throw: true, message: "network exploded DO_NOT_LEAK" }]),
-    now: NOW,
-    randomBytes: deterministicRandom(),
-  });
-  errorBody = await assertErrorResponse(response, 502, "github_upload_failed");
-  assert.equal(calls.length, 1);
-  text = JSON.stringify(errorBody);
-  assert.equal(text.includes("DO_NOT_LEAK"), false);
 });
 
-test("POST /v1/feedback: 2000 valid lines are accepted end-to-end", async () => {
+test("POST /v1/feedback: 2000 valid lines are accepted and stored", async () => {
   const lines = Array.from({ length: MAX_LINES }, (_, i) => JSON.stringify(validLine({ text: `广告 ${i}` })));
   const payload = validPayload({ document: lines.join("\n") });
   assert.ok(Buffer.byteLength(payload.document) < MAX_BODY_BYTES);
-  const calls = [];
-  const response = await handleRequest(makeRequest(payload), ENV, {
-    fetchImpl: mockFetch(calls),
+  const kv = new FakeKv();
+  const response = await handleRequest(makeRequest(payload), makeEnv(kv), {
     now: NOW,
     randomBytes: deterministicRandom(),
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, id: FIRST_ID, accepted: MAX_LINES });
-  assert.equal(calls.length, 1);
   const key = await importFeedbackKey(TEST_KEY_B64);
-  const plaintext = await decryptFeedback(decodeGitHubBody(calls[0].init).envelope, key);
+  const plaintext = await decryptFeedback(storedEnvelope(kv), key);
   assert.equal(plaintext.lines.length, MAX_LINES);
   assert.equal(plaintext.lines[1999].text, "广告 1999");
 });
 
+test("GET /v1/export: bearer auth, limit validation, sorted items and no deletes", async () => {
+  const kv = new FakeKv();
+  const env = makeEnv(kv);
+  // Two feedback uploads produce two sorted ids (000001, 000002) in KV.
+  const randomBytes = deterministicRandom();
+  for (const text of ["第一条", "第二条"]) {
+    const response = await handleRequest(
+      makeRequest(validPayload({ document: JSON.stringify(validLine({ text })) })),
+      env,
+      { now: NOW, randomBytes },
+    );
+    assert.equal(response.status, 200);
+  }
+  assert.equal(kv.putCalls.length, 2);
+
+  let response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/v1/export" }), env);
+  await assertErrorResponse(response, 401, "unauthorized");
+  assert.equal(response.headers.get("www-authenticate"), "Bearer");
+  assert.equal(kv.listCalls.length, 0);
+
+  response = await handleRequest(makeRequest(undefined, {
+    method: "GET", path: "/v1/export", headers: { authorization: "Bearer wrong-token" },
+  }), env);
+  await assertErrorResponse(response, 401, "unauthorized");
+  assert.equal(kv.listCalls.length, 0);
+
+  response = await handleRequest(makeRequest(undefined, {
+    method: "GET", path: "/v1/export", headers: { authorization: `Basic ${TEST_TOKEN}` },
+  }), env);
+  await assertErrorResponse(response, 401, "unauthorized");
+
+  for (const limit of ["0", "501", "abc", "1.5", ""]) {
+    response = await handleRequest(makeRequest(undefined, {
+      method: "GET",
+      path: `/v1/export?limit=${encodeURIComponent(limit)}`,
+      headers: { authorization: `Bearer ${TEST_TOKEN}` },
+    }), env);
+    const code = limit === "" ? "invalid_limit" : "invalid_limit";
+    await assertErrorResponse(response, 400, code);
+  }
+
+  response = await handleRequest(makeRequest(undefined, {
+    method: "GET", path: "/v1/export?limit=1", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+  }), env);
+  assert.equal(response.status, 200);
+  const limited = await response.json();
+  assert.deepEqual(Object.keys(limited), ["items"]);
+  assert.equal(limited.items.length, 1);
+  assert.equal(limited.items[0].key, "inbox:20261222-110000-000001");
+  assert.equal(limited.items[0].envelope.id, "20261222-110000-000001");
+  assert.deepEqual(kv.listCalls.at(-1), { prefix: "inbox:", limit: 1 });
+  assert.deepEqual(kv.deleteCalls, [], "export must never acknowledge/delete");
+
+  response = await handleRequest(makeRequest(undefined, {
+    method: "GET", path: "/v1/export?limit=2", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+  }), env);
+  const all = await response.json();
+  assert.equal(all.items.length, 2);
+  assert.deepEqual(all.items.map((item) => item.key), [
+    "inbox:20261222-110000-000001",
+    "inbox:20261222-110000-000002",
+  ]);
+  const key = await importFeedbackKey(TEST_KEY_B64);
+  const plaintext = await decryptFeedback(all.items[0].envelope, key);
+  assert.equal(plaintext.lines[0].text, "第一条");
+
+  const missingTokenEnv = makeEnv(kv, { FEEDBACK_EXPORT_TOKEN: "" });
+  response = await handleRequest(makeRequest(undefined, {
+    method: "GET", path: "/v1/export", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+  }), missingTokenEnv);
+  await assertErrorResponse(response, 500, "server_misconfigured");
+});
+
+test("GET /v1/export: corrupt/missing KV values are skipped while valid entries are returned", async () => {
+  const kv = new FakeKv({
+    "inbox:20261222-110000-aaaaaa": "{not json",
+    "inbox:20261222-110001-bbbbbb": "null",
+    "inbox:20261222-110002-cccccc": "[]",
+    "outbox:20261222-110003-dddddd": JSON.stringify({ v: 1, id: "x", alg: "A256GCM", iv: "AA==", data: "AA==" }),
+  });
+  kv.get = async (key) => (key.endsWith("dddddd") ? null : kv.store.get(key));
+  const response = await handleRequest(makeRequest(undefined, {
+    method: "GET", path: "/v1/export", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+  }), makeEnv(kv));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { items: [] });
+});
+
+test("POST /v1/ack: deletes only requested keys, dedupes, and is idempotent", async () => {
+  const kv = new FakeKv();
+  const env = makeEnv(kv);
+  const randomBytes = deterministicRandom();
+  for (const text of ["第一条", "第二条", "第三条"]) {
+    const response = await handleRequest(
+      makeRequest(validPayload({ document: JSON.stringify(validLine({ text })) })),
+      env,
+      { now: NOW, randomBytes },
+    );
+    assert.equal(response.status, 200);
+  }
+  const ids = [...kv.store.keys()].map((key) => key.slice("inbox:".length)).sort();
+  assert.deepEqual(ids, [
+    "20261222-110000-000001",
+    "20261222-110000-000002",
+    "20261222-110000-000003",
+  ]);
+
+  let response = await handleRequest(makeRequest({
+    keys: [`inbox:${ids[0]}`, `inbox:${ids[0]}`, `inbox:${ids[1]}`],
+  }, { path: "/v1/ack", headers: { authorization: `Bearer ${TEST_TOKEN}` } }), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, deleted: 2 });
+  assert.deepEqual(kv.deleteCalls, [`inbox:${ids[0]}`, `inbox:${ids[1]}`]);
+  assert.deepEqual([...kv.store.keys()], [`inbox:${ids[2]}`]);
+
+  response = await handleRequest(makeRequest({
+    keys: [`inbox:${ids[0]}`, `inbox:${ids[2]}`],
+  }, { path: "/v1/ack", headers: { authorization: `Bearer ${TEST_TOKEN}` } }), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, deleted: 2 });
+  assert.equal(kv.store.size, 0);
+  assert.deepEqual(kv.deleteCalls.slice(2), [`inbox:${ids[0]}`, `inbox:${ids[2]}`]);
+
+  response = await handleRequest(makeRequest({ keys: [] }, {
+    path: "/v1/ack", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+  }), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, deleted: 0 });
+});
+
+test("POST /v1/ack: auth, body validation and KV failures", async () => {
+  const kv = new FakeKv({ [`inbox:${FIRST_ID}`]: "envelope" });
+  const env = makeEnv(kv);
+
+  let response = await handleRequest(makeRequest({ keys: [`inbox:${FIRST_ID}`] }, { path: "/v1/ack" }), env);
+  await assertErrorResponse(response, 401, "unauthorized");
+  assert.equal(kv.deleteCalls.length, 0);
+
+  response = await handleRequest(makeRequest({ keys: [`inbox:${FIRST_ID}`] }, {
+    path: "/v1/ack", headers: { authorization: "Bearer wrong-token" },
+  }), env);
+  await assertErrorResponse(response, 401, "unauthorized");
+  assert.equal(kv.deleteCalls.length, 0);
+
+  for (const [body, code] of [
+    [{}, "invalid_ack_body"],
+    [{ keys: "not-array" }, "invalid_ack_body"],
+    [[], "invalid_ack_body"],
+    [{ keys: [FIRST_ID] }, "invalid_ack_key"],
+    [{ keys: [`outbox:${FIRST_ID}`] }, "invalid_ack_key"],
+    [{ keys: ["inbox:bad"] }, "invalid_ack_key"],
+    [{ keys: [1] }, "invalid_ack_keys"],
+    [{ keys: Array(501).fill(`inbox:${FIRST_ID}`) }, "invalid_ack_keys"],
+  ]) {
+    response = await handleRequest(makeRequest(body, {
+      path: "/v1/ack", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+    }), env);
+    await assertErrorResponse(response, 400, code);
+  }
+  assert.equal(kv.deleteCalls.length, 0);
+
+  response = await handleRequest(makeRequest("{broken", {
+    path: "/v1/ack", headers: { authorization: `Bearer ${TEST_TOKEN}` }, raw: true,
+  }), env);
+  await assertErrorResponse(response, 400, "invalid_json");
+
+  kv.delete = async () => {
+    throw new Error("KV delete exploded DO_NOT_LEAK");
+  };
+  response = await handleRequest(makeRequest({ keys: [`inbox:${FIRST_ID}`] }, {
+    path: "/v1/ack", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+  }), env);
+  const errorBody = await assertErrorResponse(response, 500, "storage_error");
+  assert.equal(JSON.stringify(errorBody).includes("DO_NOT_LEAK"), false);
+});
+
 test("GET /health and routing: health without secrets, 404/405 with Allow headers", async () => {
   assert.equal(typeof worker.fetch, "function");
-  let fetchCalls = 0;
-  const fetchImpl = async () => {
-    fetchCalls += 1;
-    throw new Error("no network expected");
-  };
-  const deps = { fetchImpl, now: NOW, randomBytes: deterministicRandom() };
-
-  let response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/health" }), {}, deps);
+  let response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/health" }), {});
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
   assert.deepEqual(await response.json(), { ok: true });
 
-  response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/health?probe=1" }), {}, deps);
+  response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/health?probe=1" }), {});
   assert.equal(response.status, 200);
 
-  response = await handleRequest(makeRequest(validPayload(), { path: "/health" }), ENV, deps);
+  response = await handleRequest(makeRequest(validPayload(), { path: "/health" }), {});
   assert.equal(response.status, 405);
   assert.equal(response.headers.get("allow"), "GET");
   assert.deepEqual(await response.json(), { ok: false, error: "method_not_allowed" });
 
-  response = await handleRequest(makeRequest(undefined, { method: "DELETE", path: "/health" }), ENV, deps);
+  response = await handleRequest(makeRequest(undefined, { method: "DELETE", path: "/health" }), {});
   assert.equal(response.status, 405);
   assert.equal(response.headers.get("allow"), "GET");
 
-  response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/v1/feedback" }), ENV, deps);
-  assert.equal(response.status, 405);
-  assert.equal(response.headers.get("allow"), "POST");
-  assert.deepEqual(await response.json(), { ok: false, error: "method_not_allowed" });
-
-  response = await handleRequest(makeRequest(undefined, { method: "PUT", path: "/v1/feedback" }), ENV, deps);
+  response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/v1/feedback" }), {});
   assert.equal(response.status, 405);
   assert.equal(response.headers.get("allow"), "POST");
 
-  for (const path of ["/", "/v1", "/v1/feedback/", "/v2/feedback", "/unknown"]) {
-    response = await handleRequest(makeRequest(undefined, { method: "GET", path }), ENV, deps);
+  response = await handleRequest(makeRequest(undefined, { method: "POST", path: "/v1/export" }), {});
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET");
+
+  response = await handleRequest(makeRequest(undefined, { method: "GET", path: "/v1/ack" }), {});
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "POST");
+
+  for (const path of ["/", "/v1", "/v1/feedback/", "/v2/feedback", "/v1/export/", "/v1/ack/", "/unknown"]) {
+    response = await handleRequest(makeRequest(undefined, { method: "GET", path }), {});
     await assertErrorResponse(response, 404, "not_found");
   }
-  assert.equal(fetchCalls, 0);
 });
 
-test("request handling never writes user text, tokens or upstream bodies to the console", async () => {
+test("request handling never writes user text, tokens, keys or upstream bodies to the console", async () => {
   const original = {};
   const logged = [];
   for (const method of ["log", "info", "warn", "error", "debug"]) {
@@ -491,30 +574,38 @@ test("request handling never writes user text, tokens or upstream bodies to the 
     console[method] = (...args) => logged.push({ method, args });
   }
   try {
-    let calls = [];
-    let response = await handleRequest(makeRequest(validPayload()), ENV, {
-      fetchImpl: mockFetch(calls, [{ status: 201 }]),
+    const kv = new FakeKv();
+    const env = makeEnv(kv);
+    let response = await handleRequest(makeRequest(validPayload()), env, {
       now: NOW,
       randomBytes: deterministicRandom(),
     });
     assert.equal(response.status, 200);
 
-    calls = [];
-    response = await handleRequest(makeRequest(validPayload({ document: JSON.stringify({ text: "PRIVATE_USER_TEXT", label: 1, source: "feedback" }) })), ENV, {
-      fetchImpl: mockFetch(calls),
-      now: NOW,
-      randomBytes: deterministicRandom(),
-    });
+    response = await handleRequest(
+      makeRequest(validPayload({ document: JSON.stringify({ text: "PRIVATE_USER_TEXT", label: 1, source: "feedback" }) })),
+      env,
+      { now: NOW, randomBytes: deterministicRandom() },
+    );
     assert.equal(response.status, 400);
 
-    calls = [];
-    response = await handleRequest(makeRequest(validPayload({ uploader: "PRIVATE_USER_TEXT" })), ENV, {
-      fetchImpl: mockFetch(calls, [{ status: 500, body: { message: "PRIVATE_USER_TEXT upstream" } }]),
-      now: NOW,
-      randomBytes: deterministicRandom(),
+    response = await handleRequest(makeRequest(undefined, {
+      method: "GET", path: "/v1/export", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+    }), env);
+    assert.equal(response.status, 200);
+
+    response = await handleRequest(makeRequest({ keys: [`inbox:${FIRST_ID}`] }, {
+      path: "/v1/ack", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+    }), env);
+    assert.equal(response.status, 200);
+
+    kv.put = async () => {
+      throw new Error(`PUT exploded ${TEST_TOKEN} PRIVATE_USER_TEXT`);
+    };
+    response = await handleRequest(makeRequest(validPayload({ uploader: "PRIVATE_UPLOADER" })), env, {
+      now: NOW, randomBytes: deterministicRandom(),
     });
-    assert.equal(response.status, 502);
-    assert.equal(calls.length, 1);
+    assert.equal(response.status, 500);
   } finally {
     for (const method of Object.keys(original)) console[method] = original[method];
   }

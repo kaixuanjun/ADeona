@@ -208,13 +208,13 @@ if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
                 if ($resolvedCode -lt $oldCode) {
                     throw "Refusing downgrade: versionCode $resolvedCode is below published $oldCode. Use -Force to override."
                 }
-                $oldShaProperty = $oldManifest.PSObject.Properties["sha256"]
-                if ($resolvedCode -eq $oldCode -and $null -ne $oldShaProperty -and -not [string]::IsNullOrWhiteSpace([string]$oldShaProperty.Value)) {
-                    $oldSha = ([string]$oldShaProperty.Value).ToLowerInvariant()
-                    if ($oldSha -ne $sha256) {
-                        throw "Refusing to replace versionCode $oldCode with a different APK (sha256 changed). Bump the version or use -Force."
-                    }
+                $oldVersionProperty = $oldManifest.PSObject.Properties["versionName"]
+                $oldVersion = if ($null -ne $oldVersionProperty -and $null -ne $oldVersionProperty.Value) { [string]$oldVersionProperty.Value } else { "" }
+                if ($resolvedCode -eq $oldCode -and -not [string]::IsNullOrWhiteSpace($oldVersion) -and $oldVersion -ne $resolvedVersion) {
+                    throw "Refusing versionCode $oldCode with versionName '$resolvedVersion' because published manifest uses '$oldVersion'. Bump versionCode/versionName or use -Force."
                 }
+                # Rebuilding the same versionName is allowed: debug APKs are not byte-reproducible
+                # (for example, a fresh runner debug keystore changes the SHA-256).
             }
         }
     }

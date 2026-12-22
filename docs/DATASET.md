@@ -217,3 +217,128 @@ $py = ".\.venv\Scripts\python.exe"
 - **合成风格偏差**：合成广告仍以“品牌 + 折扣 + CTA + 退订/URL”骨架为主；锁定集实测（候选 C 训练前）合成广告表面标记比例：`【品牌】` 39.1% vs 锁定 12.8%、退订尾 13.5% vs 8.2%、点击类 CTA 31.6% vs 7.7%。去风格增强（E）降低了表面标记比例但引入 FPR/英文召回副作用，最终候选 F 未采用——这是当前软广泛化不足的主要原因之一。
 - **锁定集为手写，不等于真实设备流量**：600 条由作者按“自然通知口吻”手写并人工复核（196 广告），可能仍与真实 App 推送有分布差异；繁体/日文各 3–4 条，仅作冒烟观察。
 - **模板族与手写测试的语义边界**：`hp_*`（hard_positive）营销语气较软（如“你收藏的……降价了”“今晚直播”），与正常内容更新类通知接近，属于模型最难区分的区域；相关标签人工确认过，不构成标注错误。
+
+## 11. 用户反馈数据与定时重训流水线（task-11，v5.0.0 之后）
+
+本节描述 v5.0.0 发布后新增的“用户一键反馈 → 加密上传 → GitHub Actions 定时重训 → 门禁 → 发布”闭环。**当前状态：代码/工作流已落盘并通过本地 smoke（合成加密反馈包），尚未在 GitHub Actions 上真实运行过，也没有发布过任何新模型版本；App 内置资产仍为 v5.0.0（F @ 0.75）。**
+
+### 11.1 数据来源与隐私承诺
+
+- 反馈只来自 ADeona App 里用户**主动**在“未拦截列表”中标记为“漏拦”的通知（`source="missed_ad"`、`label=1`）；App **绝不自动上传**任何通知内容。
+- 上传需要用户显式同意（客户端 payload 顶层 `consent:true`），内容经 Worker 用 AES-256-GCM 加密后才进入仓库 `feedback/inbox/`。
+- 仓库只保存**密文信封**及消费后的迁移；训练用明文（`ml/data/feedback_round.jsonl`）只存在于 CI 运行期，已由 `ml/.gitignore` 排除，不提交；统计文件 `ml/artifacts/feedback_round_stats.json` 不含任何通知原文。被隔离的行同样只在运行期本地产物中保留。
+- 上传者昵称由客户端记录（去掉控制字符/首尾空白，空白记为“匿名”，≤32 个 Unicode 码点），仅用于累计感谢名单 `THANKS.md`，**不进入训练行**；匿名只显示匿名合计条数，不区分个人。
+
+### 11.2 加密信封与明文 Schema（与 backend-ops Worker 对齐）
+
+路径 `feedback/inbox/<yyyy>/<id>.json`，`id = yyyyMMdd-HHmmss-xxxxxx`（UTC，6 位随机小写 hex）。文件为 UTF-8 JSON 信封：
+
+```json
+{"v":1,"id":"20261222-031500-a1b2c3","alg":"A256GCM","iv":"<base64 12B>","data":"<base64 ciphertext||16B tag>"}
+```
+
+- `FEEDBACK_AES_KEY`（GitHub Actions secret）：标准 base64（带 padding）解码后必须 32 字节；`iv` 为 12 随机字节；AAD 为 ASCII `adeona-feedback-v1`；Python `cryptography` 的 `AESGCM(key).decrypt(iv, data, aad)` 正好匹配 `data = ciphertext || tag`。信封键严格为 `{v,id,alg,iv,data}`，`v=1`、`alg="A256GCM"`。
+- 解密后明文：`{schema:"adeona-feedback-v1", uploader, clientVersion, modelVersion, receivedAt(ISO-8601 UTC), lines:[{text, label:1, source:"missed_ad", app?, package?, score?, timestamp?, model_version?, notification_id?}]}`；`lines` 至少 1 行、最多 2000 行；`text` 非空且 ≤4000 Unicode 码点；未知字段丢弃。`consent` 只在客户端→Worker 的请求里，不在信封明文中。
+
+### 11.3 消费：`ml/consume_feedback.py`
+
+```powershell
+$env:FEEDBACK_AES_KEY = '<base64 32B>'
+& $py consume_feedback.py --inbox-dir ..\feedback\inbox --processed-dir ..\feedback\processed `
+    --quarantine-dir ..\feedback\quarantine --out-dir data --stats-out artifacts\feedback_round_stats.json --min-samples 20
+& $py consume_feedback.py --self-test
+```
+
+流程：读取 inbox 所有 `.json` → 校验信封（严格键集/alg/base64/AESGCM/明文 schema/uploader/lines）→ 每行校验文本/标签/来源（`label` 必须为 1、`source` 必须为 `missed_ad`；不合格的行不进入本轮训练）→ 归一化去重 → 与 `data_v5*/data*` 的 train/val/test、`test_cases.json` / `curated_test_cases.json`（275）、`locked_eval/locked_cases.json`（600）、`public_corpora/processed/public_{train,val,holdout}.jsonl` 以及**历史轮次 `feedback/processed/**` 信封（运行时解密）**做精确 + 4-gram Jaccard ≥ 0.55 的泄漏扫描；命中即隔离。消费时文本按生产 tokenizer 单位截断到 ≤160。
+
+| 退出码 | 含义 | 副作用 |
+|---|---|---|
+| 0 | 本轮可用新样本 ≥ `--min-samples`（默认 20） | 写 `ml/data/feedback_round.jsonl`、`ml/data/feedback_round_quarantine.jsonl`、`ml/artifacts/feedback_round_stats.json`；有效信封移到 `feedback/processed/<round>/<yyyy>/<id>.json`，解不开/schema 违法的信封移到 `feedback/quarantine/<round>/...`（保留原相对路径） |
+| 10 | 可用新样本不足或 inbox 为空 | 写 stats（`eligible:false`），**不移动** inbox 文件、**不写**训练文件；CI 优雅结束，等下一轮累积 |
+| 2 | 缺少/非法 `FEEDBACK_AES_KEY` 等配置错误 | 不出候选、不移动 |
+
+`feedback_round_stats.json` 含 round、`eligible`、`exitCode`、总行数、按原因计数（跳过/重复/标签冲突/隔离及对应数据集）以及 `uploaders`（上传者、`uploadedLines`、`keptLines`）与 `anonymous` 汇总，不含通知原文。
+
+### 11.4 重训与门禁：`ml/retrain_from_feedback.py`
+
+```powershell
+& $py retrain_from_feedback.py --baseline-dir ..\app\src\main\assets\ai `
+    --feedback data\feedback_round.jsonl --data-dir data_v5_nodebias `
+    --out-dir artifacts\release_candidate --work-dir artifacts\release_work --epochs 3 --threads 4
+```
+
+- 基线：读取 `--baseline-dir`（默认 App 资产 v5.0.0，阈值 0.75）的 ONNX 权重与词表，**从基线 ONNX warm-start 加载权重并冻结词表**（保持 1319 token、`embeddingDim 128 / channels 160 / kernels 2,3,4,5`），在 `data_v5_nodebias` 全量训练数据上并入本轮反馈微调（`--extra-train-repeat 10`；反馈行仍经 `train.py` 的内置 guard 再次筛除与 val/curated/locked/holdout 重复或相似的行）。默认 epochs 3、lr 3e-4、patience 2、batch 256、label-smoothing 0.05、token-dropout 0.25、dropout 0.35。
+- 版本：默认把基线版本 patch +1（5.0.0 → 5.0.1；可用 `--version` 指定且须大于基线）。
+- 导出：仅 FP32 ONNX（int8 量化产物删除），opset 17，接口 `input_ids int64 [1,160] → logits float [1,2]`。
+- 门禁（**任一不达标 → exit 3，不发布**；`--allow-gate-failure` 仅供 smoke）：
+
+| 数据集 | 条数 | Recall ≥ | FPR ≤ | AUC ≥ |
+|---|---|---|---|---|
+| old275（curated275 `test_cases.json`；old269 子集同步校验） | 275 / 269 | .90 | .02 | .99 |
+| 锁定集 `locked_cases.json` | 600 | .85 | .03 | .99 |
+| 公开英文 holdout（`public_holdout.jsonl` 中无 CJK/假名/谚文且 ≥3 ASCII 字母） | 469 | .85 | .03 | .99 |
+| 生成测试 `data_v5_nodebias/test.jsonl` | 4000 | .90 | .03 | .99 |
+
+  另检查量化算子为空、opset ≤ 17、输入输出类型/形状、三件套 ≤ 4 MB。阈值固定沿用基线 0.75，**不**在锁定/holdout 上重新选阈值。
+- 产物：`ml/artifacts/release_candidate/{ad_classifier.onnx, vocab.json, model_meta.json, metrics.json, gate_report.json}`；工作目录 `ml/artifacts/release_work/`（`best_model.pt`、`train_history.json`、`export_info.json`）。`model_meta.json` 沿用基线结构（`name` 保持 `AdKillerTinyCNN`、`quantization:"fp32"`、`threshold:0.75`，更新 version/modelSha256/sizeBytes/metrics）。
+- 已知门禁现状：v5.0.0 基线 F @0.75 在锁定集为 R .7551 / FPR .0288 / AUC .9647，**R 与 AUC 未达标**。因此目前真实触发流水线会落入“门禁失败”分支（开/更新 issue、不发布），符合保护设计；要真正发布新模型，需要先提升锁定集泛化（补反馈数据/改模型）或由 lead 调整门禁口径。
+
+### 11.5 发布：`ml/prepare_release.py`（别名 `ml/publish_model.py`）
+
+全部门禁通过后才执行：
+
+```powershell
+& $py publish_model.py --candidate-dir artifacts\release_candidate --assets-dir ..\app\src\main\assets\ai `
+    --update ..\update\model.json --thanks ..\THANKS.md --stats artifacts\feedback_round_stats.json `
+    --repo kaixuanjun/ADeona --tag model-v5.0.1
+& $py prepare_release.py --verify-only --candidate-dir artifacts\release_candidate `
+    --assets-dir ..\app\src\main\assets\ai --update ..\update\model.json
+```
+
+- 复制三件套到 `app/src/main/assets/ai/`；写 `update/model.json`：`{version, publishedAt, files:{ad_classifier.onnx|vocab.json|model_meta.json:{url:"https://github.com/kaixuanjun/ADeona/releases/download/model-v<ver>/<file>", sha256, sizeBytes}}}`；幂等追加 `THANKS.md`（`感谢本轮数据贡献者：<昵称> ×N、匿名 ×M`，每个上传者列出，同版本区块已存在则不重复追加）；生成 `release_notes.md`（指标、变更、感谢）。
+- `update/model.json` 初版（bootstrap）：`version 5.0.0`，指向 Release `model-v5.0.0` 上的当前三件套（sha256/size 与 MODEL_CARD §1 一致）。该 URL 生效的前提是仓库确实创建并上传了 `model-v5.0.0` Release 的三件套；若仓库尚未建该 Release，需要先创建。
+
+### 11.6 Worker KV 拉取与确认（task-14，`ml/fetch_feedback.py`）
+
+反馈 Worker（`server/feedback-worker`，backend-ops 维护）把新信封暂存在 KV；仓库只负责拉取、审计与训练。拉取/确认协议如下：
+
+- 端点与鉴权：`FEEDBACK_EXPORT_URL`（GitHub Actions secret；可为 base `https://host` 或完整 `https://host/v1/export`，脚本自动补 `/v1/export`，确认用同源 `/v1/ack`；不读 `update/config.json`）与 `FEEDBACK_EXPORT_TOKEN`（Actions secret，请求头 `Authorization: Bearer <token>`）。
+- `GET /v1/export`：无 cursor，仅 `limit`（默认 100，最大 500）；响应 `{items:[{key, envelope}]}`，`envelope` 为 JSON 对象，`key` 恒为 `inbox:<yyyyMMdd-HHmmss-xxxxxx>`；脚本据此把信封写入 `feedback/inbox/<yyyy>/<id>.json`（`yyyy` 取 id 前 4 位）。与仓库现有 inbox 文件内容相同则跳过重写；该 id 已存在于 `feedback/processed/**` 或 `feedback/quarantine/**`（更早已成功 push、仅 ack 丢失）则不再写回 inbox，而是写入单独的 `--consumed-keys-out` 文件，由 workflow 在 fetch 后立即确认。
+- `POST /v1/ack`：请求体严格 `{"keys":[...]}`（仅接受 `inbox:<id>`）；成功返回 200 `{ok:true,deleted:N}`，重复/已不存在的 key 幂等；非法 key 400 `invalid_ack_key`，非数组 400 `invalid_ack_body`。
+- `ml/fetch_feedback.py` 模式：
+  - 默认（不带 `--no-ack`）：拉取写入 inbox 后立即 ack 本轮 keys；
+  - `--no-ack --keys-out FILE`：只拉取，把仍需本轮成功才能确认的 keys 以**纯 JSON 数组**写入 `FILE`（例如 `["inbox:20261222-110000-ab12cd"]`，无外层对象），供成功路径稍后确认；不带 `--consumed-keys-out` 时兼容旧行为，历史 keys 也并入 `FILE`；
+  - `--no-ack --keys-out FILE --consumed-keys-out FILE2`：`FILE` 只写新/staged keys；`FILE2` 写 ids 已存在于 `processed/**` 或 `quarantine/**` 的历史 keys，可在 consume 前安全确认（内容已有更早成功 push）；两个文件均为纯 JSON 数组；
+  - `--ack-only --keys-file FILE`：读取 keys 文件调用 `/v1/ack`（幂等，可重复调用）。
+- `ml/fetch_feedback.py --self-test` 使用本地 127.0.0.1 mock HTTP 服务覆盖鉴权、limit、no-ack、processed 历史 keys 分流与提前 ack、legacy 合并输出、幂等 ack、别名 URL、冲突不覆盖不 ack、错 token/缺 URL（41 项检查全 PASS），不会访问真实 KV。
+- **workflow 的 ack 时机（防丢数据，防饥饿）**：`fetch --no-ack --keys-out fetched_keys.json --consumed-keys-out fetched_consumed_keys.json` → `ack-only --keys-file fetched_consumed_keys.json`（仅历史已消费 keys，立即确认）→ `consume_feedback.py` → `retrain_from_feedback.py` → release + commit/push 成功 → `ack-only --keys-file fetched_keys.json`（仅本轮新 keys）。出现以下任一情况均**不确认本轮新 keys**，KV 保留到下一轮：consume exit 10（<20 条新样本，inbox 原样保留）、retrain 门禁失败（exit 3）、consume/retrain 异常、git push 失败。历史 keys 已在更早成功轮次落盘为 processed/quarantine，提前确认只清理丢失 ack 的重复项，避免其占满导出 limit 使新 key 饥饿。push 的 ack 步骤依赖前序步骤成功（GitHub Actions 默认 `success()`），不会在失败或取消的运行中执行；若 push 成功但 ack 失败，下轮会重拉同批 keys，其中已落盘的命中历史而经 `fetched_consumed_keys.json` 立即幂等确认，不会重复提交训练文件。
+- **解密失败/schema 非法信封不在 fetch 阶段自动 ack**：避免 `FEEDBACK_AES_KEY` 配置错误（但 key 形式合法）时批量误删有效反馈；这类信封仍写入 inbox，由 `consume_feedback.py` 校验并移入 `feedback/quarantine/<round>/` 留审计。长期存在大量无效项会导致持续 exit 10，属已披露的已知风险（见 §11.9 与 `docs/MODEL_CARD.md` §8）。
+
+### 11.7 GitHub Actions：`.github/workflows/retrain-model.yml`
+
+- 触发：`schedule: cron "23 3 * * 1"`（每周一 UTC 03:23 低峰）+ `workflow_dispatch`（输入 `min_samples` 默认 20、`epochs` 默认 3、`threads` 默认 4）。
+- 权限：`contents: write`、`issues: write`；concurrency 串行 `retrain-model`。
+- 需要仓库 secrets：`FEEDBACK_AES_KEY`（base64 32 字节，解密反馈）、`FEEDBACK_EXPORT_URL`（KV 导出地址，base 或完整 `/v1/export`，见 §11.6）、`FEEDBACK_EXPORT_TOKEN`（export/ack 的 Bearer token）；`GITHUB_TOKEN` 由 Actions 提供。
+- 步骤：checkout（`fetch-depth: 0`）→ Python 3.11 → 安装 CPU torch（`--index-url https://download.pytorch.org/whl/cpu`）+ `ml/requirements-ci.txt`（onnx、onnxruntime、numpy、protobuf、cryptography）→ fetch（`fetch_feedback.py --no-ack --keys-out <keys> --consumed-keys-out <consumed-keys>`；无新项时为空数组继续）→ ack-only 历史 keys（`fetch_feedback.py --ack-only --keys-file <consumed-keys>`，ids 已在 processed/quarantine，先清理丢失的 ack）→ consume（exit 10 → 不确认新 keys、写 step summary 并优雅结束；其他非 0 失败）→ retrain（exit 3 = 门禁失败不计 workflow 失败，后续走 issue 分支、不 ack）→ 渲染 summary/issue 正文（`ml/ci_summary.py`）→ 门禁失败：`gh issue list/comment/create` 创建或更新标题含“自动重训门禁未通过”的 issue 并 `exit 1` → 通过：`prepare_release.py` + `--verify-only` → `gh release create model-v<ver>`（已存在则 `gh release upload --clobber`，`--notes-file`）→ `git add -A feedback app/src/main/assets/ai update/model.json THANKS.md`、commit `[skip ci]`、`git pull --rebase` + push（3 次重试）→ 成功 push 后 `fetch_feedback.py --ack-only --keys-file <keys>` 确认本轮新 keys → 上传运行报告 artifact（stats/logs/metrics/gate_report/release_notes/train_history）。
+- 明文反馈文件与 logs 不提交；artifact 中的 `ml/artifacts/feedback_round_stats.json` 不含原文。
+
+### 11.8 本地 smoke（不污染正式资产）
+
+```powershell
+& $py smoke_feedback_pipeline.py
+```
+
+在临时目录构造 App 导出 JSONL + 合成密钥加密信封，依次走 import_user_docs → consume（含历史轮次去重、坏信封隔离、隔离行不进训练）→ 子集数据 1 epoch warm-start 重训 → 导出 → 门禁评估（子集 + `--allow-gate-failure`）→ prepare_release 到临时目录（manifest/THANKS/release_notes/verify）→ ci_summary；并校验 `app/src/main/assets/ai` 三件套哈希前后不变。**2026-12-22 本地实跑 22 项检查全部 PASS（36.6 s）**。
+
+### 11.9 当前完成度
+
+| 项 | 状态 |
+|---|---|
+| `consume_feedback.py`（解密/校验/去重/隔离/exit 10/审计迁移） | 已实现；`--self-test` 全部断言 PASS |
+| `train.py` 扩展（`--vocab` / `--init-from-onnx` / `--extra-train-repeat`） | 已实现，向后兼容 |
+| `retrain_from_feedback.py`（warm-start、版本递增、FP32、门禁、meta/metrics） | 已实现；smoke 全流程通过 |
+| `prepare_release.py` / `publish_model.py` / `ci_summary.py` | 已实现 |
+| `.github/workflows/retrain-model.yml` | 已合入 fetch/ack 步骤并通过本地 YAML/bash 语法检查；未在 GitHub 上真实运行过 |
+| `fetch_feedback.py`（Worker KV export / ack） | 已实现；`--self-test` 41/41 PASS；接口与 §11.6 对齐（含历史 keys 分流提前 ack） |
+| `update/model.json` 初版 / `THANKS.md` | 已生成 |
+| 真实加密反馈 → 发布新模型 | **尚未发生**（见 §11.4 门禁现状） |

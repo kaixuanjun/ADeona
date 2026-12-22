@@ -9,8 +9,6 @@
 export const FEEDBACK_SCHEMA = "adeona-feedback-v1";
 export const FEEDBACK_AAD = "adeona-feedback-v1";
 export const ENVELOPE_ALG = "A256GCM";
-export const DEFAULT_FEEDBACK_REPO = "kaixuanjun/ADeona";
-export const DEFAULT_FEEDBACK_BRANCH = "main";
 
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 export const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
@@ -22,8 +20,12 @@ export const MAX_OPTIONAL_LINE_STRING_CHARS = 256;
 export const MAX_MODEL_VERSION_CHARS = 64;
 export const ANONYMOUS_UPLOADER = "匿名";
 
-export const MAX_CONFLICT_RETRIES = 3;
-export const MAX_UPLOAD_ATTEMPTS = MAX_CONFLICT_RETRIES + 1;
+/** Cloudflare KV storage contract. Inbox envelopes expire after 90 days. */
+export const FEEDBACK_KV_PREFIX = "inbox:";
+export const FEEDBACK_KV_TTL_SECONDS = 90 * 24 * 60 * 60;
+export const EXPORT_DEFAULT_LIMIT = 100;
+export const EXPORT_MAX_LIMIT = 500;
+export const ACK_MAX_KEYS = 500;
 
 const AES_KEY_BYTES = 32;
 const IV_BYTES = 12;
@@ -268,7 +270,7 @@ export function buildPlaintext({
 }
 
 // ---------------------------------------------------------------------------
-// IDs and repository paths
+// IDs
 // ---------------------------------------------------------------------------
 
 export const FEEDBACK_ID_RE = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-([0-9a-f]{6})$/;
@@ -315,14 +317,6 @@ export function secureRandomBytes(length) {
 export function createFeedbackId(date, randomBytes = secureRandomBytes) {
   const bytes = randomBytes(3);
   return feedbackIdForDate(date, randomHexFromBytes(bytes));
-}
-
-/** feedback/inbox/<yyyy>/<id>.json, where <yyyy> comes from the id. */
-export function feedbackPath(id) {
-  if (typeof id !== "string" || !FEEDBACK_ID_RE.test(id)) {
-    throw new Error("invalid_feedback_id");
-  }
-  return `feedback/inbox/${id.slice(0, 4)}/${id}.json`;
 }
 
 // ---------------------------------------------------------------------------
@@ -474,160 +468,164 @@ export async function decryptFeedback(envelope, key, { aad = FEEDBACK_AAD } = {}
 }
 
 // ---------------------------------------------------------------------------
-// GitHub Contents API
+// Cloudflare KV storage, export and acknowledgement
 // ---------------------------------------------------------------------------
 
-const REPO_PART_RE = /^[A-Za-z0-9_.-]+$/;
-const BRANCH_RE = /^[A-Za-z0-9._/-]+$/;
-const PATH_SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
-
-/** Resolve env secrets into validated config; throws ConfigurationError. */
-export function resolveGithubConfig(env) {
-  if (!isRecord(env)) throw new ConfigurationError();
-  const token = typeof env.GITHUB_TOKEN === "string" ? env.GITHUB_TOKEN.trim() : "";
-  if (token.length === 0 || /[\r\n]/.test(token)) throw new ConfigurationError();
-
-  const repoValue =
-    typeof env.FEEDBACK_REPO === "string" && env.FEEDBACK_REPO.trim().length > 0
-      ? env.FEEDBACK_REPO.trim()
-      : DEFAULT_FEEDBACK_REPO;
-  const repo = parseRepo(repoValue);
-
-  const branchValue =
-    typeof env.FEEDBACK_BRANCH === "string" && env.FEEDBACK_BRANCH.trim().length > 0
-      ? env.FEEDBACK_BRANCH.trim()
-      : DEFAULT_FEEDBACK_BRANCH;
-  const branch = normalizeBranch(branchValue);
-
-  return { token, repo, branch };
-}
-
-/** Parse "owner/name" strictly; throws ConfigurationError for invalid values. */
-export function parseRepo(repo) {
-  if (typeof repo !== "string") throw new ConfigurationError();
-  const parts = repo.split("/");
-  if (parts.length !== 2) throw new ConfigurationError();
-  const [owner, name] = parts;
-  for (const part of [owner, name]) {
-    if (
-      part.length === 0 ||
-      part.length > 100 ||
-      part === "." ||
-      part === ".." ||
-      !REPO_PART_RE.test(part)
-    ) {
-      throw new ConfigurationError();
-    }
+/** KV key for an envelope: inbox:<id>. */
+export function feedbackKvKey(id) {
+  if (typeof id !== "string" || !FEEDBACK_ID_RE.test(id)) {
+    throw new Error("invalid_feedback_id");
   }
-  return { owner, name, slug: `${owner}/${name}` };
+  return `${FEEDBACK_KV_PREFIX}${id}`;
 }
 
-/** Validate a git branch ref. Slashes are allowed; traversal is not. */
-export function normalizeBranch(branch) {
-  if (typeof branch !== "string") throw new ConfigurationError();
-  const value = branch.trim();
+/** Parse inbox:<yyyyMMdd-HHmmss-xxxxxx> and return the id. */
+export function feedbackIdFromKey(key) {
+  if (typeof key !== "string" || !key.startsWith(FEEDBACK_KV_PREFIX)) {
+    throw new Error("invalid_feedback_key");
+  }
+  const id = key.slice(FEEDBACK_KV_PREFIX.length);
+  if (!FEEDBACK_ID_RE.test(id)) throw new Error("invalid_feedback_key");
+  return id;
+}
+
+/** Resolve the KV binding; throws ConfigurationError when missing/malformed. */
+export function resolveFeedbackKv(env) {
+  if (!isRecord(env)) throw new ConfigurationError();
+  const kv = env.FEEDBACK_KV;
   if (
-    value.length === 0 ||
-    value.length > 255 ||
-    !BRANCH_RE.test(value) ||
-    value.includes("..") ||
-    value.includes("//") ||
-    value.startsWith("/") ||
-    value.endsWith("/") ||
-    value.startsWith(".") ||
-    value.endsWith(".lock") ||
-    value.endsWith(".lock/")
+    !kv ||
+    typeof kv.get !== "function" ||
+    typeof kv.put !== "function" ||
+    typeof kv.delete !== "function" ||
+    typeof kv.list !== "function"
   ) {
     throw new ConfigurationError();
   }
-  return value;
+  return kv;
 }
 
-function encodeRepositoryPath(path) {
-  if (typeof path !== "string" || path.length === 0) {
-    throw new ConfigurationError();
-  }
-  const segments = path.split("/");
-  for (const segment of segments) {
-    if (!PATH_SEGMENT_RE.test(segment) || segment === "." || segment === "..") {
-      throw new ConfigurationError();
-    }
-  }
-  return segments.map(encodeURIComponent).join("/");
+/** Resolve the export/ack bearer token; throws ConfigurationError when missing. */
+export function resolveExportToken(env) {
+  if (!isRecord(env)) throw new ConfigurationError();
+  const token = typeof env.FEEDBACK_EXPORT_TOKEN === "string"
+    ? env.FEEDBACK_EXPORT_TOKEN.trim()
+    : "";
+  if (token.length === 0 || /[\r\n]/.test(token)) throw new ConfigurationError();
+  return token;
 }
 
-/** https://api.github.com/repos/{owner}/{repo}/contents/{encoded path} */
-export function githubContentsUrl(repo, path) {
-  const parsed = typeof repo === "string" ? parseRepo(repo) : parseRepo(`${repo.owner}/${repo.name}`);
-  return `https://api.github.com/repos/${parsed.owner}/${parsed.name}/contents/${encodeRepositoryPath(path)}`;
+/** Extract the token from an `Authorization: Bearer <token>` header. */
+export function extractBearerToken(authorizationHeader) {
+  if (typeof authorizationHeader !== "string") return null;
+  const match = /^Bearer[ \t]+(\S+)$/i.exec(authorizationHeader.trim());
+  return match ? match[1] : null;
 }
 
 /**
- * PUT a new file via the GitHub Contents API.
- *
- * - Never follows redirects or retries internally.
- * - Without `sha` this is a create (GitHub rejects an existing path with 422);
- *   pass `sha` only when deliberately updating an existing file.
- * - 409 and 422 are surfaced as `conflict: true` so the caller can retry with
- *   a fresh unique id. The HTTP response body is never forwarded or logged.
- *
- * Returns {ok:true,status} or {ok:false,conflict,status,code}.
+ * Constant-time bearer-token check. Both values are hashed first so the
+ * comparison loop never depends on input length.
  */
-export async function putFeedbackFile({
-  token,
-  repo,
-  branch = DEFAULT_FEEDBACK_BRANCH,
-  path,
-  envelope,
-  sha,
-  fetchImpl = globalThis.fetch,
-}) {
-  const parsedRepo = typeof repo === "string" ? parseRepo(repo) : parseRepo(`${repo.owner}/${repo.name}`);
-  const parsedBranch = normalizeBranch(branch);
-  if (typeof token !== "string" || token.trim().length === 0) {
+export async function isExportAuthorized(authorizationHeader, expectedToken) {
+  const provided = extractBearerToken(authorizationHeader);
+  if (provided === null || typeof expectedToken !== "string" || expectedToken.length === 0) {
+    return false;
+  }
+  const digest = async (value) => new Uint8Array(
+    await globalThis.crypto.subtle.digest("SHA-256", utf8Encoder.encode(value)),
+  );
+  const [a, b] = await Promise.all([digest(provided), digest(expectedToken)]);
+  let diff = 0;
+  for (let i = 0; i < a.byteLength; i += 1) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+/** Parse ?limit=N for GET /v1/export (absent => EXPORT_DEFAULT_LIMIT). */
+export function parseExportLimit(raw) {
+  if (raw === null || raw === undefined) return EXPORT_DEFAULT_LIMIT;
+  if (typeof raw !== "string" || !/^[1-9][0-9]*$/.test(raw)) {
+    throw new ValidationError("invalid_limit");
+  }
+  const limit = Number(raw);
+  if (!Number.isSafeInteger(limit) || limit > EXPORT_MAX_LIMIT) {
+    throw new ValidationError("invalid_limit");
+  }
+  return limit;
+}
+
+/** Validate `{keys:[...]}` for POST /v1/ack and dedupe while preserving order. */
+export function normalizeAckKeys(body) {
+  if (!isRecord(body) || !Array.isArray(body.keys)) {
+    throw new ValidationError("invalid_ack_body");
+  }
+  if (body.keys.length > ACK_MAX_KEYS) {
+    throw new ValidationError("invalid_ack_keys");
+  }
+  const keys = [];
+  const seen = new Set();
+  for (const key of body.keys) {
+    if (typeof key !== "string") {
+      throw new ValidationError("invalid_ack_keys");
+    }
+    try {
+      feedbackIdFromKey(key);
+    } catch {
+      throw new ValidationError("invalid_ack_key");
+    }
+    if (!seen.has(key)) {
+      seen.add(key);
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Export up to `limit` encrypted inbox envelopes. Keys are returned in the
+ * lexicographic order supplied by KV.list; malformed/missing values are
+ * skipped and left in KV for quarantine/TTL handling.
+ */
+export async function exportFeedback({ kv, limit = EXPORT_DEFAULT_LIMIT }) {
+  if (
+    !kv ||
+    typeof kv.list !== "function" ||
+    typeof kv.get !== "function"
+  ) {
     throw new ConfigurationError();
   }
-  if (!isRecord(envelope)) throw new Error("invalid_envelope");
-  const url = githubContentsUrl(parsedRepo, path);
-  const fileBytes = utf8Encoder.encode(JSON.stringify(envelope));
-  const payload = {
-    message: `feedback: ${envelope.id}`,
-    content: bytesToBase64(fileBytes),
-    branch: parsedBranch,
-  };
-  if (typeof sha === "string" && sha.length > 0) payload.sha = sha;
-
-  let response;
-  try {
-    response = await fetchImpl(url, {
-      method: "PUT",
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${token.trim()}`,
-        "Content-Type": "application/json; charset=utf-8",
-        "User-Agent": "adeona-feedback-worker",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    return { ok: false, conflict: false, status: 0, code: "github_network_error" };
+  const listed = await kv.list({ prefix: FEEDBACK_KV_PREFIX, limit });
+  const entries = Array.isArray(listed?.keys) ? listed.keys : [];
+  const items = [];
+  for (const entry of entries) {
+    const key = entry?.name;
+    if (typeof key !== "string") continue;
+    try {
+      feedbackIdFromKey(key);
+    } catch {
+      continue;
+    }
+    const raw = await kv.get(key);
+    if (typeof raw !== "string") continue;
+    let envelope;
+    try {
+      envelope = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    if (!isRecord(envelope)) continue;
+    items.push({ key, envelope });
   }
+  return { items };
+}
 
-  if (!response || typeof response.status !== "number") {
-    return { ok: false, conflict: false, status: 0, code: "github_network_error" };
+/** Delete the given unique inbox keys. Deleting absent keys is idempotent. */
+export async function ackFeedback({ kv, keys }) {
+  if (!kv || typeof kv.delete !== "function") throw new ConfigurationError();
+  const normalized = normalizeAckKeys({ keys });
+  for (const key of normalized) {
+    await kv.delete(key);
   }
-  if (response.ok === true || (response.status >= 200 && response.status < 300)) {
-    return { ok: true, status: response.status };
-  }
-
-  const conflict = response.status === 409 || response.status === 422;
-  return {
-    ok: false,
-    conflict,
-    status: response.status,
-    code: conflict ? "github_conflict" : "github_error",
-  };
+  return { ok: true, deleted: normalized.length };
 }
 
 function normalizeNow(now) {
@@ -639,48 +637,27 @@ function normalizeNow(now) {
 }
 
 /**
- * Encrypt one validated feedback batch and PUT it to a fresh inbox path.
- * On conflict the whole envelope is re-created with a new id/IV and retried
- * up to `maxAttempts - 1` times. Existing inbox files are never overwritten.
+ * Encrypt one validated feedback batch and store it in Cloudflare KV under
+ * inbox:<id> with a 90-day TTL. No plaintext or extra fields leave the Worker.
  */
-export async function publishFeedback({
+export async function publishFeedbackToKv({
   feedback,
   key,
-  github,
+  kv,
   now,
   randomBytes = secureRandomBytes,
-  fetchImpl = globalThis.fetch,
-  maxAttempts = MAX_UPLOAD_ATTEMPTS,
 }) {
-  if (!isRecord(github) || typeof github.token !== "string" || !github.repo) {
+  if (!kv || typeof kv.put !== "function") {
     throw new ConfigurationError();
   }
-  const attempts = Number.isInteger(maxAttempts) && maxAttempts >= 1 ? maxAttempts : MAX_UPLOAD_ATTEMPTS;
   const receivedAt = normalizeNow(now).toISOString();
   const plaintext = buildPlaintext({ ...feedback, receivedAt });
-
-  let lastResult = null;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const id = createFeedbackId(new Date(receivedAt), randomBytes);
-    const iv = randomBytes(IV_BYTES);
-    const envelope = await encryptFeedback({ plaintext, id, key, iv });
-    const path = feedbackPath(id);
-    const result = await putFeedbackFile({
-      token: github.token,
-      repo: github.repo,
-      branch: github.branch,
-      path,
-      envelope,
-      fetchImpl,
-    });
-    if (result.ok) {
-      return { ok: true, id, accepted: plaintext.lines.length, attempts: attempt };
-    }
-    lastResult = result;
-    if (!result.conflict) {
-      return { ok: false, code: "github_upload_failed", status: 502, attempts: attempt };
-    }
-  }
-
-  return { ok: false, code: "github_conflict", status: 502, attempts: attempts, lastStatus: lastResult?.status ?? 0 };
+  const id = createFeedbackId(new Date(receivedAt), randomBytes);
+  const iv = randomBytes(IV_BYTES);
+  const envelope = await encryptFeedback({ plaintext, id, key, iv });
+  const kvKey = feedbackKvKey(id);
+  await kv.put(kvKey, JSON.stringify(envelope), {
+    expirationTtl: FEEDBACK_KV_TTL_SECONDS,
+  });
+  return { ok: true, id, accepted: plaintext.lines.length };
 }

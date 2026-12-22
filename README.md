@@ -1,6 +1,6 @@
 # ADeona
 
-端侧 AI 广告通知过滤器：在**非 root** 的 Android 手机上，用打包在 APK 内的小体积神经网络判断通知是否为广告营销，命中后立即撤销通知；正常消息、验证码、银行/政务/联系人消息直接放行。全程离线，应用不申请网络权限，通知文本不离开设备。
+端侧 AI 广告通知过滤器：在**非 root** 的 Android 手机上，用打包在 APK 内的小体积神经网络判断通知是否为广告营销，命中后立即撤销通知；正常消息、验证码、银行/政务/联系人消息直接放行。**通知分类全程在本机完成**；网络只用于检查客户端/模型更新，以及在用户主动确认后上传已标记的漏拦样本。
 
 > 目标：专注时不被营销推送和广告短信打断，同时避免关键词规则带来的误伤与绕过。
 
@@ -16,7 +16,9 @@
 - **离线实验室**：输入任意文本即时查看模型判定、广告概率、耗时与模型指标。
 - **常驻状态通知**：保护开启时由前台服务持续显示一条低优先级通知，实时标明通知监听、AI 模型与 Shizuku 的就绪状态；可在通知上直接「暂停保护」。Android 13+ 首次启动会请求通知权限。
 - **最近任务隐藏**：除 Manifest 的 `excludeFromRecents` 外，Activity 离开顶层（包括直接打开最近任务）时会 `finishAndRemoveTask()` 把任务从最近任务移除，避免被随手划掉；通知权限弹窗、Shizuku 授权、SAF 导出和分屏期间会保留界面，后台常驻服务与监听不受影响。
-- **隐私**：`AndroidManifest.xml` 不声明 `INTERNET` 权限；历史与设置只保存在本机。
+- **一键反馈**：记录页点击「一键反馈」，弹窗明确说明只上传**已标记为漏拦**的消息、未标记的不上传、绝不自动上传；上传人留空显示「匿名」，输入昵称会列入 `THANKS.md`。上传失败保留待导出文档，可重试；成功后原文档清空。详见下文。
+- **自动更新**：检查 CDN 上的模型清单 `update/model.json` 与客户端清单 `update/client.json`；模型经 SHA-256 校验后下载替换，客户端 APK 经 SHA-256 校验后交给系统安装器（用户仍需在系统弹窗确认安装）。启动时及常驻服务运行期间每 12 小时最多自动检查一次，设置页也可手动检查。
+- **隐私**：通知分类不联网；历史与设置只保存在本机。联网仅限更新检查、下载更新，以及用户确认的一键反馈；反馈文本在离开设备前以 AES-256-GCM 加密，密钥不在 App 内。较旧版本曾不申请 `INTERNET`，v1.2.0 起按上述边界声明网络权限。
 
 ## 架构
 
@@ -71,6 +73,24 @@ Shizuku 以 adb shell（UID 2000）身份运行，**不要求 root**。ADeona �
 
 > 说明：数据库升级到 v2 时只增量创建 `allowed_recent` 表，不删除 v1 的拦截/统计表。「清空已拦截记录」会同时清空已拦截与未拦截列表及反馈，但保留待导出的漏拦文档。
 
+### 一键反馈与隐私
+
+1. 只有在「漏拦记录文档」中已有标记（待导出条数 > 0）时，「一键反馈」按钮才可点击。
+2. 点击后弹出确认框，说明三件事：只上传**已标记为漏拦**的样本；未标记的未拦截通知不会上传；软件不会自动上传，必须由用户确认。上传人输入框留空时按钮显示「匿名」，填写昵称则随样本附带昵称并可能出现在仓库 `THANKS.md`。
+3. 点击「上传」后，App 把 `missed_ads_pending.jsonl` 作为文档提交到反馈地址（默认 `https://adeona-feedback.pages.dev/v1/feedback`，可由 `update/config.json` 的 `feedbackEndpoint` 覆盖）。Cloudflare Pages Functions 先校验，再用 AES-256-GCM 加密成信封、以 `inbox:<id>` 写入 Workers KV；服务端与仓库里只有密文信封，解密密钥只存在于部署 secret 与 GitHub Actions secret 中。仓库不保存反馈明文。
+4. 上传成功后 App 调用与「导出并清空」相同的清空流程，待导出文档与已标记状态清空，未拦截列表保留；失败（网络、服务端、未配置）时弹窗显示中文错误，**文档保留**，可稍后重试。
+5. 若上传服务尚未部署（`feedbackEndpoint` 为空），弹窗会提示“反馈服务尚未配置”，文档不会丢失。
+
+> 一键反馈是可选功能；用户也可继续用「导出并清空」把 JSONL 保存到本地后手动导入。端侧通知判断不依赖该服务。
+
+### 自动更新
+
+- 模型清单 `update/model.json` 列出 `version` 与三个资产（`ad_classifier.onnx`、`vocab.json`、`model_meta.json`）的下载 URL、SHA-256、大小；客户端清单 `update/client.json` 列出 `versionName`、`versionCode`、下载 URL、SHA-256、大小和更新日志。
+- App 在启动时和常驻服务运行期间每 12 小时最多自动检查一次（`UpdateLimits.AUTO_CHECK_INTERVAL_MS`，prefs 记录 `lastAutoCheckAt`）；也可在设置页「自动更新」卡手动检查。
+- 模型更新：下载到 `filesDir/ai/`，严格校验 SHA-256/大小/文件清单后让 `OnnxAdClassifier` 热重载；失败回滚到随 APK 打包的内置模型，旧模型继续可用。
+- 客户端更新：仅在用户确认下载后把 APK 校验并保存到 `filesDir/updates/`，再通过 `FileProvider` 交给系统安装器；Android 要求用户允许「安装未知应用」并在系统界面确认安装。Debug 构建版本升级到同包名新版本即可覆盖安装。
+- 本仓库的客户端清单默认通过 `https://gcore.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/` 分发（JSON 文件）；模型清单的下载 URL 指向 GitHub Releases。`raw.githubusercontent.com` 在当前网络不可用，fastly 节点的 `config.json` 缓存也出现过停滞，故采用 gcore。发布后需等待 CDN 缓存刷新（可调用 jsDelivr purge）。反馈地址另有内置兜底 `https://adeona-feedback.pages.dev/v1/feedback`，`update/config.json` 的 `feedbackEndpoint` 可覆盖。配置与密钥约定见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+
 ### 用导出的漏拦/反馈文档继续训练
 
 1. 按上一节导出漏拦文档（`source="missed_ad"`、`label=1`）；设置页「导出反馈数据」可另外导出误拦/准确反馈（`source="feedback"`，`FALSE_POSITIVE` 为 0、`CORRECT` 为 1）。把文件从手机下载或拷贝到电脑。
@@ -107,11 +127,14 @@ app/                        Android 应用（Kotlin + Jetpack Compose + Material
     service/                NotificationListenerService + 常驻前台服务/状态通知/暂停与开机接收器
     ui/                     Compose 界面（首页 / 记录 / 实验室 / 设置）
   src/main/assets/ai/       打包的模型资产：ad_classifier.onnx、vocab.json、model_meta.json
-ml/                         数据生成、训练、ONNX 导出与评估脚本（见 docs/DATASET.md、docs/MODEL_CARD.md）
+ml/                         数据生成、训练、ONNX 导出与评估脚本，反馈消费/重训/发布流水线（见 docs/DATASET.md、docs/MODEL_CARD.md）
+server/feedback-worker/     Cloudflare Pages Functions：接收一键反馈、AES-256-GCM 加密后写入 Workers KV
+update/                     自动更新清单：model.json（模型）、client.json（客户端，发布后生成）、config.json（反馈服务地址）
+.github/workflows/          retrain-model.yml（每周消费反馈并重训/门禁/发布模型）、release-client.yml（固定 release keystore 构建并发布客户端）
 scripts/build.ps1           一键构建 Debug APK（PowerShell 7）
 scripts/qa/                 独立 QA：模型复算、单元测试、模拟器冒烟
-docs/                       架构、契约、模型卡、数据集说明、QA 报告
-artifacts/                  构建与评测产物（模型验证、模拟器截图/日志）
+docs/                       架构、契约、模型卡、数据集说明、QA 报告、部署与运维说明
+THANKS.md                   上传人昵称致谢（公开）
 ```
 
 ## 构建
@@ -190,4 +213,4 @@ scripts\qa\.venv\Scripts\python.exe scripts\qa\verify_v5.py --candidate ml\artif
 - 模型只判断通知的标题与正文文本；纯图片通知、空文本通知会直接放行。
 - 主撤销路径是已授权监听服务的 `cancelNotification`；Shizuku 的 `cmd notification cancel` 只是尽力兜底，Android 14 模拟器实测该子命令不存在，撤销失败会记入记录原因。Shizuku 的核心作用是免 root 完成通知使用权/电池白名单/Android 15+ 敏感通知 AppOp 授权。
 - 模型为离线小模型，指标基于自建测试集（见模型卡），与真实线上流量可能存在分布差异；锁定 600 难例上召回 0.755/FPR 0.030，日常聊天与快递通知仍有误报，可通过「记录」中的误拦反馈、标记漏拦与阈值调整继续优化。
-- 本仓库的 Debug 构建未开启代码混淆；发布前请按需配置 release 签名与混淆规则。
+- release 构建当前未开启代码混淆（`isMinifyEnabled = false`）；在线发布由 `.github/workflows/release-client.yml` 使用固定 release keystore 签名（需配置 4 个签名 secrets，见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 第 8 节），本地脚本默认仍为 Debug 签名。
