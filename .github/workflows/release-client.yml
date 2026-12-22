@@ -145,8 +145,9 @@ jobs:
             echo "::error::Release signing is not configured; refusing to build an APK that could fall back to the debug keystore." >&2
             exit 1
           fi
-          chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleRelease
+          # gradlew is tracked executable; avoid chmod on the checkout so the
+          # manifest commit/rebase step starts from a clean worktree.
+          bash ./gradlew --no-daemon :app:assembleRelease
 
       - name: Stage APK and compute checksum
         id: package
