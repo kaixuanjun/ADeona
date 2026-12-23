@@ -1,14 +1,14 @@
 {
-  "versionCode": 10,
-  "versionName": "1.5.1",
-  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.1/ADeona-v1.5.1.apk",
+  "versionCode": 11,
+  "versionName": "1.5.2",
+  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.2/ADeona-v1.5.2.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.1/ADeona-v1.5.1.apk",
-    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.1/ADeona-v1.5.1.apk",
-    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.1/ADeona-v1.5.1.apk"
+    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.2/ADeona-v1.5.2.apk",
+    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.2/ADeona-v1.5.2.apk",
+    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.2/ADeona-v1.5.2.apk"
   ],
-  "sha256": "42536cf8e53b8dec2309cc07d8a9ffaaa7bd18ab3eff96fbfe2b69ea605e7223",
+  "sha256": "9e3e15cdfba610ee6da438ce677c0b3f8563f2979451d78b3c63dcbcea22c788",
   "sizeBytes": 63864637,
-  "notes": "ADeona v1.5.1：记录页「训练记录文档」卡片移动到「已拦截 / 未拦截」切换按钮上方，明确该文档同时包含两个列表的已标记样本；其余功能与 v1.5.0 一致，内置模型为 v5.3.3。",
-  "publishedAt": "2026-12-23T07:07:19Z"
+  "notes": "ADeona v1.5.2：修复从系统安装器取消或返回后「安装更新」按钮被禁用的问题，可直接再次点击重新拉起安装器；其余与 v1.5.1 一致，内置模型为 v5.3.3。",
+  "publishedAt": "2026-12-23T12:02:03Z"
 }
