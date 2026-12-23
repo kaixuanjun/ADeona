@@ -2,6 +2,10 @@ name: Deploy Feedback Worker (Cloudflare Pages)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "server/feedback-worker/**"
+      - ".github/workflows/deploy-feedback-worker.yml"
 
 permissions:
   contents: read

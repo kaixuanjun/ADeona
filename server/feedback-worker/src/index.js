@@ -185,6 +185,57 @@ async function handleAck(request, env) {
 }
 
 const UPDATE_FILES = new Set(["config.json", "model.json", "client.json"]);
+const UPDATE_MODEL_ASSETS = new Set([
+  "ad_classifier.onnx",
+  "vocab.json",
+  "model_meta.json",
+]);
+const UPDATE_TAG_RE = /^(?:model|client)-v\d+\.\d+\.\d+$/;
+const UPDATE_CLIENT_ASSET_RE = /^ADeona-v\d+\.\d+\.\d+\.apk$/;
+
+/**
+ * Proxy allowlisted release assets through Pages. Domestic users often cannot
+ * reach GitHub release downloads directly; serving the bytes from the same
+ * Pages origin as the manifests keeps in-app updates usable. Only the fixed
+ * model filenames and APK naming pattern are accepted, and the stream is
+ * passed through without buffering the whole APK in worker memory.
+ */
+async function handleUpdateAsset(request, tag, name, deps) {
+  if (!UPDATE_TAG_RE.test(tag)) return errorResponse(404, "not_found");
+  const isModel = tag.startsWith("model-");
+  if (isModel ? !UPDATE_MODEL_ASSETS.has(name) : !UPDATE_CLIENT_ASSET_RE.test(name)) {
+    return errorResponse(404, "not_found");
+  }
+  if (!isModel) {
+    const tagVersion = tag.slice("client-v".length);
+    if (name !== `ADeona-v${tagVersion}.apk`) return errorResponse(404, "not_found");
+  }
+
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const target = `https://github.com/kaixuanjun/ADeona/releases/download/${tag}/${name}`;
+  try {
+    const upstream = await fetchImpl(target, {
+      headers: { "User-Agent": "ADeona-Update-Proxy", "Accept": "application/octet-stream" },
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    if (!upstream.ok) return errorResponse(502, "upstream_unavailable");
+    const contentType = name.endsWith(".apk")
+      ? "application/vnd.android.package-archive"
+      : name.endsWith(".json")
+        ? "application/json; charset=utf-8"
+        : "application/octet-stream";
+    return new Response(upstream.body, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch {
+    return errorResponse(502, "upstream_unavailable");
+  }
+}
 
 /**
  * Serve the small update manifests with no edge caching. jsDelivr's `@main`
@@ -264,6 +315,10 @@ export async function handleRequest(request, env, deps = {}) {
 
     if (url.pathname.startsWith("/update/")) {
       if (request.method !== "GET") return methodNotAllowed("GET");
+      const assetMatch = url.pathname.match(/^\/update\/assets\/([^/]+)\/([^/]+)$/);
+      if (assetMatch) {
+        return await handleUpdateAsset(request, assetMatch[1], assetMatch[2], deps);
+      }
       return await handleUpdateManifest(request, url, deps);
     }
 

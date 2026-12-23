@@ -697,3 +697,58 @@ test("update manifest proxy is allowlisted, uncached and falls back", async () =
   );
   assert.equal(response.status, 502);
 });
+
+test("update asset proxy serves allowlisted model and client files from GitHub release", async () => {
+  const calls = [];
+  const fetchImpl = async (target, init) => {
+    calls.push({ target, init });
+    if (target.includes("/model-v5.3.3/ad_classifier.onnx")) {
+      return new Response("ONNX_BYTES", { status: 200 });
+    }
+    if (target.includes("/client-v1.4.0/ADeona-v1.4.0.apk")) {
+      return new Response("APK_BYTES", { status: 200 });
+    }
+    return new Response("missing", { status: 404 });
+  };
+  const deps = { fetchImpl };
+
+  let response = await handleRequest(
+    makeRequest(undefined, { method: "GET", path: "/update/assets/model-v5.3.3/ad_classifier.onnx" }),
+    makeEnv(), deps,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "ONNX_BYTES");
+  assert.equal(response.headers.get("content-type"), "application/octet-stream");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(
+    calls[0].target,
+    "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/ad_classifier.onnx",
+  );
+
+  response = await handleRequest(
+    makeRequest(undefined, { method: "GET", path: "/update/assets/client-v1.4.0/ADeona-v1.4.0.apk" }),
+    makeEnv(), deps,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "APK_BYTES");
+  assert.equal(response.headers.get("content-type"), "application/vnd.android.package-archive");
+
+  const before = calls.length;
+  for (const path of [
+    "/update/assets/model-v5.3.3/evil.bin",
+    "/update/assets/model-v9/../secret",
+    "/update/assets/model-v5.3.3/token",
+    "/update/assets/client-v1.4.0/ADeona-v9.9.9.apk",
+  ]) {
+    response = await handleRequest(makeRequest(undefined, { method: "GET", path }), makeEnv(), deps);
+    assert.equal(response.status, 404, path);
+  }
+  assert.equal(calls.length, before);
+
+  response = await handleRequest(
+    makeRequest(undefined, { method: "GET", path: "/update/assets/model-v5.3.3/vocab.json" }),
+    makeEnv(), { fetchImpl: async () => new Response("nope", { status: 503 }) },
+  );
+  assert.equal(response.status, 502);
+  assert.equal(await response.text(), '{"ok":false,"error":"upstream_unavailable"}');
+});
