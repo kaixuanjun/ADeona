@@ -1,0 +1,22 @@
+{
+  "file": "data/hard_cases_v53_20261223.jsonl",
+  "sha256": "0e3d9e3df442657c48de8e822e390bb0aee4bf11ab768693adc1e19564ae78d9",
+  "rows": 519,
+  "by_category": {
+    "v53_normal_notice": 80,
+    "v53_normal_chat": 60,
+    "v53_normal_en": 60,
+    "v53_ad_soft_zh": 100,
+    "v53_ad_en": 100,
+    "v53_ad_push_zh": 69,
+    "v53_ad_short": 50
+  },
+  "label_counts": {
+    "0": 200,
+    "1": 319
+  },
+  "skipped_duplicates": 0,
+  "skipped_label_conflicts": 0,
+  "source": "synthetic_v53_hard_cases",
+  "notes": "Synthetic training augmentations targeting English ads, soft Chinese ads, and normal texts containing advertising vocabulary; checked against all existing jsonl rows."
+}
