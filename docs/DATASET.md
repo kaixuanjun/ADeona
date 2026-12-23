@@ -1,4 +1,4 @@
-# ADeona 数据集说明（v5.3.3 模型 / ADeona v1.5.0 APK 内置）
+# ADeona 数据集说明（v5.3.3 模型 / ADeona v1.5.3 APK 内置）
 
 > **v5.3.3 模型（2026-12-23，候选 K）**：用 `ml/labeled_notifications/train.jsonl` 800 行、既有反馈/难例与 `ml/data/hard_cases_v53_20261223.jsonl` 519 行做 v5.2.0 warm-start 迭代（A–K，候选 K）。K 的 locked600 R/FPR/AUC 为 .8827/.0198/.9892，新留出200 R/FPR/AUC 为 .9500/.0100/.9973；locked600 AUC 差 0.0008 仍未过严格自动门禁。先通过 GitHub Release `model-v5.3.3` 与 `update/model.json` 发布在线模型；ADeona v1.5.0 将 K 三资产内置到 `app/src/main/assets/ai/`。详见 §11.12 与 `docs/MODEL_CARD.md` §12。
 
