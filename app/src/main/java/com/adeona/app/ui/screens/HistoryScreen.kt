@@ -116,9 +116,11 @@ private enum class HistoryFilter(val label: String) {
 
 /**
  * 记录页：
- * - 顶部直接一级切换「已拦截 N / 未拦截 N」；已拦截保留筛选、准确/误拦反馈与误拦后信任发送方；
+ * - 标题下方先显示「训练记录文档」紧凑卡片，卡片下方再切换「已拦截 N / 未拦截 N」；
+ *   文档同时包含两个列表的已标记样本，因此放在列表切换按钮之上；
+ * - 已拦截保留筛选、准确/误拦反馈与误拦后信任发送方；
  * - 未拦截列出 AI 最近放行的通知，可标记为漏拦（标记即写入本机训练记录文档）；
- * - 顶部「训练记录文档」紧凑卡片显示三类已标记样本计数（漏拦 / 误拦 / 准确），
+ * - 「训练记录文档」卡片显示三类已标记样本计数（漏拦 / 误拦 / 准确），
  *   可经系统保存面板「导出并清空」，可在二次确认弹窗中「一键反馈」仅上传已标记的消息，
  *   也可「分享反馈 / 复制反馈」导出准确、误拦两类反馈 JSONL；详细说明放在一键反馈弹窗中；
  * - 已拦截记录标记「准确 / 误拦」后同样进入训练记录文档，并可「恢复到未标记」从文档移除。
@@ -200,6 +202,28 @@ fun HistoryScreen(
             }
         }
 
+        item(key = "missed-doc") {
+            MissedDocumentCard(
+                counts = docCounts,
+                exporting = exportingMissed,
+                uploading = uploadingMissed,
+                onExportClick = {
+                    // 系统文件保存面板展示期间保留当前任务，否则 Activity 被移除时该 uri 回调会丢失。
+                    ExternalFlowGuard.begin()
+                    runCatching { createMissedDocumentLauncher.launch(missedDocumentFileName()) }
+                        .onFailure { ExternalFlowGuard.end() }
+                },
+                onUploadClick = {
+                    uploaderInput = ""
+                    uploaderFocused = false
+                    onDismissMissedUploadError()
+                    showUploadDialog = true
+                },
+                onShareFeedback = { onExportFeedback(true) },
+                onCopyFeedback = { onExportFeedback(false) },
+            )
+        }
+
         item(key = "list-tabs") {
             Row(
                 modifier = Modifier
@@ -241,28 +265,6 @@ fun HistoryScreen(
                     )
                 }
             }
-        }
-
-        item(key = "missed-doc") {
-            MissedDocumentCard(
-                counts = docCounts,
-                exporting = exportingMissed,
-                uploading = uploadingMissed,
-                onExportClick = {
-                    // 系统文件保存面板展示期间保留当前任务，否则 Activity 被移除时该 uri 回调会丢失。
-                    ExternalFlowGuard.begin()
-                    runCatching { createMissedDocumentLauncher.launch(missedDocumentFileName()) }
-                        .onFailure { ExternalFlowGuard.end() }
-                },
-                onUploadClick = {
-                    uploaderInput = ""
-                    uploaderFocused = false
-                    onDismissMissedUploadError()
-                    showUploadDialog = true
-                },
-                onShareFeedback = { onExportFeedback(true) },
-                onCopyFeedback = { onExportFeedback(false) },
-            )
         }
 
         when (listTab) {
