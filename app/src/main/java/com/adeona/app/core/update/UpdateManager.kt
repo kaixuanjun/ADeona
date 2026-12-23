@@ -163,7 +163,9 @@ class UpdateManager(
             val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", apk)
             val installIntent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, APK_MIME)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                // 0x08000000 = 多任务标志：避免复用上次残留的 PackageInstaller 任务（其栈顶停在
+                // InstallSuccess/DeleteStagedFileOnResult 时，新安装会被直接吞掉）。
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or 0x08000000)
             }
             appContext.startActivity(installIntent)
             _state.update {
