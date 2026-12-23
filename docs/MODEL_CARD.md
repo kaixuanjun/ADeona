@@ -1,6 +1,6 @@
-# ADeona 端侧广告分类模型卡（v5.3.3 在线模型 / ADeona v1.5.0 APK 内置）
+# ADeona 端侧广告分类模型卡（v5.3.3 在线模型 / ADeona v1.5.3 APK 内置）
 
-> **当前发布状态（2026-12-23）**：ADeona v1.5.0 APK 内置 **v5.3.3**（候选 K，`app/src/main/assets/ai/`，GitHub Release `model-v5.3.3`）；在线模型清单 `update/model.json` 指向同一版本。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未全部通过（locked600 AUC .9892 < .99，R/FPR 达标），阈值/门禁口径未修改；相对 v5.2.0 的 locked600 R .7704→.8827、FPR 持平 .0198、AUC .9727→.9892，具体权衡见 §12。v5.2.0 与 v1.4.0 的内置基线记录保留在 §11。
+> **当前发布状态（2026-12-23）**：ADeona v1.5.3 APK 内置 **v5.3.3**（候选 K，`app/src/main/assets/ai/`，GitHub Release `model-v5.3.3`）；在线模型清单 `update/model.json` 指向同一版本。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未全部通过（locked600 AUC .9892 < .99，R/FPR 达标），阈值/门禁口径未修改；相对 v5.2.0 的 locked600 R .7704→.8827、FPR 持平 .0198、AUC .9727→.9892，具体权衡见 §12。v5.2.0 与 v1.4.0 的内置基线记录保留在 §11。
 
 > v5.2.0（2026-12-22 晚–12-23 凌晨，task-23）：针对用户新报告的 5 条 feedback（「刘金宗—九想：卧槽牛逼」等 4 条误拦 + 1 条广告），新增 `reported_fp_20261223.jsonl`（74 行：5 原句 + 69 评估变体）与 `hard_cases_20261223.jsonl`（413 行）做 warm-start 微调，5 个候选 A–E。选定并手动发布的 Pareto 候选 **A** 位于 `ml/artifacts/v5.2_candidate/`（已写入 `app/src/main/assets/ai/` 与 `update/model.json`，GitHub Release `model-v5.2.0`）：目标句 p_ad .858567→.01828，合并 reported-FP 回归被拦 32→1（fixed 31 / regressed 0），新集 29 条被拦全部修复、旧集仅余 1 条；但 locked600 自动门禁仍 FAIL（R .7704 < .85、AUC .9727 < .99），curated275/old269 召回各 −0.9pp，见 §11。
 
