@@ -1,14 +1,14 @@
 {
-  "versionCode": 8,
-  "versionName": "1.4.0",
-  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.4.0/ADeona-v1.4.0.apk",
+  "versionCode": 9,
+  "versionName": "1.5.0",
+  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.0/ADeona-v1.5.0.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.4.0/ADeona-v1.4.0.apk",
-    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.4.0/ADeona-v1.4.0.apk",
-    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.4.0/ADeona-v1.4.0.apk"
+    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.0/ADeona-v1.5.0.apk",
+    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.0/ADeona-v1.5.0.apk",
+    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.0/ADeona-v1.5.0.apk"
   ],
-  "sha256": "65738daad9a0a57763c6aad44462ac5c7a0fc42bf360a67eed71b8d2461b8934",
-  "sizeBytes": 63864597,
-  "notes": "ADeona v1.4.0",
-  "publishedAt": "2026-12-22T16:54:00Z"
+  "sha256": "3d1c2547cf8ad74a4fdc07b72014e97a3eb1c9491a7f978632bb18bb9e6f92a8",
+  "sizeBytes": 63864637,
+  "notes": "ADeona v1.5.0：记录页「训练记录文档」卡片合并反馈导出与一键反馈，移除设置页旧导出入口和右上角清空按钮；更新检查与下载支持 Pages 主源、gh-proxy/ghproxy 国内镜像及 GitHub 直链自动回退，串行执行检查/下载并复用已校验安装包；APK 内置模型升级为 v5.3.3。",
+  "publishedAt": "2026-12-23T06:38:39Z"
 }
