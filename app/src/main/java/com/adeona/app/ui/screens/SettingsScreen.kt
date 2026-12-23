@@ -760,7 +760,8 @@ private fun UpdateCard(
     val canDownload = state.client != null && !downloadingClient &&
         (clientPhase == UpdatePhase.AVAILABLE || clientPhase == UpdatePhase.FAILED)
     val showInstall = clientPhase == UpdatePhase.READY_TO_INSTALL || clientPhase == UpdatePhase.INSTALLING
-    val canInstall = clientPhase == UpdatePhase.READY_TO_INSTALL
+    val canInstall = clientPhase == UpdatePhase.READY_TO_INSTALL ||
+        clientPhase == UpdatePhase.INSTALLING
 
     val currentModel = state.modelVersion?.takeIf { it.isNotBlank() }
     val latestModel = state.latestModelVersion?.takeIf { it.isNotBlank() }
