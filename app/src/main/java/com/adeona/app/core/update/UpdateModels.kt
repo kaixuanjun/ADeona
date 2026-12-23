@@ -22,8 +22,12 @@ data class ClientUpdate(
     val apkUrl: String,
     val sha256: String,
     val sizeBytes: Long = 0,
-    val notes: String = ""
-)
+    val notes: String = "",
+    /** 备用下载线路（国内镜像等）；主地址失败时依次尝试，内容仍需通过同一 SHA-256 校验。 */
+    val mirrors: List<String> = emptyList()
+) {
+    val downloadUrls: List<String> get() = (listOf(apkUrl) + mirrors).distinct()
+}
 
 /** 更新页面/设置卡片的唯一状态源。 */
 data class UpdateUiState(

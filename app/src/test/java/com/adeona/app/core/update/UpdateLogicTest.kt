@@ -137,6 +137,53 @@ class UpdateLogicTest {
         assertTrue(fails("not json").startsWith("模型清单解析失败"))
     }
 
+    @Test
+    fun `parseClient accepts mirrors with dedupe and invalid entries ignored`() {
+        val json = """
+            {"versionCode":8,"versionName":"1.4.0","apkUrl":"https://pages.example/client.apk",
+             "sha256":"$shaA","sizeBytes":100,
+             "mirrors":[
+               "https://ghproxy.example/https://github.com/x.apk",
+               "http://insecure.example/x.apk",
+               "https://pages.example/client.apk",
+               "https://ghproxy.example/https://github.com/x.apk",
+               "https://second.example/x.apk",
+               123,
+               "https://third.example/x.apk"
+             ]}
+        """.trimIndent()
+        val c = UpdateParsers.parseClient(json)
+        assertEquals(
+            listOf(
+                "https://pages.example/client.apk",
+                "https://ghproxy.example/https://github.com/x.apk",
+                "https://second.example/x.apk",
+                "https://third.example/x.apk",
+            ),
+            c.downloadUrls,
+        )
+        assertEquals(3, c.mirrors.size)
+        // 非数组 mirrors 视为未配置，不影响主清单解析。
+        val nonArray = UpdateParsers.parseClient(
+            """{"versionCode":8,"versionName":"1.4.0","apkUrl":"https://pages.example/a.apk","sha256":"$shaA","mirrors":"oops"}"""
+        )
+        assertEquals(emptyList<String>(), nonArray.mirrors)
+    }
+
+    @Test
+    fun `parseModel accepts per-file mirrors and caps them`() {
+        val mirrors = (1..10).joinToString(",") { "\"https://m$it.example/f\"" }
+        val file = """{"name":"ad_classifier.onnx","url":"https://pages.example/f","sha256":"$shaA","sizeBytes":100,"mirrors":[$mirrors]}"""
+        val json = """{"version":"5.3.3","files":[$file,${modelFileJson("vocab.json")},${modelFileJson("model_meta.json")}]}"""
+        val m = UpdateParsers.parseModel(json)
+        val f = m.file("ad_classifier.onnx")!!
+        assertEquals(8, f.mirrors.size)
+        assertEquals("https://pages.example/f", f.downloadUrls.first())
+        assertEquals(9, f.downloadUrls.size)
+        assertTrue(f.downloadUrls.contains("https://m8.example/f"))
+        assertEquals(emptyList<String>(), m.file("vocab.json")!!.mirrors)
+    }
+
     // ---- config / meta / 一致性 ----
 
     @Test

@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
@@ -62,6 +64,10 @@ class UpdateManager(
     private val modelUpdateBusy = AtomicBoolean(false)
     private val autoCheckBusy = AtomicBoolean(false)
     private val activeChecks = AtomicInteger(0)
+
+    /** 同一类更新操作串行化：检查与下载/应用不会互相把状态改回 AVAILABLE/CHECKING。 */
+    private val clientOpMutex = Mutex()
+    private val modelOpMutex = Mutex()
 
     @Volatile
     private var modelManifest: ModelManifest? = null
@@ -119,6 +125,10 @@ class UpdateManager(
      * 无“安装未知应用”权限时打开系统授权页并返回 false；成功拉起安装器返回 true。
      */
     fun installClientUpdate(): Boolean {
+        if (clientDownloadBusy.get()) {
+            _state.update { it.copy(message = "新版本正在下载，请下载完成后再安装") }
+            return false
+        }
         try {
             val apk = pendingApk()
             val meta = _state.value.client ?: readPendingManifest()
@@ -214,15 +224,26 @@ class UpdateManager(
     suspend fun resolveFeedbackEndpoint(): String {
         val cached = cachedFeedbackEndpoint
         if (!cached.isNullOrBlank()) return cached
-        val fetched = try {
-            withContext(Dispatchers.IO) {
-                val json = HttpDownloader.fetchText(baseUrl() + CONFIG_FILE)
-                UpdateParsers.parseConfigEndpoint(json)
+        val fetched = withContext(Dispatchers.IO) {
+            var endpoint: String? = null
+            for (base in manifestBases()) {
+                try {
+                    val json = HttpDownloader.fetchText(
+                        base + CONFIG_FILE,
+                        connectTimeoutMs = UpdateLimits.MANIFEST_CONNECT_TIMEOUT_MS,
+                        readTimeoutMs = UpdateLimits.MANIFEST_READ_TIMEOUT_MS
+                    )
+                    val candidate = UpdateParsers.parseConfigEndpoint(json)
+                    if (!candidate.isNullOrBlank()) {
+                        endpoint = candidate
+                        break
+                    }
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    Log.w(TAG, "读取反馈配置失败(${base.take(48)}): ${t.javaClass.simpleName}: ${t.message}")
+                }
             }
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            Log.w(TAG, "读取反馈配置失败: ${t.javaClass.simpleName}: ${t.message}")
-            null
+            endpoint
         }
         if (!fetched.isNullOrBlank()) {
             cachedFeedbackEndpoint = fetched
@@ -288,14 +309,17 @@ class UpdateManager(
         _state.update { it.copy(checking = remaining > 0, lastCheckedAt = System.currentTimeMillis()) }
     }
 
-    private suspend fun doCheckClient() {
+    private suspend fun doCheckClient() = clientOpMutex.withLock { doCheckClientLocked() }
+
+    private suspend fun doCheckClientLocked() {
+        // 下载/安装进行中时跳过本轮检查，避免把阶段改回 CHECKING/AVAILABLE 造成重复更新提示。
+        if (clientDownloadBusy.get() || _state.value.clientPhase == UpdatePhase.DOWNLOADING ||
+            _state.value.clientPhase == UpdatePhase.INSTALLING
+        ) return
         beginCheck()
         _state.update { it.copy(clientPhase = UpdatePhase.CHECKING, clientError = null) }
         try {
-            val remote = withContext(Dispatchers.IO) {
-                val json = HttpDownloader.fetchText(baseUrl() + CLIENT_FILE)
-                UpdateParsers.parseClient(json)
-            }
+            val remote = withContext(Dispatchers.IO) { fetchClientManifest() }
             val isNewer = remote.versionCode > BuildConfig.VERSION_CODE
             if (isNewer) {
                 val phase = withContext(Dispatchers.IO) {
@@ -328,14 +352,17 @@ class UpdateManager(
         }
     }
 
-    private suspend fun doCheckModel() {
+    private suspend fun doCheckModel() = modelOpMutex.withLock { doCheckModelLocked() }
+
+    private suspend fun doCheckModelLocked() {
+        // 下载/应用进行中时跳过检查，避免重复下载或覆盖进度。
+        if (modelUpdateBusy.get() || _state.value.modelPhase == UpdatePhase.DOWNLOADING ||
+            _state.value.modelPhase == UpdatePhase.APPLYING
+        ) return
         beginCheck()
         _state.update { it.copy(modelPhase = UpdatePhase.CHECKING, modelError = null) }
         try {
-            val (manifest, json) = withContext(Dispatchers.IO) {
-                val text = HttpDownloader.fetchText(baseUrl() + MODEL_FILE)
-                UpdateParsers.parseModel(text) to text
-            }
+            val (manifest, json) = withContext(Dispatchers.IO) { fetchModelManifest() }
             withContext(Dispatchers.IO) { persistModelManifest(json) }
             modelManifest = manifest
             var current = _state.value.modelVersion ?: currentModelVersion()
@@ -361,7 +388,10 @@ class UpdateManager(
         }
     }
 
-    private suspend fun doDownloadClient() {
+    private suspend fun doDownloadClient() = clientOpMutex.withLock { doDownloadClientLocked() }
+
+    private suspend fun doDownloadClientLocked() {
+        if (_state.value.clientPhase == UpdatePhase.INSTALLING) return
         val remote = _state.value.client
         if (remote == null) {
             val msg = "尚未检查到可用的客户端更新，请先检查更新"
@@ -370,6 +400,21 @@ class UpdateManager(
         }
         if (remote.versionCode <= BuildConfig.VERSION_CODE) {
             _state.update { it.copy(clientPhase = UpdatePhase.UP_TO_DATE, clientProgress = 0, clientError = null) }
+            return
+        }
+        val dest = pendingApk()
+        if (dest.isFile && UpdateHash.isFileVerified(dest, remote.sha256, remote.sizeBytes)) {
+            // 已下载且校验通过：直接复用，不重复下载也不重复发送通知。
+            if (_state.value.clientPhase != UpdatePhase.READY_TO_INSTALL) {
+                _state.update {
+                    it.copy(
+                        clientPhase = UpdatePhase.READY_TO_INSTALL,
+                        clientProgress = 100,
+                        clientError = null,
+                        message = "新版本 ${remote.versionName} 已下载，校验通过"
+                    )
+                }
+            }
             return
         }
         _state.update {
@@ -381,27 +426,24 @@ class UpdateManager(
             )
         }
         val tmp = File(updatesDir(), "pending.apk.tmp")
-        val dest = pendingApk()
         try {
             withContext(Dispatchers.IO) {
                 val dir = updatesDir()
                 if (!dir.exists() && !dir.mkdirs()) throw UpdateException("无法创建更新目录")
-                if (tmp.exists()) tmp.delete()
                 val totalForProgress = if (remote.sizeBytes > 0) remote.sizeBytes else UpdateLimits.MAX_APK_BYTES
                 var lastPercent = -1
-                HttpDownloader.downloadToFile(remote.apkUrl, tmp, UpdateLimits.MAX_APK_BYTES) { downloaded, _ ->
+                downloadVerified(
+                    urls = remote.downloadUrls,
+                    tmp = tmp,
+                    expectedSha = remote.sha256,
+                    expectedSize = remote.sizeBytes,
+                    maxBytes = UpdateLimits.MAX_APK_BYTES
+                ) { downloaded, _ ->
                     val pct = ((downloaded * 100) / totalForProgress.coerceAtLeast(1)).coerceIn(0, 100).toInt()
                     if (pct != lastPercent) {
                         lastPercent = pct
                         _state.update { it.copy(clientProgress = pct) }
                     }
-                }
-                if (remote.sizeBytes > 0 && tmp.length() != remote.sizeBytes) {
-                    throw UpdateException("安装包大小校验失败")
-                }
-                val actualSha = UpdateHash.sha256Hex(tmp)
-                if (!actualSha.equals(remote.sha256, ignoreCase = true)) {
-                    throw UpdateException("安装包 SHA-256 校验失败")
                 }
                 if (dest.exists() && !dest.delete()) throw UpdateException("无法替换旧的待安装文件")
                 if (!tmp.renameTo(dest)) {
@@ -435,7 +477,10 @@ class UpdateManager(
         }
     }
 
-    private suspend fun doUpdateModel() {
+    private suspend fun doUpdateModel() = modelOpMutex.withLock { doUpdateModelLocked() }
+
+    private suspend fun doUpdateModelLocked() {
+        if (_state.value.modelPhase == UpdatePhase.APPLYING) return
         _state.update {
             it.copy(modelPhase = UpdatePhase.DOWNLOADING, modelProgress = 0, modelError = null, message = "正在准备模型更新…")
         }
@@ -443,9 +488,9 @@ class UpdateManager(
         val backupDir = File(updatesDir(), "model_backup")
         try {
             val manifest = modelManifest ?: withContext(Dispatchers.IO) {
-                val text = HttpDownloader.fetchText(baseUrl() + MODEL_FILE)
+                val (fetched, text) = fetchModelManifest()
                 persistModelManifest(text)
-                UpdateParsers.parseModel(text)
+                fetched
             }.also { modelManifest = it }
 
             var current = _state.value.modelVersion ?: currentModelVersion()
@@ -474,7 +519,13 @@ class UpdateManager(
                 for (file in manifest.files) {
                     val dest = File(tmp, file.name)
                     var lastPercent = -1
-                    HttpDownloader.downloadToFile(file.url, dest, file.sizeBytes) { downloaded, _ ->
+                    downloadVerified(
+                        urls = file.downloadUrls,
+                        tmp = dest,
+                        expectedSha = file.sha256,
+                        expectedSize = file.sizeBytes,
+                        maxBytes = file.sizeBytes
+                    ) { downloaded, _ ->
                         val overall = doneBefore + downloaded
                         val pct = ((overall * 100) / total.coerceAtLeast(1)).coerceIn(0, 100).toInt()
                         if (pct != lastPercent) {
@@ -482,9 +533,6 @@ class UpdateManager(
                             _state.update { it.copy(modelProgress = pct) }
                         }
                     }
-                    if (dest.length() != file.sizeBytes) throw UpdateException("模型文件 ${file.name} 大小校验失败")
-                    val sha = UpdateHash.sha256Hex(dest)
-                    if (!sha.equals(file.sha256, ignoreCase = true)) throw UpdateException("模型文件 ${file.name} 校验失败")
                     doneBefore += file.sizeBytes
                 }
                 val metaJson = File(tmp, ModelFileNames.META).readText(Charsets.UTF_8)
@@ -655,9 +703,95 @@ class UpdateManager(
 
     // ------------------------------------------------------------------ helpers
 
-    private fun baseUrl(): String {
-        val raw = BuildConfig.UPDATE_BASE_URL.trim()
-        return if (raw.endsWith("/")) raw else "$raw/"
+    private fun baseUrl(): String = normalizeBase(BuildConfig.UPDATE_BASE_URL)
+
+    private fun normalizeBase(raw: String): String {
+        val value = raw.trim()
+        if (value.isEmpty()) return value
+        return if (value.endsWith("/")) value else "$value/"
+    }
+
+    /**
+     * 更新清单检查线路：自建 Pages → 国内加速镜像（gh-proxy / ghproxy.net 代理 raw）→
+     * GitHub raw → jsDelivr；按顺序自动回退，全部失败才报错。
+     */
+    private fun manifestBases(): List<String> = listOf(
+        baseUrl(),
+        GH_PROXY_RAW_BASE,
+        GH_PROXY_NET_RAW_BASE,
+        GITHUB_RAW_BASE,
+        JSDELIVR_BASE
+    ).filter { it.isNotBlank() }.map(::normalizeBase).distinct()
+
+    private fun fetchClientManifest(): ClientUpdate {
+        for (base in manifestBases()) {
+            try {
+                val text = HttpDownloader.fetchText(
+                    base + CLIENT_FILE,
+                    connectTimeoutMs = UpdateLimits.MANIFEST_CONNECT_TIMEOUT_MS,
+                    readTimeoutMs = UpdateLimits.MANIFEST_READ_TIMEOUT_MS
+                )
+                return UpdateParsers.parseClient(text)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                Log.w(TAG, "客户端清单线路失败: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+        throw UpdateException("更新检查失败：所有线路均不可用，请检查网络后重试")
+    }
+
+    private fun fetchModelManifest(): Pair<ModelManifest, String> {
+        for (base in manifestBases()) {
+            try {
+                val text = HttpDownloader.fetchText(
+                    base + MODEL_FILE,
+                    connectTimeoutMs = UpdateLimits.MANIFEST_CONNECT_TIMEOUT_MS,
+                    readTimeoutMs = UpdateLimits.MANIFEST_READ_TIMEOUT_MS
+                )
+                return UpdateParsers.parseModel(text) to text
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                Log.w(TAG, "模型清单线路失败: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+        throw UpdateException("更新检查失败：所有线路均不可用，请检查网络后重试")
+    }
+
+    /**
+     * 依次尝试主地址和 mirrors，只有文件大小与 SHA-256 全部通过才成功；
+     * 每个线路都先清理临时文件，避免残留的损坏内容被误用。
+     */
+    private fun downloadVerified(
+        urls: List<String>,
+        tmp: File,
+        expectedSha: String,
+        expectedSize: Long,
+        maxBytes: Long,
+        onProgress: (Long, Long) -> Unit
+    ) {
+        if (urls.isEmpty()) throw UpdateException("没有可用的下载地址")
+        var last: Throwable? = null
+        for ((index, url) in urls.withIndex()) {
+            try {
+                if (tmp.exists()) tmp.delete()
+                tmp.parentFile?.mkdirs()
+                HttpDownloader.downloadToFile(url, tmp, maxBytes, onProgress)
+                if (expectedSize > 0 && tmp.length() != expectedSize) {
+                    throw UpdateException("下载文件大小校验失败")
+                }
+                val actualSha = UpdateHash.sha256Hex(tmp)
+                if (!actualSha.equals(expectedSha, ignoreCase = true)) {
+                    throw UpdateException("下载文件 SHA-256 校验失败")
+                }
+                return
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                last = t
+                runCatching { tmp.delete() }
+                Log.w(TAG, "下载线路失败(${index + 1}/${urls.size}): ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+        throw last ?: UpdateException("下载失败：所有线路均不可用")
     }
 
     private fun prefs() = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -700,7 +834,12 @@ class UpdateManager(
             append(",\"sha256\":").append(JsonLite.quote(remote.sha256))
             append(",\"sizeBytes\":").append(remote.sizeBytes)
             append(",\"notes\":").append(JsonLite.quote(remote.notes))
-            append('}')
+            append(",\"mirrors\":[")
+            remote.mirrors.forEachIndexed { index, mirror ->
+                if (index > 0) append(',')
+                append(JsonLite.quote(mirror))
+            }
+            append("]}")
         }
         pendingManifestFile().writeText(json, Charsets.UTF_8)
     }
@@ -743,6 +882,10 @@ class UpdateManager(
         private const val CLIENT_FILE = "client.json"
         private const val MODEL_FILE = "model.json"
         private const val CONFIG_FILE = "config.json"
+        private const val GITHUB_RAW_BASE = "https://raw.githubusercontent.com/kaixuanjun/ADeona/main/update/"
+        private const val GH_PROXY_RAW_BASE = "https://gh-proxy.com/https://raw.githubusercontent.com/kaixuanjun/ADeona/main/update/"
+        private const val GH_PROXY_NET_RAW_BASE = "https://ghproxy.net/https://raw.githubusercontent.com/kaixuanjun/ADeona/main/update/"
+        private const val JSDELIVR_BASE = "https://cdn.jsdelivr.net/gh/kaixuanjun/ADeona@main/update/"
 
         private const val PREFS_NAME = "adeona_update_prefs"
         private const val KEY_LAST_AUTO_CHECK = "last_auto_check_at"

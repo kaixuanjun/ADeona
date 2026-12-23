@@ -3,17 +3,32 @@
   "publishedAt": "2026-12-23T05:30:51Z",
   "files": {
     "ad_classifier.onnx": {
-      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/ad_classifier.onnx",
+      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.3.3/ad_classifier.onnx",
+      "mirrors": [
+        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/ad_classifier.onnx",
+        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/ad_classifier.onnx",
+        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/ad_classifier.onnx"
+      ],
       "sha256": "ae95cceb8702680b017265692ec85836998a2c55e0c5b58c45475e24268023e3",
       "sizeBytes": 2160544
     },
     "vocab.json": {
-      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/vocab.json",
+      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.3.3/vocab.json",
+      "mirrors": [
+        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/vocab.json",
+        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/vocab.json",
+        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/vocab.json"
+      ],
       "sha256": "193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75",
       "sizeBytes": 14457
     },
     "model_meta.json": {
-      "url": "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/model_meta.json",
+      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.3.3/model_meta.json",
+      "mirrors": [
+        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/model_meta.json",
+        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/model_meta.json",
+        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.3.3/model_meta.json"
+      ],
       "sha256": "12222634eb878ebb87155cb434ae6c0cc87564a9149c8eb6f171ce56956bc7fb",
       "sizeBytes": 710
     }

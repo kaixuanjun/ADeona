@@ -230,10 +230,19 @@ jobs:
               # Rebuilding the same version is allowed for recovery: the fixed release keystore
               # keeps the signer compatible while the build's SHA-256 may change.
 
+          github_url = f"https://github.com/{repo}/releases/download/{tag}/{apk_name}"
+          pages_url = f"https://adeona-feedback.pages.dev/update/assets/{tag}/{apk_name}"
           manifest = {
               "versionCode": version_code,
               "versionName": version_name,
-              "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/{apk_name}",
+              # Prefer the Cloudflare Pages proxy (reachable without direct GitHub access).
+              # Mirrors are tried in order by the app when the primary URL fails.
+              "apkUrl": pages_url,
+              "mirrors": [
+                  f"https://gh-proxy.com/{github_url}",
+                  f"https://ghproxy.net/{github_url}",
+                  github_url,
+              ],
               "sha256": sha256,
               "sizeBytes": size_bytes,
               "notes": notes,

@@ -1,6 +1,6 @@
-# ADeona 数据集说明（v5.3.3 在线模型更新：仅模型；v5.2.0 APK 内置基线：ADeona v1.4.0）
+# ADeona 数据集说明（v5.3.3 模型 / ADeona v1.5.0 APK 内置）
 
-> **v5.3.3 模型更新（2026-12-23，仅模型、不升级客户端）**：用 `ml/labeled_notifications/train.jsonl` 800 行、既有反馈/难例与 `ml/data/hard_cases_v53_20261223.jsonl` 519 行做 v5.2.0 warm-start 迭代（A–K，候选 K）。K 的 locked600 R/FPR/AUC 为 .8827/.0198/.9892，新留出200 R/FPR/AUC 为 .9500/.0100/.9973；locked600 AUC 差 0.0008 仍未过严格自动门禁。lead 手动通过 GitHub Release `model-v5.3.3` 与 `update/model.json` 发布 K，`app/src/main/assets/ai/`、`app/build.gradle.kts` 与 `update/client.json` 保持 v5.2.0 / ADeona v1.4.0 不变。详见 §11.12 与 `docs/MODEL_CARD.md` §12。
+> **v5.3.3 模型（2026-12-23，候选 K）**：用 `ml/labeled_notifications/train.jsonl` 800 行、既有反馈/难例与 `ml/data/hard_cases_v53_20261223.jsonl` 519 行做 v5.2.0 warm-start 迭代（A–K，候选 K）。K 的 locked600 R/FPR/AUC 为 .8827/.0198/.9892，新留出200 R/FPR/AUC 为 .9500/.0100/.9973；locked600 AUC 差 0.0008 仍未过严格自动门禁。先通过 GitHub Release `model-v5.3.3` 与 `update/model.json` 发布在线模型；ADeona v1.5.0 将 K 三资产内置到 `app/src/main/assets/ai/`。详见 §11.12 与 `docs/MODEL_CARD.md` §12。
 
 > v5.2.0 已手动发布（task-23，2026-12-22 晚–12-23 凌晨）：针对用户新反馈的「刘金宗—九想：卧槽牛逼」等 5 条误拦，新增 `reported_fp_20261223.jsonl`（74 行：5 条原句 + 69 条评估变体）与 `hard_cases_20261223.jsonl`（413 行），做了 5 个候选 A–E；最佳 Pareto 候选 **A** 位于 `ml/artifacts/v5.2_candidate/`，合并 reported-FP 被拦 32→1、该句 p_ad 0.8586→0.0183，但 locked600 自动门禁仍 FAIL（R .7704 / AUC .9727）、curated/old 召回各 −0.9pp。自动门禁仍拒绝发布，lead 在 ADeona v1.4.0 中手动发布 A，App 资产与 `update/model.json` 曾切换到 v5.2.0，门禁与阈值未修改。详见 §11.11。
 

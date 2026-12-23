@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.LightMode
@@ -35,7 +34,6 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -82,7 +80,6 @@ import androidx.compose.ui.unit.dp
 import com.adeona.app.BuildConfig
 import com.adeona.app.core.model.AppSettings
 import com.adeona.app.core.model.ModelInfo
-import com.adeona.app.core.model.Stats
 import com.adeona.app.core.update.UpdatePhase
 import com.adeona.app.core.update.UpdateUiState
 import com.adeona.app.ui.InstalledApp
@@ -99,12 +96,12 @@ private const val THRESHOLD_MAX = 0.95f
 private const val THRESHOLD_DEFAULT = 0.75f
 
 /**
- * 设置页：阈值、监控范围、应用白名单、深色模式、反馈导出、隐私说明、关于。
+ * 设置页：阈值、监控范围、应用白名单、深色模式、自动更新、隐私说明、关于。
+ * 反馈导出已合并到「记录」页的训练记录文档卡片中。
  */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
-    stats: Stats,
     installedApps: List<InstalledApp>,
     appsLoading: Boolean,
     modelInfo: ModelInfo?,
@@ -115,7 +112,6 @@ fun SettingsScreen(
     onMonitoredAppToggle: (String, Boolean) -> Unit,
     onWhitelistToggle: (String, Boolean) -> Unit,
     onDarkModeChange: (Int) -> Unit,
-    onExport: (Boolean) -> Unit,
     onReloadApps: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     updateState: UpdateUiState,
@@ -191,13 +187,6 @@ fun SettingsScreen(
             AppearanceCard(
                 darkMode = settings.darkMode,
                 onDarkModeChange = onDarkModeChange,
-            )
-        }
-
-        item(key = "export") {
-            ExportCard(
-                stats = stats,
-                onExport = onExport,
             )
         }
 
@@ -737,68 +726,6 @@ private fun DarkModeOption(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// 导出反馈
-// ---------------------------------------------------------------------------
-
-@Composable
-private fun ExportCard(
-    stats: Stats,
-    onExport: (Boolean) -> Unit,
-) {
-    AppCard {
-        CardHeader(
-            icon = Icons.Rounded.Description,
-            title = "导出反馈数据",
-            subtitle = "准确 / 误拦 JSONL · 不包含漏拦",
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "已反馈 ${stats.feedbackCount} 条（准确 ${stats.correctFeedback} · 误拦 ${stats.falsePositives}）。这里仅导出「准确 / 误拦」两类反馈记录，不包含漏拦；包含漏拦、误拦、准确三类已标记样本的「训练记录文档」在「记录」页查看、导出或一键反馈。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = { onExport(true) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 50.dp),
-            shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Share,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(text = "分享 JSONL", style = MaterialTheme.typography.labelLarge)
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { onExport(false) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 50.dp),
-            shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.ContentCopy,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(text = "复制到剪贴板", style = MaterialTheme.typography.labelLarge)
         }
     }
 }

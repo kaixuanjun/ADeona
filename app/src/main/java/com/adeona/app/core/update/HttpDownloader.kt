@@ -22,7 +22,11 @@ object HttpDownloader {
 
     private const val USER_AGENT = "ADeona-Updater"
 
-    private fun open(url: String): HttpsURLConnection {
+    private fun open(
+        url: String,
+        connectTimeoutMs: Int = UpdateLimits.CONNECT_TIMEOUT_MS,
+        readTimeoutMs: Int = UpdateLimits.READ_TIMEOUT_MS
+    ): HttpsURLConnection {
         var current = url.trim()
         var redirects = 0
         while (true) {
@@ -34,8 +38,8 @@ object HttpDownloader {
                 throw UpdateException("下载地址格式非法")
             }
             conn.instanceFollowRedirects = false
-            conn.connectTimeout = UpdateLimits.CONNECT_TIMEOUT_MS
-            conn.readTimeout = UpdateLimits.READ_TIMEOUT_MS
+            conn.connectTimeout = connectTimeoutMs.coerceAtLeast(1_000)
+            conn.readTimeout = readTimeoutMs.coerceAtLeast(1_000)
             conn.requestMethod = "GET"
             conn.useCaches = false
             conn.setRequestProperty("Accept", "*/*")
@@ -71,8 +75,13 @@ object HttpDownloader {
     }
 
     /** 下载文本（UTF-8），最多 maxBytes 字节；用于清单/配置。 */
-    fun fetchText(url: String, maxBytes: Int = UpdateLimits.MAX_MANIFEST_BYTES): String {
-        val conn = open(url)
+    fun fetchText(
+        url: String,
+        maxBytes: Int = UpdateLimits.MAX_MANIFEST_BYTES,
+        connectTimeoutMs: Int = UpdateLimits.CONNECT_TIMEOUT_MS,
+        readTimeoutMs: Int = UpdateLimits.READ_TIMEOUT_MS
+    ): String {
+        val conn = open(url, connectTimeoutMs, readTimeoutMs)
         try {
             val declared = conn.contentLengthLong
             if (declared > maxBytes) throw UpdateException("服务器返回的文件超过大小上限")

@@ -19,8 +19,12 @@ data class ModelFile(
     val name: String,
     val url: String,
     val sha256: String,
-    val sizeBytes: Long
-)
+    val sizeBytes: Long,
+    /** 备用下载线路（国内镜像等）；与主地址共用同一 SHA-256 与大小校验。 */
+    val mirrors: List<String> = emptyList()
+) {
+    val downloadUrls: List<String> get() = (listOf(url) + mirrors).distinct()
+}
 
 /** 模型清单（服务器 model.json）。 */
 data class ModelManifest(
@@ -40,6 +44,9 @@ data class ModelMeta(
 object UpdateLimits {
     const val CONNECT_TIMEOUT_MS = 15_000
     const val READ_TIMEOUT_MS = 30_000
+    /** 清单体积很小；单个线路失败时尽快切换下一线路，避免检查更新长时间卡住。 */
+    const val MANIFEST_CONNECT_TIMEOUT_MS = 6_000
+    const val MANIFEST_READ_TIMEOUT_MS = 10_000
     const val MAX_REDIRECTS = 5
     const val MAX_APK_BYTES = 200L * 1024L * 1024L
     const val MAX_MODEL_TOTAL_BYTES = 10L * 1024L * 1024L
@@ -137,6 +144,8 @@ object VersionCompare {
 object UpdateParsers {
 
     private const val MAX_TEXT_FIELD = 4000
+    private const val MAX_MIRRORS = 8
+    private const val MAX_MIRROR_URL_LENGTH = 2048
 
     fun isHttpsUrl(url: String): Boolean {
         val u = url.trim()
@@ -166,6 +175,23 @@ object UpdateParsers {
         } ?: throw UpdateException("字段 $key 必须是整数")
     }
 
+    /**
+     * 解析可选 mirrors 数组：只保留 HTTPS 地址，去重并限制条数；无效条目直接忽略，
+     * 保证一个坏镜像不会让整份更新清单失效。
+     */
+    private fun parseMirrors(obj: Map<String, Any?>): List<String> {
+        val raw = obj["mirrors"] ?: return emptyList()
+        val list = raw as? List<*> ?: return emptyList()
+        val out = ArrayList<String>()
+        for (item in list) {
+            val url = (item as? String)?.trim() ?: continue
+            if (url.length > MAX_MIRROR_URL_LENGTH || !isHttpsUrl(url)) continue
+            if (!out.contains(url)) out.add(url)
+            if (out.size >= MAX_MIRRORS) break
+        }
+        return out
+    }
+
     fun parseClient(json: String): ClientUpdate {
         val root = try {
             JsonLite.parseObject(json)
@@ -191,7 +217,8 @@ object UpdateParsers {
             apkUrl = apkUrl,
             sha256 = sha,
             sizeBytes = size,
-            notes = notes
+            notes = notes,
+            mirrors = parseMirrors(root).filter { it != apkUrl }
         )
     }
 
@@ -236,7 +263,7 @@ object UpdateParsers {
             if (size <= 0 || size > UpdateLimits.MAX_MODEL_TOTAL_BYTES) {
                 throw UpdateException("模型文件 $name 的 sizeBytes 非法")
             }
-            byName[name] = ModelFile(name, url, sha, size)
+            byName[name] = ModelFile(name, url, sha, size, parseMirrors(o).filter { it != url })
         }
         for (required in ModelFileNames.REQUIRED) {
             if (!byName.containsKey(required)) throw UpdateException("模型清单缺少文件：$required")

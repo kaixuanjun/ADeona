@@ -178,7 +178,6 @@ fun AppRoot(
                     settings = settings,
                     onFeedback = viewModel::submitFeedback,
                     onTrustSender = viewModel::trustSender,
-                    onClearHistory = viewModel::clearHistory,
                     onMarkMissed = viewModel::setMissed,
                     onExportMissed = viewModel::exportMissedDocument,
                     exportingMissed = missedExporting,
@@ -186,6 +185,7 @@ fun AppRoot(
                     missedUploadError = missedUploadError,
                     onUploadMissed = viewModel::uploadMissedDocument,
                     onDismissMissedUploadError = viewModel::clearMissedUploadError,
+                    onExportFeedback = viewModel::exportFeedback,
                 )
 
                 AppTab.LAB -> LabScreen(
@@ -200,7 +200,6 @@ fun AppRoot(
 
                 AppTab.SETTINGS -> SettingsScreen(
                     settings = settings,
-                    stats = dashboard.stats,
                     installedApps = installedApps,
                     appsLoading = appsLoading,
                     modelInfo = modelInfo,
@@ -211,7 +210,6 @@ fun AppRoot(
                     onMonitoredAppToggle = viewModel::setMonitoredApp,
                     onWhitelistToggle = viewModel::setWhitelistedApp,
                     onDarkModeChange = viewModel::setDarkMode,
-                    onExport = viewModel::exportFeedback,
                     onReloadApps = viewModel::reloadInstalledApps,
                     onOpenNotificationSettings = viewModel::openAppNotificationSettings,
                     updateState = updateState,

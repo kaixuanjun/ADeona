@@ -1,7 +1,12 @@
 {
   "versionCode": 8,
   "versionName": "1.4.0",
-  "apkUrl": "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.4.0/ADeona-v1.4.0.apk",
+  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.4.0/ADeona-v1.4.0.apk",
+  "mirrors": [
+    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.4.0/ADeona-v1.4.0.apk",
+    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.4.0/ADeona-v1.4.0.apk",
+    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.4.0/ADeona-v1.4.0.apk"
+  ],
   "sha256": "65738daad9a0a57763c6aad44462ac5c7a0fc42bf360a67eed71b8d2461b8934",
   "sizeBytes": 63864597,
   "notes": "ADeona v1.4.0",

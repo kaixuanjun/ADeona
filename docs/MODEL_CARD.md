@@ -1,12 +1,12 @@
-# ADeona 端侧广告分类模型卡（v5.3.3 在线模型更新 / v5.2.0 APK 内置基线 / v5.0.0 基线）
+# ADeona 端侧广告分类模型卡（v5.3.3 在线模型 / ADeona v1.5.0 APK 内置）
 
-> **当前发布状态（2026-12-23）**：ADeona v1.4.0 APK 内置仍是 **v5.2.0**（Pareto 候选 A，`app/src/main/assets/ai/`，GitHub Release `model-v5.2.0`）；**在线模型更新为 v5.3.3**（候选 K，GitHub Release `model-v5.3.3`，`update/model.json` 已指向该版本），只更新模型、不升级客户端。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未全部通过（locked600 AUC .9892 < .99，R/FPR 达标），阈值/门禁口径未修改；相对 v5.2.0 的 locked600 R .7704→.8827、FPR 持平 .0198、AUC .9727→.9892，具体权衡见 §12。v5.2.0 内置基线与发布记录保留在 §11。
+> **当前发布状态（2026-12-23）**：ADeona v1.5.0 APK 内置 **v5.3.3**（候选 K，`app/src/main/assets/ai/`，GitHub Release `model-v5.3.3`）；在线模型清单 `update/model.json` 指向同一版本。发布方式为 **lead 手动发布**：自动流水线严格门禁仍未全部通过（locked600 AUC .9892 < .99，R/FPR 达标），阈值/门禁口径未修改；相对 v5.2.0 的 locked600 R .7704→.8827、FPR 持平 .0198、AUC .9727→.9892，具体权衡见 §12。v5.2.0 与 v1.4.0 的内置基线记录保留在 §11。
 
 > v5.2.0（2026-12-22 晚–12-23 凌晨，task-23）：针对用户新报告的 5 条 feedback（「刘金宗—九想：卧槽牛逼」等 4 条误拦 + 1 条广告），新增 `reported_fp_20261223.jsonl`（74 行：5 原句 + 69 评估变体）与 `hard_cases_20261223.jsonl`（413 行）做 warm-start 微调，5 个候选 A–E。选定并手动发布的 Pareto 候选 **A** 位于 `ml/artifacts/v5.2_candidate/`（已写入 `app/src/main/assets/ai/` 与 `update/model.json`，GitHub Release `model-v5.2.0`）：目标句 p_ad .858567→.01828，合并 reported-FP 回归被拦 32→1（fixed 31 / regressed 0），新集 29 条被拦全部修复、旧集仅余 1 条；但 locked600 自动门禁仍 FAIL（R .7704 < .85、AUC .9727 < .99），curated275/old269 召回各 −0.9pp，见 §11。
 
 > v5.1.0 候选（2026-12-22，task-18 / task-20）：三类反馈管线 + 微信误拦难例 warm-start 微调，并做了 5 个分层重复/学习率实验（A–E）；最佳 Pareto 候选 E 位于 `ml/artifacts/v5.1_candidate/`。AI 团队依据自动门禁建议不自动发布，lead 最终决定在 v1.3.0 中手动发布 E；v1.3.1 不改变模型，仅把更新清单源切到 Pages 无缓存代理。见 §9、§10。
 
-> 以下 §1–§8 的 v5.0.0（F @0.75）三资产哈希、指标与验收记录**保留为历史基线**；ADeona v1.4.0 APK 内置 §11 的 v5.2.0 A，在线模型更新为 §12 的 v5.3.3 K（v1.3.0/v1.3.1 的 v5.1.0 E 记录保留在 §9、§10）。
+> 以下 §1–§8 的 v5.0.0（F @0.75）三资产哈希、指标与验收记录**保留为历史基线**；ADeona v1.5.0 APK 内置 §12 的 v5.3.3 K（v1.4.0 的 v5.2.0 A 内置记录保留在 §11；v1.3.0/v1.3.1 的 v5.1.0 E 记录保留在 §9、§10）。
 
 > 历史状态：**v5.0.0 发布定稿（2026-12-22 lead 决策 + QA 复核；权重候选 F 冻结，不再训练）**。权重与结构未变，发布默认阈值由 0.79 调整为 **0.75**：唯一选择依据是 val（合成 + 公开 val，4,000 行）上的 F1——0.75 时 val F1 **0.969514**（R 0.951576 / FPR 0.013805）高于 0.79 的 0.965047（R 0.93970 / FPR 0.00939）；锁定 600、公开 holdout、手写 275 均**未**参与阈值选择，阈值也未在 locked/holdout 上拟合。`ml/common.py` 的 `DEFAULT_THRESHOLD` 已改为 0.75。发布产物在 `ml/artifacts/v5_candidate_final/`，由 lead 用 `evaluate_v5.py --threshold 0.75 --version 5.0.0 --gen-test-dir data_v5_nodebias` 生成；`app/src/main/assets/ai/` 三资产与 `v5_candidate_final` 逐字节一致（见 §1，最终 APK 已由 lead 构建，assets 不再改动）；最终独立验收以 QA 报告为准。
 >

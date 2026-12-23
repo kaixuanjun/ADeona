@@ -26,7 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudUpload
-import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FilterList
@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Undo
@@ -115,11 +116,11 @@ private enum class HistoryFilter(val label: String) {
 
 /**
  * 记录页：
- * - 一级切换「已拦截 N / 未拦截 N」；已拦截保留筛选、准确/误拦反馈、误拦后信任发送方与清空二次确认；
+ * - 顶部直接一级切换「已拦截 N / 未拦截 N」；已拦截保留筛选、准确/误拦反馈与误拦后信任发送方；
  * - 未拦截列出 AI 最近放行的通知，可标记为漏拦（标记即写入本机训练记录文档）；
- * - 顶部「训练记录文档」卡片显示三类已标记样本计数（漏拦 / 误拦 / 准确），
- *   可经系统保存面板「导出并清空」，也可在二次确认弹窗中「一键反馈」仅上传已标记的消息
- *   （未标记的消息不进入文档、不上传，软件也绝不会自动上传任何数据）；
+ * - 顶部「训练记录文档」紧凑卡片显示三类已标记样本计数（漏拦 / 误拦 / 准确），
+ *   可经系统保存面板「导出并清空」，可在二次确认弹窗中「一键反馈」仅上传已标记的消息，
+ *   也可「分享反馈 / 复制反馈」导出准确、误拦两类反馈 JSONL；详细说明放在一键反馈弹窗中；
  * - 已拦截记录标记「准确 / 误拦」后同样进入训练记录文档，并可「恢复到未标记」从文档移除。
  */
 @Composable
@@ -130,7 +131,6 @@ fun HistoryScreen(
     settings: AppSettings,
     onFeedback: (Long, FeedbackLabel) -> Unit,
     onTrustSender: (String) -> Unit,
-    onClearHistory: () -> Unit,
     onMarkMissed: (Long, Boolean) -> Unit,
     onExportMissed: (android.net.Uri) -> Unit,
     modifier: Modifier = Modifier,
@@ -139,10 +139,10 @@ fun HistoryScreen(
     missedUploadError: String? = null,
     onUploadMissed: (String) -> Unit = {},
     onDismissMissedUploadError: () -> Unit = {},
+    onExportFeedback: (Boolean) -> Unit = {},
 ) {
     var listTab by rememberSaveable { mutableStateOf(HistoryListTab.BLOCKED) }
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
-    var showClearDialog by rememberSaveable { mutableStateOf(false) }
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var uploaderInput by rememberSaveable { mutableStateOf("") }
     var uploaderFocused by remember { mutableStateOf(false) }
@@ -196,28 +196,6 @@ fun HistoryScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (listTab == HistoryListTab.BLOCKED) {
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(
-                        onClick = { showClearDialog = true },
-                        enabled = history.isNotEmpty(),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(text = "清空", style = MaterialTheme.typography.labelLarge)
-                    }
                 }
             }
         }
@@ -282,6 +260,8 @@ fun HistoryScreen(
                     onDismissMissedUploadError()
                     showUploadDialog = true
                 },
+                onShareFeedback = { onExportFeedback(true) },
+                onCopyFeedback = { onExportFeedback(false) },
             )
         }
 
@@ -398,46 +378,6 @@ fun HistoryScreen(
         }
     }
 
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            },
-            title = { Text(text = "清空拦截记录？") },
-            text = {
-                Text(
-                    text = "将永久删除本机保存的 ${history.size} 条已拦截记录、${passed.size} 条未拦截（AI 放行）记录以及已提交的反馈；已标记的训练记录文档会保留。此操作不可撤销。",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearDialog = false
-                        onClearHistory()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text(text = "清空记录", style = MaterialTheme.typography.labelLarge)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showClearDialog = false },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(text = "取消", style = MaterialTheme.typography.labelLarge)
-                }
-            },
-        )
-    }
-
     if (showUploadDialog) {
         UploadMissedDialog(
             count = missed.count,
@@ -470,9 +410,9 @@ private fun missedDocumentFileName(): String {
 }
 
 /**
- * 训练记录文档卡片：显示三类已标记样本计数（漏拦 / 误拦 / 准确）与待导出总数；
- * 说明“在未拦截标漏拦、在已拦截标准确/误拦即写入本机待导出文档；导出/上传成功后原文档清空开始新一轮”。
- * 「导出并清空」与「一键反馈」并排（FlowRow 在大字体下自动换行，不截断按钮文字）。
+ * 训练记录文档紧凑卡片：只保留三类已标记样本计数与操作按钮，详细说明移入「一键反馈」弹窗。
+ * 「导出并清空」与「一键反馈」并排（FlowRow 在大字体下自动换行，不截断按钮文字）；
+ * 底部的「分享反馈 / 复制反馈」仅导出准确、误拦两类反馈 JSONL（兼容设置页旧入口）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -482,31 +422,28 @@ private fun MissedDocumentCard(
     uploading: Boolean,
     onExportClick: () -> Unit,
     onUploadClick: () -> Unit,
+    onShareFeedback: () -> Unit,
+    onCopyFeedback: () -> Unit,
 ) {
+    val hasFeedback = counts.correct + counts.falsePositive > 0
     AppCard {
         CardHeader(
             icon = Icons.Rounded.SaveAlt,
             title = "训练记录文档",
             subtitle = trainingDocSubtitle(counts),
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "在「未拦截」列表里标记漏拦、在「已拦截」列表里标记「准确」或「误拦」，消息就会立即写入本机待导出文档。你可以「导出并清空」保存到本机文件，也可以「一键反馈」在确认后仅上传已标记的消息；未标记的消息不会进入文档、不会上传，软件也绝不会自动上传任何数据。导出或上传成功后原文档清空，开始新一轮记录。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Button(
                 onClick = onExportClick,
                 enabled = !counts.isEmpty && !exporting && !uploading,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
                 shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 if (exporting) {
                     CircularProgressIndicator(
@@ -521,7 +458,7 @@ private fun MissedDocumentCard(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = if (exporting) "正在导出…" else "导出并清空",
                     style = MaterialTheme.typography.labelLarge,
@@ -530,9 +467,9 @@ private fun MissedDocumentCard(
             OutlinedButton(
                 onClick = onUploadClick,
                 enabled = !counts.isEmpty && !uploading && !exporting,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
                 shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 if (uploading) {
                     CircularProgressIndicator(
@@ -547,20 +484,45 @@ private fun MissedDocumentCard(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = if (uploading) "正在上传…" else "一键反馈",
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
-        if (counts.isEmpty) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "先在「未拦截」标记漏拦，或在「已拦截」标记「准确 / 误拦」，才有可导出或反馈的内容。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TextButton(
+                onClick = onShareFeedback,
+                enabled = hasFeedback && !exporting && !uploading,
+                modifier = Modifier.heightIn(min = 36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(text = "分享反馈", style = MaterialTheme.typography.labelMedium)
+            }
+            TextButton(
+                onClick = onCopyFeedback,
+                enabled = hasFeedback && !exporting && !uploading,
+                modifier = Modifier.heightIn(min = 36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(text = "复制反馈", style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }
@@ -601,7 +563,7 @@ private fun UploadMissedDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "将上传已标记为漏拦、误拦或准确的 $count 条消息，用于帮助 ADeona 训练和更新模型。请确认这些标记都是你愿意分享的数据；未标记的消息不会上传，软件也绝不会自动上传任何数据。",
+                    text = "在「未拦截」标记漏拦、在「已拦截」标记「准确」或「误拦」，消息会写入本机训练记录文档。导出并清空会保存到本机并开启新一轮记录；一键反馈会在你确认后上传已标记的 $count 条消息，用于帮助 ADeona 训练和更新模型。未标记的消息不会进入文档、不会上传，软件也绝不会自动上传任何数据。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

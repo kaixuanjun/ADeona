@@ -6,7 +6,7 @@
 
 ## 功能
 
-- **端侧 AI 判断**：通知标题 + 正文送入本地 ONNX 模型（字符级 TextCNN，FP32 约 2.06 MiB）。在线模型更新为 **v5.3.3**；ADeona v1.4.0 APK 内置 **v5.2.0**，安装后启动自动更新或在设置页手动检查即可切换到 v5.3.3，无需升级 APK。不依赖云端、不依赖关键词规则。
+- **端侧 AI 判断**：通知标题 + 正文送入本地 ONNX 模型（字符级 TextCNN，FP32 约 2.06 MiB）。ADeona v1.5.0 APK 已内置 **v5.3.3**，无需另行更新模型；后续模型仍可在应用内检查并热更新。不依赖云端、不依赖关键词规则。
 - **即拦即撤**：通过 `NotificationListenerService` 读取通知，模型判为广告且概率 ≥ 阈值时调用 `cancelNotification` 撤销；正常消息完全不动。
 - **安全兜底（fail-open）**：模型缺失或推理异常时不拦截、不写历史。
 - **Shizuku 一键配置（非 root）**：自动授予通知使用权、敏感通知 AppOp、电池优化白名单；可选系统级撤销兜底。
@@ -17,7 +17,7 @@
 - **常驻状态通知与断连自愈**：保护开启时由前台服务持续显示一条低优先级通知，实时标明通知监听、AI 模型与 Shizuku 的就绪状态；可在通知上直接「暂停保护」。Android 13+ 首次启动会请求通知权限。若通知被划掉，服务会在 60 秒内重发；若通知使用权仍开启但监听被系统解绑，应用会在断开回调、首页刷新、回到前台、开机/更新及前台服务每 60 秒例行检查时调用 `requestRebind` 重新连接监听，无需手动重开权限。
 - **最近任务隐藏**：除 Manifest 的 `excludeFromRecents` 外，Activity 离开顶层（包括直接打开最近任务）时会 `finishAndRemoveTask()` 把任务从最近任务移除，避免被随手划掉；通知权限弹窗、Shizuku 授权、SAF 导出和分屏期间会保留界面，后台常驻服务与监听不受影响。
 - **一键反馈**：记录页点击「一键反馈」，弹窗明确说明只上传**已标记为漏拦、误拦或准确**的消息、未标记的不上传、绝不自动上传；上传人留空显示「匿名」，输入昵称会列入 `THANKS.md`。上传失败保留待导出文档，可重试；成功后原文档与已标记状态清空。详见下文。
-- **自动更新**：检查更新源上的模型清单 `update/model.json` 与客户端清单 `update/client.json`；模型经 SHA-256 校验后下载替换，客户端 APK 经 SHA-256 校验后交给系统安装器（用户仍需在系统弹窗确认安装）。启动时及常驻服务运行期间每 12 小时最多自动检查一次，设置页也可手动检查。
+- **自动更新**：检查更新源上的模型清单 `update/model.json` 与客户端清单 `update/client.json`；清单与资产按 Pages 主源 → 国内镜像 → GitHub/jsDelivr 自动回退，检查、下载、安装串行执行并复用已校验文件，避免重复更新。模型与 APK 均经 SHA-256 校验后应用（客户端安装仍需在系统弹窗确认）。启动时及常驻服务运行期间每 12 小时最多自动检查一次，设置页也可手动检查。
 - **隐私**：通知分类不联网；历史与设置只保存在本机。联网仅限更新检查、下载更新，以及用户确认的一键反馈；反馈文本在离开设备前以 AES-256-GCM 加密，密钥不在 App 内。较旧版本曾不申请 `INTERNET`，v1.2.0 起按上述边界声明网络权限。
 
 ## 架构
@@ -84,7 +84,7 @@ Shizuku 以 adb shell（UID 2000）身份运行，**不要求 root**。ADeona �
 
 `text` 是通知标题与正文（空白合并）；`score` 是当时模型的广告概率；`timestamp` 为该通知记录时间；`model_version` 是当时生效的模型版本。该文档不上传，导出位置和后续用途完全由用户决定。
 
-> 说明：数据库升级到 v2 时只增量创建 `allowed_recent` 表，不删除 v1 的拦截/统计表。「清空已拦截记录」会同时清空已拦截与未拦截列表及反馈，但保留待导出的训练记录文档。
+> 说明：数据库升级到 v2 时只增量创建 `allowed_recent` 表，不删除 v1 的拦截/统计表。v1.5.0 起记录页不再提供「清空已拦截记录」按钮；反馈与训练记录统一通过「训练记录文档」卡片导出、上传与清空。
 
 ### 一键反馈与隐私
 
@@ -102,11 +102,11 @@ Shizuku 以 adb shell（UID 2000）身份运行，**不要求 root**。ADeona �
 - App 在启动时和常驻服务运行期间每 12 小时最多自动检查一次（`UpdateLimits.AUTO_CHECK_INTERVAL_MS`，prefs 记录 `lastAutoCheckAt`）；也可在设置页「自动更新」卡手动检查。
 - 模型更新：下载到 `filesDir/ai/`，严格校验 SHA-256/大小/文件清单后让 `OnnxAdClassifier` 热重载；失败回滚到随 APK 打包的内置模型，旧模型继续可用。
 - 客户端更新：仅在用户确认下载后把 APK 校验并保存到 `filesDir/updates/`，再通过 `FileProvider` 交给系统安装器；Android 要求用户允许「安装未知应用」并在系统界面确认安装。Debug 构建版本升级到同包名新版本即可覆盖安装。
-- 更新清单默认通过 `https://adeona-feedback.pages.dev/update/` 分发（v1.3.1 起）：Cloudflare Pages Worker 从仓库 `main` 分支读取 `update/{config,model,client}.json`，返回 `Cache-Control: no-store`，避免 jsDelivr `@main` 分支缓存长期返回旧版本；模型与 APK 本体仍从 GitHub Releases 下载。`update/config.json` 下发反馈地址，反馈地址另有内置兜底 `https://adeona-feedback.pages.dev/v1/feedback`。配置与密钥约定见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+- 更新清单默认通过 `https://adeona-feedback.pages.dev/update/` 分发（v1.3.1 起）：Cloudflare Pages Worker 从仓库 `main` 分支读取 `update/{config,model,client}.json`，返回 `Cache-Control: no-store`。v1.5.0 起清单中的 `mirrors` 数组提供 `gh-proxy.com`、`ghproxy.net` 与 GitHub 直链镜像，清单与资产在所有线路间自动回退；模型与 APK 资产由 Pages 白名单代理 `/update/assets/<tag>/<file>` 从 GitHub Release 流式转发（仅允许模型三件套与 `ADeona-v<版本>.apk`，非法路径 404）。`update/config.json` 下发反馈地址，反馈地址另有内置兜底 `https://adeona-feedback.pages.dev/v1/feedback`。配置与密钥约定见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 ### 用导出的训练记录文档继续训练
 
-1. 按上一节「导出并清空」得到统一训练记录文档（三类都在这一个 JSONL 里：漏拦 `missed_ad` / label 1、准确 `feedback` / label 1、误拦 `feedback` / label 0）。设置页「导出反馈数据」仍保留为兼容入口，只导出数据库中的误拦/准确反馈，不含漏拦文档。把导出文件从手机下载或拷贝到电脑。
+1. 按上一节「导出并清空」得到统一训练记录文档（三类都在这一个 JSONL 里：漏拦 `missed_ad` / label 1、准确 `feedback` / label 1、误拦 `feedback` / label 0）。v1.5.0 起原设置页「导出反馈数据」已移除，导出入口统一在记录页「训练记录文档」卡片，一份文档包含三类样本。把导出文件从手机下载或拷贝到电脑。
 2. 导入并清洗（按每行的 `source` / `label` 区分三类；会自动校验 schema、去重、处理冲突标签，并与验证/测试/手写/锁定/公开留出集做 exact + 4-gram Jaccard 隔离）：
 
 ```powershell
