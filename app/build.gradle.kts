@@ -19,8 +19,8 @@ android {
         applicationId = "com.adeona.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.5.3"
+        versionCode = 13
+        versionName = "1.5.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // jsDelivr 的 @main 分支缓存会在发布后长期返回旧清单，改走自有 Pages 的无缓存清单代理。

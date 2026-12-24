@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.util.Log
@@ -63,6 +64,10 @@ class ShizukuManager(context: Context) {
     @Volatile
     private var listenersRegistered = false
 
+    /** 自动发起 Shizuku 授权请求的节流时间，避免权限缺失时每轮心跳都弹窗。 */
+    @Volatile
+    private var lastPermissionRequestAt = 0L
+
     init {
         val initial = readStatus()
         _status.value = initial
@@ -93,6 +98,26 @@ class ShizukuManager(context: Context) {
                 refreshLocked()
             }
         }
+    }
+
+    /**
+     * 权限缺失时自动拉起 Shizuku 授权弹窗（例如客户端升级后系统回收 API_V23）。
+     * 同一进程内按节流限制，force 供前台用户主动打开应用时立即触发。
+     *
+     * @return true 表示本轮已提交授权请求；false 表示已授权、Shizuku 未运行或仍在节流内。
+     */
+    @Synchronized
+    fun requestPermissionIfNeeded(requestCode: Int = 1001, force: Boolean = false): Boolean {
+        val current = _status.value
+        if (current.permission || !current.running) return false
+        val now = SystemClock.elapsedRealtime()
+        if (!force && lastPermissionRequestAt != 0L &&
+            now - lastPermissionRequestAt < PERMISSION_REQUEUST_MIN_INTERVAL_MS
+        ) return false
+        lastPermissionRequestAt = now
+        requestPermission(requestCode)
+        Log.i(TAG, "Shizuku 授权缺失，已自动发起授权请求 (force=$force)")
+        return true
     }
 
     fun addPermissionListener(listener: Shizuku.OnRequestPermissionResultListener) {
@@ -457,5 +482,7 @@ class ShizukuManager(context: Context) {
         private const val TAG = "ShizukuManager"
         private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         private const val WAIT_TIMEOUT_MS = 8_000L
+        /** 自动授权请求的节流间隔；升级后首次启动立即触发，用户拒绝后 15 分钟内不重复打扰。 */
+        private const val PERMISSION_REQUEUST_MIN_INTERVAL_MS = 15L * 60L * 1000L
     }
 }

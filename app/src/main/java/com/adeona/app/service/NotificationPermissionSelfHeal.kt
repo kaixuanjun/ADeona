@@ -82,9 +82,32 @@ object NotificationPermissionSelfHeal {
             if (!force && !needsRepair(app)) return Result(false, false, "权限正常")
             val shizuku = AppGraph.shizuku
             val status = shizuku.status.value
-            if (!status.running || !status.permission) {
-                Log.i(TAG, "检测到权限缺失，但 Shizuku 未运行或未授权；跳过本轮")
-                return Result(false, false, "Shizuku 未运行或未授权")
+            if (!status.permission) {
+                if (!status.installed) {
+                    Log.i(TAG, "检测到权限缺失，但 Shizuku 未安装；跳过本轮")
+                    return Result(false, false, "Shizuku 未安装")
+                }
+                if (!status.running) {
+                    Log.i(TAG, "检测到权限缺失，但 Shizuku 未运行；等待其重新连接")
+                    return Result(false, false, "Shizuku 未运行")
+                }
+                // 客户端升级（系统会移除旧包再安装新包）会回收 API_V23 运行时权限。
+                // 此时先用 Shizuku 自身重新拉起授权弹窗；用户允许后下一轮心跳即可恢复监听等权限。
+                val requested = shizuku.requestPermissionIfNeeded()
+                Log.i(
+                    TAG,
+                    if (requested) "检测到 Shizuku 授权被回收，已自动发起授权请求；等待用户允许"
+                    else "等待 Shizuku 授权（用户在授权弹窗中允许后将自动恢复）"
+                )
+                return Result(
+                    false,
+                    false,
+                    if (requested) "已自动发起 Shizuku 授权请求" else "等待 Shizuku 授权"
+                )
+            }
+            if (!status.running) {
+                Log.i(TAG, "检测到权限缺失，但 Shizuku 未运行；跳过本轮")
+                return Result(false, false, "Shizuku 未运行")
             }
             if (force && !needsRepair(app)) return Result(false, false, "权限正常")
 
