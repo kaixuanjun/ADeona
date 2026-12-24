@@ -13,6 +13,14 @@ ml/.venv/
 ml/.cache/
 ml/public_corpora/raw/
 ml/public_corpora/processed/
+ml/data/web_ads_20261224/images/
+ml/data/web_ads_20261224/12321_aid_*.html
+ml/data/web_ads_20261224/12321_report_*.pdf
+ml/data/web_ads_20261224/*.png
+ml/data/web_ads_20261224/*.jpg
+ml/labeled_notifications/
+scripts/qa/req_file.json
+scripts/qa/req_readme.json
 ml/data_v5/user_feedback.jsonl
 scripts/qa/.venv/
 scripts/qa/artifacts/

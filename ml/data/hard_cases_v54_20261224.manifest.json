@@ -1,0 +1,53 @@
+{
+  "file": "data/hard_cases_v54_20261224.jsonl",
+  "sha256": "43d7dddfc242d9eb0768e3e8b00ba514a436476240c8b7e80727c12d1135fbb9",
+  "bytes": 25488,
+  "rows": 85,
+  "by_category": {
+    "loan_collection": 10,
+    "vehicle_recall": 5,
+    "tax_refund": 4,
+    "fake_support": 4,
+    "fake_subsidy": 3,
+    "newyear_redpacket": 5,
+    "loan_ad": 5,
+    "lottery_shop": 5,
+    "disaster_fraud": 4,
+    "ticket_exam_ads": 10,
+    "normal_bank": 4,
+    "normal_charity": 2,
+    "normal_daily": 8,
+    "normal_insurence": 1,
+    "normal_market": 1,
+    "normal_order": 1,
+    "normal_platform": 3,
+    "normal_recall": 2,
+    "normal_school": 2,
+    "normal_subsidy": 2,
+    "normal_tax": 3,
+    "normal_work": 1
+  },
+  "label_counts": {
+    "0": 30,
+    "1": 55
+  },
+  "label_1_style": {
+    "public_derived": 55
+  },
+  "label_0_style": {
+    "hard_negative": 30
+  },
+  "sources": [
+    "https://www.12321.cn/warn (list pages 1-2)",
+    "https://www.12321.cn/arc?aid=12158.html",
+    "https://www.12321.cn/arc?aid=12161.html",
+    "https://www.12321.cn/arc?aid=12134.html",
+    "https://www.12321.cn/arc?aid=12162.html",
+    "https://www.12321.cn/arc?aid=12156.html",
+    "https://www.12321.cn/arc?aid=12125.html",
+    "https://focus.scol.com.cn/zgsz/202407/82566043.html",
+    "https://www.sohu.com/a/855398944_122107533"
+  ],
+  "notes": "Public spam/ad and warning examples collected 2026-12-24 from 12321.cn alerts, public complaint reports, and OCR of public screenshots; short SMS-style variants derived from those texts. 30 hard normal rows use overlapping vocabulary (recall, tax, subsidy, refund, points) with no scam call-to-action. Training-only; not part of locked evaluation sets. train.py guards against val/test/curated275/locked600/public holdout before adding extra rows.",
+  "build_script": "data/web_ads_20261224/build_v54.py"
+}
