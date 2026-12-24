@@ -1301,3 +1301,24 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
   - 监听授权：`adb -s emulator-5554 shell cmd notification allow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService`。
   - 自愈观测：`adb -s emulator-5554 logcat -v time -d | Select-String 'NotifSelfHeal|GuardService'`（PowerShell 环境）；撤销命令为 root 下 `pm revoke com.adeona.app android.permission.POST_NOTIFICATIONS` 与 `cmd notification disallow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService`。
   - 模型探针（需有 onnxruntime/numpy 的 Python 环境）：`python scripts/qa/artifacts/adeona_v14_qa/model_probe.py --out scripts/qa/artifacts/adeona_v14_qa/model_probe_scores.json`。
+
+## 23. ADeona v1.5.4：客户端升级后 Shizuku 权限自动重建（Lead 自测，2026-12-24 +08）
+
+### 23.1 症状与根因
+
+- 用户反馈“通知使用权又掉了”。设备 1.5.3 上 `enabled_notification_listeners` 为空；`dumpsys notification` 显示 enabled listener 0，`dumpsys package com.adeona.app` 的 runtime permissions 为 `POST_NOTIFICATIONS: granted=true`、`API_V23: granted=false`；logcat 每 60 秒输出 `NotifSelfHeal: 检测到权限缺失，但 Shizuku 未运行或未授权；跳过本轮`。
+- 时间线：`12-23 12:46:22 Permission ownership changed` → `12:46:37 Force stopping com.adeona.app appid=10157 user=0: pkg removed`。OTA 卸载重装导致 UID 变化、Shizuku 自定义运行时权限 `moe.shizuku.manager.permission.API_V23` 被系统回收；旧 `NotificationPermissionSelfHeal.repairIfNeeded()` 在 `!status.running || !status.permission` 时直接返回，因此再也不会申请授权。
+
+### 23.2 实现
+
+- `ShizukuManager.requestPermissionIfNeeded(requestCode = 1001, force = false)`：`running && !permission` 时调用 `requestPermission` 拉起 Shizuku 授权弹窗；同进程节流 `15 * 60 * 1000L` 毫秒（`PERMISSION_REQUEUST_MIN_INTERVAL_MS`），首次启动/升级后立即触发。
+- `NotificationPermissionSelfHeal.repairIfNeeded()` 在 `!status.permission` 且 Shizuku 已安装、运行中时调用上述方法并记录 `检测到 Shizuku 授权被回收，已自动发起授权请求；等待用户允许`；未安装/未运行分别返回。
+- v1.5.4 同时把 `app/src/main/assets/ai` 内置模型换为 v5.4.0（onnx `7988356b…`、meta `32f4dee1…`、vocab `193b6479…`），`versionCode = 13` / `versionName = "1.5.4"`；提交 `7be8637`；`release-client.yml` run `51528681917` 发布 `client-v1.5.4`，APK 63,864,513 B、SHA-256 `315f40ee2496f83c8240a7b282faa4c8dabcdb70ecfd7aaff86270e0b9263156`。
+
+### 23.3 验证
+
+- Debug 首装（API 34 AVD）：未点一键修复，监听未授权；logcat `06:33:20.422 ShizukuManager: Shizuku 授权缺失，已自动发起授权请求 (force=false)`，Shizuku `RequestPermissionActivity` 由 uid 0 启动并显示；允许后 `06:33:47.800 dispatchPermissionConfirmationResult ... allowed=true, onetime=false`，`06:34:21.442 NotifSelfHeal: 权限自愈: 通知使用权=已授予; 电池白名单=已加入`；首页显示 Shizuku 已就绪、通知使用权已连接，`API_V23: granted=true`。
+- 真实 OTA 1.5.3 release → 1.5.4：模拟器基线预授 API_V23/POST/监听，应用自动检查并下载 1.5.4，系统 PackageInstaller 更新后**无需打开应用**即弹出 “Allow ADeona to access Shizuku?”；logcat `06:52:43.010 Shizuku 授权缺失，已自动发起授权请求 (force=false)`、`ActivityTaskManager START ... RequestPermissionActivity ... result code=0`；允许后首页显示“Shizuku 运行中（UID —），已获得授权”“通知使用权已生效”，`06:53:43.200 权限自愈: 电池白名单=已加入`。
+- 监听撤销回归：`adb shell cmd notification disallow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService` 后，在一个 60 秒心跳内由 `06:54:43.275 NotifSelfHeal: 权限自愈: 通知使用权=已授予` 自动恢复，首页再次显示“通知使用权已生效，ADeona 正在监听通知。”
+- 证据：`scripts/qa/artifacts/adeona_v154_qa/`（`after_update2.xml`、`home_after_ota.xml`、`home_after_listener_fix.xml`、`log_after_listener_fix.txt` 等）；Gradle `:app:testDebugUnitTest :app:assembleDebug` 通过（`BUILD SUCCESSFUL in 39s`）；aapt 确认 versionCode 13 / 1.5.4；APK 内置 meta SHA-256 前缀 `32f4dee1…`。
+- 限制：系统授权弹窗仍需一次用户确认；拒绝后 15 分钟内不重复弹窗；若系统禁止后台拉起授权界面，则下次打开应用/自愈启动时重试。
