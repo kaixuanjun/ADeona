@@ -1,14 +1,14 @@
 {
-  "versionCode": 12,
-  "versionName": "1.5.3",
-  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.3/ADeona-v1.5.3.apk",
+  "versionCode": 13,
+  "versionName": "1.5.4",
+  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.4/ADeona-v1.5.4.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.3/ADeona-v1.5.3.apk",
-    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.3/ADeona-v1.5.3.apk",
-    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.3/ADeona-v1.5.3.apk"
+    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.4/ADeona-v1.5.4.apk",
+    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.4/ADeona-v1.5.4.apk",
+    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.4/ADeona-v1.5.4.apk"
   ],
-  "sha256": "8b18da1724d041974a93b90f73e7bbc64b34c59d2bce420123d8527537fad256",
-  "sizeBytes": 63864637,
-  "notes": "修复返回后无法重试安装：每次安装以新任务拉起 PackageInstaller，避免复用旧安装任务；更新页与记录页布局保持。",
-  "publishedAt": "2026-12-23T12:34:27Z"
+  "sha256": "315f40ee2496f83c8240a7b282faa4c8dabcdb70ecfd7aaff86270e0b9263156",
+  "sizeBytes": 63864513,
+  "notes": "修复客户端升级后 Shizuku 通知使用权被系统回收：常驻服务检测到授权缺失时自动重新申请 Shizuku 授权，并恢复通知监听与电池白名单；内置模型更新至 v5.4.0。",
+  "publishedAt": "2026-12-24T06:45:23Z"
 }
