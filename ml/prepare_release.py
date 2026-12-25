@@ -91,8 +91,16 @@ def build_model_manifest(version: str, repo: str, tag: str, candidate_dir: Path,
     files = {}
     for name in FILES:
         p = candidate_dir / name
+        github_url = f"https://github.com/{repo}/releases/download/{tag}/{name}"
+        pages_url = f"https://adeona-feedback.pages.dev/update/assets/{tag}/{name}"
         files[name] = {
-            "url": f"https://github.com/{repo}/releases/download/{tag}/{name}",
+            # Prefer the Cloudflare Pages proxy; mirrors are tried in order by the app.
+            "url": pages_url,
+            "mirrors": [
+                f"https://gh-proxy.com/{github_url}",
+                f"https://ghproxy.net/{github_url}",
+                github_url,
+            ],
             "sha256": sha256_file(p),
             "sizeBytes": p.stat().st_size,
         }
@@ -123,13 +131,25 @@ def build_release_notes(meta: dict, metrics: dict, gate_report: dict, stats: dic
         data_dir_label = str(Path(raw_data_dir).resolve().relative_to(ROOT.resolve())).replace("\\", "/")
     except (ValueError, OSError):
         data_dir_label = Path(raw_data_dir).name or "(训练数据)"
+    by_class = fb.get("byClass") or {}
+    fb_lines = int(fb.get("usableRows") or 0)
+    if by_class:
+        fb_summary = (
+            f"`{fb_lines}` 条有效反馈（确认广告 {int(by_class.get('correct_ad') or 0)}、"
+            f"误拦正常通知 {int(by_class.get('false_positive') or 0)}、漏拦广告 {int(by_class.get('missed_ad') or 0)}；"
+            f"其中 label=1 为 {int(fb.get('usableLabel1Rows') or 0)} 条）"
+        )
+    else:
+        fb_summary = f"`{fb_lines or int(fb.get('usableLabel1Rows') or 0)}` 条有效反馈"
+    extra = tr.get("extraTrain") or {}
+    repeat_pos = extra.get("repeatPos", fb.get("extraTrainRepeatPos", fb.get("extraTrainRepeat")))
+    repeat_neg = extra.get("repeatNeg", fb.get("extraTrainRepeatNeg", fb.get("extraTrainRepeat")))
     lines += [
-        f"- 用户反馈：本轮采纳 `{fb.get('usableLabel1Rows')}` 条（label=1, source=`missed_ad`，来自 `consume_feedback.py` 的"
-        "去重 + 4-gram 防泄漏隔离产物 `ml/data/feedback_round.jsonl`，未进入任何测试集）",
+        f"- 用户反馈：本轮采纳 {fb_summary}；经 `consume_feedback.py` 去重 + 4-gram 防泄漏隔离后加入训练，未进入任何测试集",
         f"- 训练：基线词汇表冻结，权重从基线 ONNX warm-start；在 `{data_dir_label}` 上微调 {tr.get('epochs')} epochs"
-        f"（lr {tr.get('lr')}，batch {tr.get('batchSize')}，feedback ×{fb.get('extraTrainRepeat')} 过采样），"
+        f"（lr {tr.get('lr')}，batch {tr.get('batchSize')}，额外样本 正样本 ×{repeat_pos} / 负样本 ×{repeat_neg} 过采样），"
         f"最佳 epoch {tr.get('bestEpoch')}，耗时 {tr.get('totalSeconds')} s",
-        "- 训练历史：`ml/artifacts/release_work/train_history.json`（随 Actions artifact 上传）",
+        "- 训练历史：`train_history.json` 保存在本次训练 work 目录，并随 Actions artifact 上传",
         "",
         "## 门禁结果（batch=1，ORT CPU，阈值 " + str(meta["threshold"]) + "）",
         "",
@@ -174,7 +194,7 @@ def build_release_notes(meta: dict, metrics: dict, gate_report: dict, stats: dic
         lines.append(f"| `{name}` | {f.get('sizeBytes', 0):,} | `{f.get('sha256', '')}` |")
     lines += [
         "",
-        "完整指标、混淆矩阵、分类细目与错误样例见 `ml/artifacts/release_candidate/metrics.json` 与 `gate_report.json`；",
+        "完整指标、混淆矩阵、分类细目与错误样例见候选目录的 `metrics.json` 与 `gate_report.json`；",
         "客户端通过 `update/model.json` 获取本版本（只需 `ad_classifier.onnx`、`vocab.json`、`model_meta.json`）。",
         "",
     ]

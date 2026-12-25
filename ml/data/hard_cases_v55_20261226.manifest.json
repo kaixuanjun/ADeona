@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-25T17:04:51.247102+00:00",
+  "script": "ml/data/web_ads_20261226/build_v55.py",
+  "dataset": "ml/data/hard_cases_v55_20261226.jsonl",
+  "datasetSha256": "f0d0c205a2f8d8d9d0e5fb64096566f3d4f15b3ebe5711990d1d6e69e0c63749",
+  "total": 97,
+  "positive": 54,
+  "negative": 43,
+  "byCategory": {
+    "astro_engagement": 12,
+    "ecommerce_seasonal_ad": 16,
+    "food_coupon_ad": 14,
+    "normal_message": 12,
+    "official_weather_warning": 22,
+    "social_feed_ad": 12,
+    "weather_info": 9
+  },
+  "sources": [
+    "real user feedback blueprints (6 rows, not copied verbatim; held in encrypted feedback pipeline)",
+    "https://www.weather.com.cn/alarm/index.shtml (official warning format reference)",
+    "https://www.weather.com.cn/alarm/alarm_list.shtml (official warning list reference)",
+    "https://maimai.cn/article/detail?efid=VOOUrpcznDitR7wh_1WCaw&fid=1679303296 (push-copy techniques: emotional resonance, product-need, conversational, scene-based)"
+  ],
+  "notes": [
+    "All texts are newly written derivatives (web_blueprint_synthetic); no private feedback text is duplicated.",
+    "Training-only; never included in locked/curated/public holdout evaluation sets."
+  ]
+}

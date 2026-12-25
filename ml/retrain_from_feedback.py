@@ -185,11 +185,13 @@ def main() -> int:
     args = ap.parse_args()
     t0 = time.time()
 
-    baseline_dir = Path(args.baseline_dir)
-    out_dir = Path(args.out_dir)
-    work_dir = Path(args.work_dir)
-    data_dir = Path(args.data_dir)
-    feedback_path = Path(args.feedback)
+    # train.py / export_onnx.py are launched with cwd=ML_DIR, so every path handed
+    # to them must be absolute. Resolve all CLI paths against the caller's cwd.
+    baseline_dir = Path(args.baseline_dir).expanduser().resolve()
+    out_dir = Path(args.out_dir).expanduser().resolve()
+    work_dir = Path(args.work_dir).expanduser().resolve()
+    data_dir = Path(args.data_dir).expanduser().resolve()
+    feedback_path = Path(args.feedback).expanduser().resolve()
     for req in (baseline_dir / MODEL_FILE, baseline_dir / VOCAB_FILE, baseline_dir / META_FILE):
         if not req.exists():
             print(f"[retrain] missing baseline file: {req}", file=sys.stderr)
@@ -265,7 +267,7 @@ def main() -> int:
     extra_train_paths: list[Path] = []
     seen_extra: set[Path] = set()
     for p in args.extra_train:
-        pp = Path(p)
+        pp = Path(p).expanduser().resolve()
         if pp.resolve() not in seen_extra:
             seen_extra.add(pp.resolve())
             extra_train_paths.append(pp)
@@ -283,7 +285,7 @@ def main() -> int:
     reported_paths: list[Path] = []
     if args.reported_fp:
         for p in args.reported_fp:
-            pp = Path(p)
+            pp = Path(p).expanduser().resolve()
             if not pp.exists():
                 print(f"[retrain] missing --reported-fp file: {pp}", file=sys.stderr)
                 return EXIT_CONFIG

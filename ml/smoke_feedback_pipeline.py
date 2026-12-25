@@ -211,10 +211,13 @@ def main() -> int:
                                    "--allow-failed-gates"], ML_DIR)
         checks["release_exit0"] = rc == 0
         upd = load_json(update_tmp) if update_tmp.exists() else {}
-        checks["release_manifest"] = upd.get("version") == expected_version and set((upd.get("files") or {}).keys()) == \
+        files = upd.get("files") or {}
+        checks["release_manifest"] = upd.get("version") == expected_version and set(files.keys()) == \
             {"ad_classifier.onnx", "vocab.json", "model_meta.json"} and all(
-                f"https://github.com/kaixuanjun/ADeona/releases/download/{expected_tag}/" in v.get("url", "")
-                for v in (upd.get("files") or {}).values())
+                v.get("url") == f"https://adeona-feedback.pages.dev/update/assets/{expected_tag}/{name}" and
+                f"https://github.com/kaixuanjun/ADeona/releases/download/{expected_tag}/{name}" in (v.get("mirrors") or []) and
+                bool(v.get("sha256")) and bool(v.get("sizeBytes"))
+                for name, v in files.items())
         notes_txt = (cand / "release_notes.md").read_text(encoding="utf-8") if (cand / "release_notes.md").exists() else ""
         thanks_txt = thanks_tmp.read_text(encoding="utf-8") if thanks_tmp.exists() else ""
         checks["release_notes_thanks"] = ("烟测用户甲" in notes_txt and "烟测用户乙" in notes_txt and
