@@ -178,7 +178,7 @@ $env:FEEDBACK_AES_KEY | npx wrangler@4 pages secret put FEEDBACK_AES_KEY --proje
 
 ### 4.4 可选的 Actions 自动部署
 
-`.github/workflows/deploy-feedback-worker.yml` 仅 `workflow_dispatch`。使用前配置仓库 secrets：
+`.github/workflows/deploy-feedback-worker.yml` 在 `main` 分支 push 修改 `server/feedback-worker/**` 时自动运行，也支持 `workflow_dispatch`；tag push 不触发（GitHub 对 tag 不评估 `paths`），修改该 workflow 文件本身也不自动触发，需要手动 dispatch。使用前配置仓库 secrets：
 
 | Secret | 用途 |
 | --- | --- |

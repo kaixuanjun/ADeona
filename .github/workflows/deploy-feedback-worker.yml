@@ -3,9 +3,12 @@ name: Deploy Feedback Worker (Cloudflare Pages)
 on:
   workflow_dispatch:
   push:
+    # 仅 main 分支：tag push 不评估 paths，曾使 release tag 也触发部署并因缺 Cloudflare secrets 失败。
+    branches:
+      - main
+    # 不把本 workflow 文件列入 paths：改工作流本身不自动触发部署；需要时用 workflow_dispatch。
     paths:
       - "server/feedback-worker/**"
-      - ".github/workflows/deploy-feedback-worker.yml"
 
 permissions:
   contents: read
