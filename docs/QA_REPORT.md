@@ -1322,3 +1322,35 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
 - 监听撤销回归：`adb shell cmd notification disallow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService` 后，在一个 60 秒心跳内由 `06:54:43.275 NotifSelfHeal: 权限自愈: 通知使用权=已授予` 自动恢复，首页再次显示“通知使用权已生效，ADeona 正在监听通知。”
 - 证据：`scripts/qa/artifacts/adeona_v154_qa/`（`after_update2.xml`、`home_after_ota.xml`、`home_after_listener_fix.xml`、`log_after_listener_fix.txt` 等）；Gradle `:app:testDebugUnitTest :app:assembleDebug` 通过（`BUILD SUCCESSFUL in 39s`）；aapt 确认 versionCode 13 / 1.5.4；APK 内置 meta SHA-256 前缀 `32f4dee1…`。
 - 限制：系统授权弹窗仍需一次用户确认；拒绝后 15 分钟内不重复弹窗；若系统禁止后台拉起授权界面，则下次打开应用/自愈启动时重试。
+
+## 24. ADeona v1.5.5：通知权限掉线可观测化、通道降级与进程外看门狗（Lead 自测，2026-12-25 +08）
+
+### 24.1 症状与定位
+
+- 用户反馈 v1.5.4 上“通知使用权仍然会掉，常驻通知消失”。在 API 34 AVD 上重装 1.5.4 后复现检查：通知使用权、POST_NOTIFICATIONS、`API_V23` 均已授权且常驻通知 1001 存在；随后 `cmd notification disallow_listener` 撤销监听使用权（此时 Shizuku 未运行），1001 与前台服务仍在，但 60 秒心跳后监听仍为空，应用界面与通知栏没有任何提示——用户只能看到权限“又掉了”。根因是：`NotificationPermissionSelfHeal` 依赖 Shizuku 执行 `cmd notification allow_listener`，Shizuku 进程未运行/未授权时无法自愈，而旧代码也没有用户可见的恢复入口。
+- 逐条重读保护路径还发现两个常态风险：① `GuardService.buildNotification()` 只向 `adeona_guard` 发通知，用户若在系统应用通知页面关闭该渠道，`notify` 不会显示（前台服务仍在，通知栏为空）；② `observeJob` 收集 dashboard 时若抛异常会让循环协程结束，之后不再有心跳重发；服务被系统杀掉/任务移除后没有 AlarmManager/JobScheduler 进程外拉起路径，只靠系统按粘性重启。
+- 设备实测还确认：`POST_NOTIFICATIONS` 与通知渠道是独立开关；`cmd notification disallow_listener` 是撤销通知使用权的可靠入口；模拟器 adb 可 `adb root` 以直接停服务、发看门狗广播和恢复监听，用于验证恢复链路。
+
+### 24.2 实现
+
+- 新增 `app/src/main/java/com/adeona/app/service/GuardWatchdog.kt`、`GuardWatchdogReceiver.kt` 并在 `AndroidManifest.xml` 注册 exported=false 接收器：`GuardWatchdog.schedule(context)` 通过 `AlarmManager.setAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, ...)` 预约一次 `com.adeona.app.action.GUARD_WATCHDOG`（15 分钟后，接收器触发后重新预约下一次）；接收器调用 `GuardService.start(context)` 并转发到 `GuardService` 通知重发/权限检查；`GuardService.onStartCommand`、`onTaskRemoved`、`BootReceiver.onReceive` 均会预约看门狗；用户关闭保护（`GuardService.stop()` 或 `onStartCommand` 检测到保护关闭）时 `GuardWatchdog.cancel`。
+- `GuardService.kt`：`observeJob` 改为循环订阅，Flow 异常记录后延迟重订阅而非终止 Job；新增 `activeChannelId` 与 `CHANNEL_ID_FALLBACK = "adeona_guard_fallback"`，`ensureChannel()` 在每轮心跳/构建通知前检查主渠道是否被禁用（importance != IMPORTANCE_NONE），被禁用则切备用渠道；`buildNotification()` 使用 `activeChannelId`；`onTaskRemoved` 预约看门狗并尝试重新启动服务。
+- `AdGuardListenerService.kt`：`onListenerDisconnected` 增加 `GuardWatchdog.schedule`、协程内尝试 `NotificationPermissionSelfHeal.repairIfNeeded`，然后 `GuardService.sync`；`onListenerConnected` 调用 `GuardService.clearPermissionAlert` 自动撤下权限提醒。
+- 权限提醒：`GuardService` 新增 `adeona_permission_alert`（IMPORTANCE_HIGH，id 1002，`POST_NOTIFICATIONS`/通知总开关/监听使用权缺失时每 10 分钟提醒一次，文案区分“通知使用权已失效/通知总开关被关闭/应用通知被关闭”，点击打开 `MainActivity`）；权限恢复后自动取消 1002；监听使用权缺失场景下 1001 常驻通知仍保持显示，权限恢复后下一轮心跳重发 1001。若 POST_NOTIFICATIONS/通知总开关关闭，应用在此期间无法显示 1001/1002，需由 Shizuku 或用户在系统设置中恢复。
+- 版本：`app/build.gradle.kts` 升至 `versionCode = 14`、`versionName = "1.5.5"`；内置模型保持 v5.4.0（onnx `7988356b…`、vocab `193b6479…`、meta `32f4dee1…`）。
+
+### 24.3 验证
+
+- `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain` 成功（`BUILD SUCCESSFUL in 57s`，44 tasks）；debug 安装到 API 34 AVD。
+- 看门狗：`dumpsys alarm` 出现 `com.adeona.app.action.GUARD_WATCHDOG`（`ELAPSED_REALTIME_WAKEUP` 一次性闹钟，约 +15 分钟）；`am stopservice com.adeona.app/.service.GuardService` 后由 `am broadcast -n com.adeona.app/.service.GuardWatchdogReceiver -a com.adeona.app.action.GUARD_WATCHDOG`（root adb）重建服务，`isForeground=true foregroundId=1001`、1001 通知恢复；接收器收到该广播时已重新预约下一次唤醒（`logcat_v155_tests.txt`）。
+- 渠道降级：在系统应用通知页关闭“常驻防护状态”后 72 秒内 1001 切换到 `adeona_guard_fallback`（importance=2），前台服务仍 `isForeground=true`；重新打开主渠道后回到 `adeona_guard`。
+- 划掉恢复：从通知栏划掉 1001 后下一轮 60 秒心跳重发 1001（`00:39:29` 心跳），`isForeground=true`；服务与通知均未丢失。
+- 权限提醒：Shizuku 未运行状态下执行 `cmd notification disallow_listener com.adeona.app/com.adeona.app.service.AdGuardListenerService`，下一轮心跳日志 `GuardService: 通知权限缺失，已发出恢复提醒: 通知使用权已失效`，dumpsys 出现 1002（channel `adeona_permission_alert`，importance 4）且 1001 仍在；执行 `allow_listener` 后系统重连 `AdGuardListenerService`，1002 自动消失，仅剩 1001。此时 `API_V23: granted=false`，Shizuku 未运行，故 v1.5.5 本轮未重测“Shizuku 已授权时自动恢复监听”（v1.5.4 已实测该路径）。
+- 证据：`scripts/qa/artifacts/adeona_v155_qa/`（`notifications_final.txt`、`alarm_final.txt`、`service_final.txt`、`package_final.txt`、`logcat_v155_tests.txt`、`home_after_tests.xml`）；相关 UI dump 在 `scripts/qa/artifacts/adeona_v155_notif_settings.xml`、`adeona_v155_shade*.xml` 等。
+
+### 24.4 限制
+
+- Shizuku 进程未运行或被系统阻止后台拉起授权界面时，ADeona 不能静默恢复通知使用权；v1.5.5 会持续重发 1001 并每 10 分钟发 1002 提醒，用户点开应用后由首页“一键修复”重新授权。
+- 本轮实测撤销的是监听使用权；`POST_NOTIFICATIONS` 或通知总开关关闭时系统会屏蔽 1001/1002，此路径沿用 v1.4.0 的 Shizuku 自愈逻辑，本轮未重新制造验证。
+- 系统“强行停止”应用会清除 AlarmManager 并屏蔽广播接收器，任何应用内看门狗都无法绕过；用户从桌面重新打开后恢复。部分厂商省电/后台限制也可能推迟 inexact 闹钟。
+- 看门狗链路通过 root adb 发送同一广播验证接收器→重启服务；未等待真实 15 分钟闹钟自然触发，也未覆盖所有 OEM 的后台限制。

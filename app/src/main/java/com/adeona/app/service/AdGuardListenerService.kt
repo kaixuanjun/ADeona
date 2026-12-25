@@ -52,6 +52,7 @@ class AdGuardListenerService : NotificationListenerService() {
             // 监听服务重新连上时顺带确认常驻通知仍在运行；进程刚被系统重建时尤其重要。
             try {
                 GuardService.sync(applicationContext)
+                GuardService.clearPermissionAlert(applicationContext)
             } catch (t: Throwable) {
                 Log.w(TAG, "恢复常驻防护服务失败: ${t.javaClass.simpleName}: ${t.message}")
             }
@@ -81,6 +82,32 @@ class AdGuardListenerService : NotificationListenerService() {
         } catch (t: Throwable) {
             Log.w(TAG, "onListenerDisconnected 处理失败: ${t.message}", t)
         }
+        // 断连是权限被回收的最早信号：立刻安排看门狗并在后台尝试用 Shizuku 自愈，
+        // 不等待 GuardService 的 60 秒心跳（此时 GuardService 也可能已被系统回收）。
+        try {
+            GuardWatchdog.schedule(applicationContext)
+            serviceScope.launch {
+                try {
+                    if (!AppGraph.isInitialized() ||
+                        !AppGraph.repository.settings.value.enabled
+                    ) {
+                        return@launch
+                    }
+                    val heal = withContext(Dispatchers.IO) {
+                        NotificationPermissionSelfHeal.repairIfNeeded(applicationContext)
+                    }
+                    if (heal.repaired) {
+                        Log.i(TAG, "监听断开后权限自愈: ${heal.detail}")
+                    }
+                    GuardService.sync(applicationContext)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "监听断开后立即自愈失败: ${t.javaClass.simpleName}: ${t.message}")
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "监听断开后安排自愈失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+
         // 厂商 ROM 或系统组件重启后，onListenerDisconnected 可能不会自动触发重新绑定。
         // 只要通知使用权仍然开启，就主动请求系统重绑，并做几次退避重试。
         try {

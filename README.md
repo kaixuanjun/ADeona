@@ -6,7 +6,7 @@
 
 ## 功能
 
-- **端侧 AI 判断**：通知标题 + 正文送入本地 ONNX 模型（字符级 TextCNN，FP32 约 2.06 MiB）。ADeona v1.5.4 APK 已内置 **v5.4.0**（v1.5.3 及之前内置 v5.3.3）；当前在线模型为 **v5.4.0**，可在应用内检查并热更新。不依赖云端、不依赖关键词规则。
+- **端侧 AI 判断**：通知标题 + 正文送入本地 ONNX 模型（字符级 TextCNN，FP32 约 2.06 MiB）。ADeona v1.5.5 APK 已内置 **v5.4.0**（v1.5.3 及之前内置 v5.3.3）；当前在线模型为 **v5.4.0**，可在应用内检查并热更新。不依赖云端、不依赖关键词规则。
 - **即拦即撤**：通过 `NotificationListenerService` 读取通知，模型判为广告且概率 ≥ 阈值时调用 `cancelNotification` 撤销；正常消息完全不动。
 - **安全兜底（fail-open）**：模型缺失或推理异常时不拦截、不写历史。
 - **Shizuku 一键配置（非 root）**：自动授予通知使用权、敏感通知 AppOp、电池优化白名单；可选系统级撤销兜底。
@@ -199,6 +199,8 @@ scripts\qa\.venv\Scripts\python.exe scripts\qa\verify_v5.py --candidate ml\artif
 # 模拟器端到端冒烟（安装 APK、授权 listener、post 通知、检查 SQLite/logcat/截图）
 .\scripts\qa\smoke_emulator.ps1
 ```
+
+**最终验收（ADeona v1.5.5 / 内置模型 v5.4.0 @ 0.75；GitHub Release 与 1.5.4→1.5.5 OTA 记录见下方“GitHub 自动发布”）**：v1.5.5 针对“通知使用权仍然会掉、常驻通知消失”增加进程外看门狗与降级保活：① `GuardWatchdog` 用 `AlarmManager.setAndAllowWhileIdle`（`ELAPSED_REALTIME_WAKEUP`，约 15 分钟后一次性唤醒，触发后由接收器重新预约）注册 `com.adeona.app.action.GUARD_WATCHDOG`，`GuardWatchdogReceiver` 收到后重新调度并直接 `startForegroundService(GuardService)`，同时触发常驻通知/监听检查；`GuardService` 启动/`onTaskRemoved`/`BootReceiver` 均会预约看门狗，用户关闭保护或 `GuardService.stop()` 时取消。② 60 秒心跳发现主通知渠道 `adeona_guard` 被用户关闭时切换到 `adeona_guard_fallback` 重发 1001（主渠道恢复后切回）；常驻通知被划掉后下一轮心跳重发。`AdGuardListenerService.onListenerDisconnected` 也预约看门狗并尝试权限自愈/重绑。③ 监听使用权或通知权限缺失且当前无法直接恢复（例如 Shizuku 未运行）时，每 10 分钟发一条高优先级恢复提醒通知（`adeona_permission_alert`，id 1002，点击打开应用修复），权限恢复后自动撤下；监听使用权缺失场景下 1001 常驻通知仍保持显示；若 POST_NOTIFICATIONS/通知总开关关闭导致 1001/1002 被系统屏蔽，授权恢复后自动重发 1001。API 34 AVD 调试包实测：主渠道关闭后 72 秒内 1001 切到备用渠道（importance 2）；划掉 1001 后 60 秒内重发且 `isForeground=true`；`am stopservice` 后通过看门狗广播在后台重建服务并恢复 1001；撤销监听使用权后下一轮心跳发出 1002 提醒、恢复监听后 1002 自动消失；查询到看门狗闹钟已注册，logcat 无 FATAL。证据 `scripts/qa/artifacts/adeona_v155_qa/`。限制：Shizuku 未运行或被系统限制后台拉起授权界面时，ADeona 只能保持常驻通知并发出恢复提醒，仍需用户点开应用/系统授权；系统“强行停止”会清除 AlarmManager 并阻止接收器，直到用户再次打开；部分厂商省电策略可能推迟闹钟。详见 [docs/QA_REPORT.md](docs/QA_REPORT.md) §24。
 
 **最终验收（ADeona v1.5.4 / 内置模型 v5.4.0 @ 0.75；GitHub Release 资产 `ADeona-v1.5.4.apk` 63,864,513 B、SHA-256 `315f40ee2496f83c8240a7b282faa4c8dabcdb70ecfd7aaff86270e0b9263156`；`release-client.yml` run `51528681917`）**：v1.5.4 修复客户端升级后通知使用权丢失（系统换包会回收 `moe.shizuku.manager.permission.API_V23`，导致 Shizuku 自愈被卡住）：`ShizukuManager.requestPermissionIfNeeded()` 在授权缺失且 binder 可用时自动拉起 Shizuku 授权弹窗（同进程 15 分钟节流），用户点「Allow all the time」后下一轮心跳恢复通知监听与电池白名单；内置模型升级到 v5.4.0。实测（API 34 AVD，1.5.3 release → 系统 PackageInstaller 真实 OTA → 1.5.4）：安装后未打开应用即自动弹出 “Allow ADeona to access Shizuku?”；logcat `06:52:43.010 ShizukuManager: Shizuku 授权缺失，已自动发起授权请求 (force=false)` → `ActivityTaskManager START ... RequestPermissionActivity ... result code=0`；允许后 `06:53:43.200 NotifSelfHeal: 权限自愈: 电池白名单=已加入`，首页显示 Shizuku 已获得授权、通知使用权已生效；随后撤销监听（`cmd notification disallow_listener`）在 60 秒内由 `06:54:43.275 NotifSelfHeal: 权限自愈: 通知使用权=已授予` 自动恢复。Gradle `:app:testDebugUnitTest :app:assembleDebug` 通过（`BUILD SUCCESSFUL in 39s`）；本地 debug 首装同样自动弹出 Shizuku 授权并恢复权限。证据 `scripts/qa/artifacts/adeona_v154_qa/`。限制：系统授权弹窗仍需用户点一次允许；拒绝后 15 分钟内不重复弹窗；若系统禁止后台拉起授权界面，则下次启动/打开应用时自动重试。
 

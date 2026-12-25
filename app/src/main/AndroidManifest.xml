@@ -75,6 +75,11 @@
             android:name=".service.GuardActionReceiver"
             android:exported="false" />
 
+        <!-- 独立看门狗：常驻服务被系统处理后由系统闹钟唤醒重新拉起。 -->
+        <receiver
+            android:name=".service.GuardWatchdogReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".service.BootReceiver"
             android:enabled="true"
