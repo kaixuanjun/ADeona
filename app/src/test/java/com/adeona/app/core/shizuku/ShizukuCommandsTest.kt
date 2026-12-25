@@ -58,6 +58,14 @@ class ShizukuCommandsTest {
             "appops set com.example.other POST_NOTIFICATION allow",
             ShizukuCommands.postNotificationAppOp("com.example.other")
         )
+        assertEquals(
+            "pm grant com.adeona.app android.permission.WRITE_SECURE_SETTINGS",
+            ShizukuCommands.grantWriteSecureSettings()
+        )
+        assertEquals(
+            "pm grant com.example.other android.permission.WRITE_SECURE_SETTINGS",
+            ShizukuCommands.grantWriteSecureSettings("com.example.other")
+        )
     }
 
     @Test

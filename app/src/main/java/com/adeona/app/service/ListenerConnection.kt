@@ -60,18 +60,28 @@ object ListenerConnection {
     }
 
     /**
+     * 本进程是否已实际收到系统的监听服务连接回调。
+     *
+     * [isEnabled] 只反映 `enabled_notification_listeners` 设置是否存在；系统/NMS 仍可能
+     * 拒绝该监听器（例如用户显式关闭通知使用权后应用又把设置写了回去）。真正能收到
+     * 通知必须以本回调状态为准。
+     */
+    fun isConnected(): Boolean {
+        return try {
+            AppGraph.isInitialized() && AppGraph.repository.dashboard.value.listenerConnected
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
      * 当通知使用权已开启、但本进程还没有收到监听服务连接回调时，请求系统重新绑定。
      * 权限未开启或已经连接时不执行任何操作。
      */
     fun reconnectIfNeeded(context: Context, force: Boolean = false): Boolean {
         val app = context.applicationContext ?: context
         if (!isEnabled(app)) return false
-        val connected = try {
-            AppGraph.isInitialized() && AppGraph.repository.dashboard.value.listenerConnected
-        } catch (_: Throwable) {
-            false
-        }
-        if (connected) return false
+        if (isConnected()) return false
         return requestRebind(app, force)
     }
 }

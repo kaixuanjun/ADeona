@@ -5,6 +5,9 @@
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <!-- Android 13+ runtime permission for the app's own user-visible notices. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 常驻直修：通知使用权被系统回收时直接写回 enabled_notification_listeners。
+         该权限由 Shizuku 一键修复自动 pm grant 一次，或用户通过 adb 手动授予。 -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <!-- 常驻状态通知使用前台服务；Android 14+ 需要 specialUse 类型声明。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />

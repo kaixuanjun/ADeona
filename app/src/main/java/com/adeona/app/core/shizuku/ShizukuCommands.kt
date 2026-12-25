@@ -14,6 +14,8 @@ object ShizukuCommands {
     const val APP_OP_RECEIVE_SENSITIVE_NOTIFICATIONS: String = "RECEIVE_SENSITIVE_NOTIFICATIONS"
     const val APP_OP_POST_NOTIFICATION: String = "POST_NOTIFICATION"
     const val PERMISSION_POST_NOTIFICATIONS: String = "android.permission.POST_NOTIFICATIONS"
+    const val PERMISSION_WRITE_SECURE_SETTINGS: String =
+        "android.permission.WRITE_SECURE_SETTINGS"
     const val BATTERY_WHITELIST_ACTION: String = "+"
 
     /** `cmd notification allow_listener <pkg>/<listener service>` */
@@ -23,6 +25,14 @@ object ShizukuCommands {
     /** `pm grant <pkg> android.permission.POST_NOTIFICATIONS` (Android 13+). */
     fun grantPostNotificationPermission(packageName: String = PACKAGE): String =
         "pm grant $packageName $PERMISSION_POST_NOTIFICATIONS"
+
+    /**
+     * `pm grant <pkg> android.permission.WRITE_SECURE_SETTINGS`
+     *
+     * 一次性授予常驻直修能力：之后即使 Shizuku 服务停止，应用也能直接写回通知监听设置。
+     */
+    fun grantWriteSecureSettings(packageName: String = PACKAGE): String =
+        "pm grant $packageName $PERMISSION_WRITE_SECURE_SETTINGS"
 
     /** Reset the app-level "all notifications" app-op to allow (Android 13+). */
     fun postNotificationAppOp(packageName: String = PACKAGE): String =

@@ -163,6 +163,11 @@ class ShizukuManager(context: Context) {
             refreshBlocking()
             return ShizukuActionResult(false, grantResult.output)
         }
+        // 顺带授予常驻直修权限：以后即使 Shizuku 服务停止，也能直接写回监听设置。
+        // 这是增强项，失败不影响本次 allow_listener 的成功结果。
+        val directGrantResult = runOnShizukuThread {
+            execShellCommandLocked(ShizukuCommands.grantWriteSecureSettings(packageName))
+        }
         // Android 15+ only; on API 34 the op is unknown and the step is skipped entirely.
         val appOpResult = if (ShizukuCommands.isAppOpSupported(Build.VERSION.SDK_INT)) {
             runOnShizukuThread {
@@ -174,10 +179,22 @@ class ShizukuManager(context: Context) {
         val output = buildString {
             append(grantResult.output)
             if (appOpResult != null) append("; appops: ").append(appOpResult.output)
+            append("; directGrant=").append(
+                if (directGrantResult.success) "ok" else directGrantResult.output
+            )
             append("; rebind=").append(rebindOk)
         }
         refreshBlocking()
         return ShizukuActionResult(success = true, output = output)
+    }
+
+    /**
+     * 一次性授予 `WRITE_SECURE_SETTINGS`，为通知使用权提供不依赖 Shizuku 在线的直修通道。
+     */
+    fun grantWriteSecureSettings(): ShizukuActionResult {
+        return runOnShizukuThread {
+            execShellCommandLocked(ShizukuCommands.grantWriteSecureSettings(packageName))
+        }
     }
 
     /**

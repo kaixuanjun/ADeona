@@ -204,6 +204,9 @@ class GuardService : Service() {
                             // 部分系统/ROM 会在运行一段时间后撤销通知权限、通知使用权或“所有通知”
                             // 总开关。Shizuku 可用时按需恢复这些权限；只在 IO 线程执行 shell 命令。
                             val heal = withContext(Dispatchers.IO) {
+                                // 即使当前权限全部正常，也趁 Shizuku 在线预先授予直修权限，
+                                // 这样之后 Shizuku 停止时通知使用权被回收仍可自动恢复。
+                                NotificationPermissionSelfHeal.armDirectWriterIfPossible(applicationContext)
                                 NotificationPermissionSelfHeal.repairIfNeeded(applicationContext)
                             }
                             if (heal.repaired) {
@@ -343,7 +346,9 @@ class GuardService : Service() {
      */
     private fun maintainPermissionAlert() {
         val app = applicationContext
-        val listenerMissing = !ListenerConnection.isEnabled(app)
+        // 仅看安全设置还不够：系统/NMS 可能仍禁用监听器（设置里却有组件名），此时
+        // listenerConnected=false。只有实际连上并持续收到通知回调才算权限正常。
+        val listenerMissing = !ListenerConnection.isEnabled(app) || !ListenerConnection.isConnected()
         val notificationsMissing = !NotificationPermissionSelfHeal.postNotificationsGranted(app) ||
             !NotificationPermissionSelfHeal.appNotificationsEnabled(app)
         if (!listenerMissing && !notificationsMissing) {

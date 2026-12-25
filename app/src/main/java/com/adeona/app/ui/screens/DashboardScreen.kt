@@ -377,10 +377,12 @@ private fun ConditionsCard(
         }
         val listenerActionLabel = when {
             dashboard.listenerConnected -> "通知设置"
-            dashboard.listenerEnabled -> "重新连接"
+            dashboard.listenerEnabled -> "去系统设置"
             else -> "去授权"
         }
-        val listenerAction: () -> Unit = if (dashboard.listenerEnabled && !dashboard.listenerConnected) onRefresh else onOpenNotificationSettings
+        // 未连接时后台仍会定时尝试重绑；按钮直接打开系统通知使用权页，便于用户
+        // 在系统/NMS 记住禁用时关闭再开启一次。仅刷新按钮无法解除这种禁用。
+        val listenerAction: () -> Unit = onOpenNotificationSettings
         ConditionRow(
             icon = Icons.Rounded.NotificationsActive,
             title = "通知使用权",
