@@ -1,14 +1,14 @@
 {
-  "versionCode": 13,
-  "versionName": "1.5.4",
-  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.4/ADeona-v1.5.4.apk",
+  "versionCode": 14,
+  "versionName": "1.5.5",
+  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.5/ADeona-v1.5.5.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.4/ADeona-v1.5.4.apk",
-    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.4/ADeona-v1.5.4.apk",
-    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.4/ADeona-v1.5.4.apk"
+    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.5/ADeona-v1.5.5.apk",
+    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.5/ADeona-v1.5.5.apk",
+    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.5/ADeona-v1.5.5.apk"
   ],
-  "sha256": "315f40ee2496f83c8240a7b282faa4c8dabcdb70ecfd7aaff86270e0b9263156",
-  "sizeBytes": 63864513,
-  "notes": "修复客户端升级后 Shizuku 通知使用权被系统回收：常驻服务检测到授权缺失时自动重新申请 Shizuku 授权，并恢复通知监听与电池白名单；内置模型更新至 v5.4.0。",
-  "publishedAt": "2026-12-24T06:45:23Z"
+  "sha256": "bc74449dea10d20b47337893c69944a98b875ad520ec67afaadd46fc7dbf8e7c",
+  "sizeBytes": 63864541,
+  "notes": "ADeona v1.5.5：加固常驻保活——新增 AlarmManager 看门狗，服务/任务被回收后自动拉起并重发通知；监听心跳支持主通知渠道被关闭时切换备用渠道；监听使用权或通知权限缺失且暂时无法自愈时每 10 分钟发高优先级恢复提醒。修复划掉/关闭渠道后常驻通知消失、通知使用权掉线无提示的问题。",
+  "publishedAt": "2026-12-25T01:04:26Z"
 }
