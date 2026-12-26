@@ -1389,3 +1389,34 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
 - NMS 显式禁用（`disallow_listener` 或用户在系统设置关闭监听）不会被写入安全设置解除：实测写回后 `All=0`、`Allowed` 为空。该状态在 Shizuku 在线时由 `allow_listener` 自动修复；离线时保持 1002（每 10 分钟重发）并由用户到系统设置重新开关或等待 Shizuku 恢复。`MANAGE_NOTIFICATIONS` 在 API 34 上不是可授予权限，不能作为替代路径。
 - 监听丢失/设置被清空的发现依赖 GuardService 的 60 秒心跳（`onListenerDisconnected` 的立即自愈协程可能随系统销毁服务被取消），最大延迟约 60 秒 + 直修重连等待 `2.5s`；若通知权限被关闭，1001/1002 自身也会被系统隐藏，这部分沿用 v1.4.0/v1.5.5 的 Shizuku 恢复路径，本轮未重新制造验证。
 - 验证环境为 API 34 AVD 上以 `libshizuku.so` 启动的 shell UID 2000 Shizuku（并手动点允许弹窗）；未覆盖物理设备/OEM 后台限制、Android 15 敏感通知 app-op。模拟器 OTA 下载耗时约一小时（网络慢），但最终 APK 由应用自身检查、下载、SHA-256 校验并写入 pending，系统 PackageInstaller 完成升级，下载与校验链路均通过。
+
+## 26. ADeona v1.5.7：清理内存存活加固——默认保留最近任务、OEM 后台保活入口与电池优化直弹（Lead 自测，2026-12-26 +08）
+
+### 26.1 症状与定位
+
+- 用户反馈「我点击一次手机的清理内存，软件就被杀掉了」。检查 v1.5.6 实现：Manifest `android:excludeFromRecents="true"`，`MainActivity` 在 `onTopResumedActivityChanged(false)`/`onPause`/`onUserLeaveHint`/`onStop` 调 `finishAndRemoveTask()`，导致 ADeona 卡片默认从最近任务消失，用户无法在厂商多任务界面将其锁定加入清理白名单；首页没有厂商自启动/后台管理入口，设置页电池优化只打开系统电池优化列表；APK 也未申请 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，无法直接弹系统确认框。
+- API 34 AVD 复现（1.5.6）：`KEYCODE_APP_SWITCH` 的 recents 无 ADeona 卡片（`scripts/qa/artifacts/model_web_20261226/ui_recents.xml`）；`kill -9` 后进程被系统 1.2s 内以 `Scheduling restart of crashed service ... GuardService ...` 拉起；`am force-stop` 后 NMS 重绑 `AdGuardListenerService` 也会拉起进程（背景启动 FGS：uidState BFGS/system allowlisted），`GuardWatchdog` 闹钟仍在。说明 AOSP 下应用侧已有粘性重启/监听重绑/看门狗，但国产 ROM 的「一键清理」会按最近任务/后台策略清进程，用户遇到的是厂商清理器路径；应用侧能做的是默认保留任务卡片供锁定，并提供对应后台设置入口。
+- 另确认 `OemBackgroundSettings` 所需厂商页面/指引和电池白名单直弹入口此前不存在；首页/设置页无后台保活指引。
+
+### 26.2 实现
+
+- `AndroidManifest.xml`：MainActivity `android:excludeFromRecents="false"`；新增 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 所需）。
+- `MainActivity.kt`：`syncTaskRecentsPolicy(remove = shouldRemoveFromRecents())` 读 `AppGraph.repository.settings.value.removeFromRecentsOnLeave`；Android 13+ 调 `setRecentsScreenshotEnabled(false)`，对 `ActivityManager.appTasks` 每个任务 `setExcludeFromRecents(remove)`；`removeTaskFromRecentsIfAllowed()` 在 `shouldRemoveFromRecents()` 为 false 时直接返回，只有用户开启旧行为且不在分屏/`ExternalFlowGuard` 授权流程时才 `finishAndRemoveTask()`。
+- `Models.kt`/`AppRepository.kt`/`AppViewModel.kt`：`AppSettings` 新增 `removeFromRecentsOnLeave: Boolean = false`，SharedPreferences key `remove_from_recents_on_leave`，load/sanitize/update 同步；`setRemoveFromRecentsOnLeave(remove)` 更新设置。ViewModel 新增 `openOemBackgroundSettings()`（调用 `OemBackgroundSettings.open`，失败提示手动路径）与 `requestIgnoreBatteryOptimization()`（已白名单时刷新并提示「已在电池优化白名单中」；否则 `Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${packageName}")).addFlags(NEW_TASK)`，启动失败回退 `openBatteryOptimizationSettings()`；不依赖 Shizuku）。
+- 新增 `app/src/main/java/com/adeona/app/core/system/OemBackgroundSettings.kt`：内置小米/红米、华为、荣耀、OPPO/一加/realme、vivo/iQOO、魅族、三星、传音的厂商组件/action 列表与后台保活步骤文案；`guide()`/`vendorLabel()` 按 `Build.MANUFACTURER`+`Build.BRAND` 匹配，未匹配显示通用指引；`open(context)` 依次尝试厂商显式组件、厂商 action、系统电池优化列表、应用详情并加 NEW_TASK，先 `resolveActivity` 再 `startActivity`，失败再盲试一次，返回是否成功。
+- `DashboardScreen.kt`/`AppRoot.kt`/`SettingsScreen.kt`：首页 `ConditionsCard` 末尾新增全宽按钮「清理内存后被杀？打开后台保活设置」→ `openOemBackgroundSettings`；设置页 `GuardCard` 重写为标题「常驻状态与后台」/副标题「状态栏可见 · 保留最近任务卡片（可锁定防清理）」、Switch「离开后自动移出最近任务（旧行为）」、厂商指引文本、三个按钮「打开后台保活设置」「忽略电池优化」「打开通知设置」。`app/build.gradle.kts` 升 `versionCode = 16` / `versionName = "1.5.7"`，模型仍内置 v5.4.0。
+
+### 26.3 验证
+
+- 构建/单测：`.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain` 成功（44 tasks；debug APK 70,372,778 B）；新增 `app/src/test/java/com/adeona/app/core/system/OemBackgroundSettingsTest.kt` 4 个测试（Xiaomi/Redmi 大小写、Honor/Huawei、OPPO/OnePlus/realme/vivo/iQOO、未知厂商回退）全部通过。提交 `21f4d54 fix(keepalive): keep recents card and add OEM background guidance`（11 files, +416/-33）。
+- API 34 AVD（1.5.6/1.5.7 debug，versionCode 16）：首页滚动可见按钮（`scripts/qa/artifacts/model_web_20261226/ui_new_home_scrolled.xml`），点击后系统日志为 `com.android.settings/.Settings$HighPowerApplicationsActivity`；设置页 Guard 卡片与三个按钮、Switch、厂商指引可见（`ui_settings_guard.xml`、`ui_guard_toggle.xml`、`ui_guard_toggled_on.xml`）；点「忽略电池优化」出现系统 `RequestIgnoreBatteryOptimizations` 弹窗（`ui_battery_dialog.xml`），点 ALLOW 后 `dumpsys deviceidle whitelist` 含 `user,com.adeona.app,10164`，首页电池优化行显示「已白名单」。默认（旧行为关闭）按 HOME 后 `dumpsys activity recents` 保留 ADeona 任务；打开旧行为开关后单任务实例按 HOME，recents 不再含 ADeona。连续 `am start` 产生多个 MainActivity 实例的非常规路径下，旧行为可能未清掉全部任务实例（仅测试观察，不影响默认保留策略）。
+- 发布：`release-client.yml` run `51884534435`（run_number 15，head `21f4d54`）成功，GitHub Release `client-v1.5.7`（Release id 497964861）资产 `ADeona-v1.5.7.apk` 63,864,893 B、SHA-256 `f580f9559d4e2fc26a6f15933bbded48c19e1e971b3c09f8303bfae18ccde53a`；`aapt2 dump badging` 为 versionCode 16 / 1.5.7，`apksigner verify --print-certs` 证书 SHA-256 `24a492b3…9fa7f` 与固定 release 证书一致。工作流提交 `update/client.json` 为 `3fafaaa chore(release): publish client manifest for v1.5.7 [skip ci]`；Pages `/update/client.json` 返回 versionCode 16 / 1.5.7、同一 sha/size、apkUrl `https://adeona-feedback.pages.dev/update/assets/client-v1.5.7/ADeona-v1.5.7.apk` 与三镜像。
+- 发布版 OTA（1.5.6 release → 1.5.7，API 34 AVD，adb root）：全新安装 `ADeona-v1.5.6.apk`（versionCode 15）、预授 POST_NOTIFICATIONS/监听/电池白名单；应用自动检查到客户端 1.5.7 并下载完成，设置页显示「当前 1.5.6 · 最新 1.5.7 · 60.9 MB」「待安装」，离线模型已是 5.4.1；点「安装更新」→ 系统 “Install unknown apps” 页 `Allow from this source` 开（`ota157_install_step1.xml`/`ota157_install_unknown.xml`）→ 返回再点 → PackageInstaller 弹窗 “Do you want to update this app?”（`ota157_installer_dialog.xml`）→ UPDATE → “App installed.”（`ota157_installed.xml`）→ OPEN。升级后 `versionCode=16` / `versionName=1.5.7`、`lastUpdateTime=2026-12-26 02:45:59`；`GuardService isForeground=true foregroundId=1001`、通知 1001（`0|com.adeona.app|1001|null|10165`）、监听已连接；`dumpsys activity recents` 显示 `Recent #0: Task{… A=10165:com.adeona.app}` 保留卡片（`release_157_after_ota_package.txt`/`release_157_after_ota_service.txt`/`ui_release157.xml`）；首页滚动可见「清理内存后被杀？打开后台保活设置」（`ui_release157_home_scrolled.xml`）。
+- 归档 APK 与证据：`scripts/qa/artifacts/model_web_20261226/ADeona-v1.5.7.apk`（`curl` 直连 Pages 下载，大小/哈希与 Release 一致）、上述 OTA/UI XML 与 `debug_157_package.txt` / `debug_157_services.txt`；发布工作流元数据来自 GitHub API/release 与 Pages `update/client.json`。
+
+### 26.4 限制
+
+- 这是应用侧存活加固，不能绕过厂商 ROM 的「一键清理」或强行停止：不同厂商对后台进程、自启动、关联启动、电池白名单、最近任务锁定分开管理；ADeona 现在默认保留任务卡片供用户锁定，并提供按厂商的页面/步骤入口，但页面组件名可能随 ROM 版本变化，失败时回退电池优化列表/应用详情。物理机上的小米/华为等具体一键清理效果未实测（本轮仅有 API 34 AOSP 模拟器）。
+- 模拟器 AOSP 的 `kill -9`/`am force-stop` 仍会被系统以 start-requested/NMS 重绑拉起，不足以代表国产 ROM 清理器；v1.5.7 未改动 GuardService/看门狗逻辑。
+- 保留最近任务会使用户在最近任务里看到 ADeona（这是让系统清理器能识别锁定状态的代价）；希望隐藏卡片可手动打开「离开后自动移出最近任务（旧行为）」，但此时一键清理杀进程/卡片消失风险回到旧行为。
+- 发布版 OTA 走真实应用内检查、下载、SHA-256 校验与 PackageInstaller 更新；未在物理 OEM 设备上验证厂商页面跳转和「忽略电池优化」弹窗（AOSP 已实测）。
