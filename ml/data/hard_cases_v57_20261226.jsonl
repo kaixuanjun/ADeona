@@ -1,0 +1,12 @@
+{"text": "玄源 Claude有时候理解偏了，改提示词就好", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 我用API写了个小工具，花了几十块", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 插件加载顺序不对，我调一下配置", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 日志里报的是超时，不是代码问题", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 昨天调接口调到半夜，终于通了", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 本地环境缺个依赖，装完再跑", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 调用额度用完了，明天再测吧", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 这个月订阅和调用费加起来六百多", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 这个模型回答还行，就是偶尔跑偏", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 这几个插件改完，接口响应快多了", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 这段代码逻辑有点绕，我重构一下", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 部署脚本我改好了，晚点发你", "label": 0, "source": "feedback_derived_20261226_late", "category": "qq_chat_normal", "group": "v57_qq_dev_chat_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}

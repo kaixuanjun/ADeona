@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-26T09:25:22.667832+00:00",
+  "script": "ml/data/web_ads_20261226/build_v57.py",
+  "dataset": "ml/data/hard_cases_v57_20261226.jsonl",
+  "datasetSha256": "08c97f701ce980830df55907d5bf75c887a614a506d0dc1411775ae436158933",
+  "total": 12,
+  "positive": 0,
+  "negative": 12,
+  "byCategory": {
+    "qq_chat_normal": 12
+  },
+  "sources": [
+    "late 2026-12-26 user feedback envelope (3 valid lines; 1 duplicate of the earlier batch, 2 new false positives: QQ chat about API/plugins/Claude cost)"
+  ],
+  "notes": [
+    "All texts are newly written derivatives; exact user feedback rows remain only in the local feedback pipeline.",
+    "Training-only; never included in locked/curated/public holdout evaluation sets."
+  ]
+}

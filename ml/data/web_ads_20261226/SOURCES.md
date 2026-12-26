@@ -73,3 +73,16 @@ datasets and both feedback batches.
 - Dataset: `ml/data/hard_cases_v56_20261226.jsonl` (34 rows: 0 pos / 34 neg)
 - Manifest: `ml/data/hard_cases_v56_20261226.manifest.json`
 - Evaluation script: `ml/data/web_ads_20261226/eval_v56_onnx.py`
+
+## v5.7 supplement (late 2026-12-26 feedback envelope)
+
+A late envelope (`20261226-085611-eae9b5.json`, uploaded 08:56 UTC) brought 3
+valid lines: one was already in the earlier batch and 2 were new QQ false
+positives about API/plugin/Claude usage costs and model misunderstanding.
+`build_v57.py` writes 12 newly written QQ developer-chat variants (label 0:
+API cost, plugins, Claude prompt issues, local environment, deployment/log
+debugging); the exact rows remain only in the local feedback pipeline.
+
+- Builder: `ml/data/web_ads_20261226/build_v57.py`
+- Dataset: `ml/data/hard_cases_v57_20261226.jsonl` (12 rows: 0 pos / 12 neg)
+- Manifest: `ml/data/hard_cases_v57_20261226.manifest.json`
