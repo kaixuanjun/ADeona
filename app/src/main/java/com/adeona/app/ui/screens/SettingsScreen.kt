@@ -623,7 +623,7 @@ private fun GuardCard(
             icon = Icons.Rounded.NotificationsActive,
             title = "常驻状态与后台",
             subtitle = if (removeFromRecentsOnLeave) {
-                "状态栏可见 · 离开后自动移出最近任务"
+                "状态栏可见 · 多任务卡片已隐藏"
             } else {
                 "状态栏可见 · 保留最近任务卡片（可锁定防清理）"
             },
@@ -654,14 +654,14 @@ private fun GuardCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "离开后自动移出最近任务（旧行为）",
+                    text = "隐藏多任务卡片（先上锁，再开启）",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
                     text = if (removeFromRecentsOnLeave) {
-                        "关闭后保留最近任务卡片：清理前可在多任务里锁定 ADeona，减少被一键清理杀掉。"
+                        "已开启：离开应用后卡片会从最近任务隐藏，防护继续运行。下次要重新锁定时，先关闭本开关，锁好后再开启。"
                     } else {
-                        "已保留最近任务卡片。请在多任务界面长按/点锁 ADeona；关闭系统清理器的后台限制后更稳。"
+                        "先在多任务界面把 ADeona 锁定，再回来打开本开关；离开应用即隐藏卡片，防护继续运行。"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
