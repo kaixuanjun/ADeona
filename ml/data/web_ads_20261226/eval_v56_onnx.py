@@ -1,0 +1,120 @@
+# -*- coding: utf-8 -*-
+"""Score a v5.x ONNX candidate on gates, hard cases and both feedback batches.
+
+Usage:
+  python -X utf8 ml/data/web_ads_20261226/eval_v56_onnx.py <candidate_dir> [threshold]
+
+Writes a standalone v56_eval_report.json into the candidate directory. Does not
+overwrite retrain metrics.json / model_meta.json; gitignored local feedback files
+are scored only when present.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from common import load_json, read_jsonl
+from evaluate_v5 import Scorer, summarize, compact_metrics, sha256_file, is_english
+
+ML = Path(__file__).resolve().parents[2]
+
+
+def find_feedback_rows() -> list[dict]:
+    base = ML / "artifacts"
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for path in [
+        base / "user_feedback_20261226" / "decoded" / "feedback_round.jsonl",
+        base / "user_feedback_20261226_b" / "decoded" / "feedback_round.jsonl",
+    ]:
+        if not path.exists():
+            continue
+        for row in read_jsonl(path):
+            if row["text"] not in seen:
+                seen.add(row["text"])
+                rows.append(row)
+    return rows
+
+
+def main() -> None:
+    cand = Path(sys.argv[1]).resolve()
+    threshold = float(sys.argv[2]) if len(sys.argv) > 2 else 0.75
+    onnx = cand / "ad_classifier.onnx"
+    vocab = load_json(cand / "vocab.json")
+    scorer = Scorer(onnx, vocab)
+    curated = load_json(ML / "test_cases.json")
+    holdout = read_jsonl(ML / "public_corpora" / "processed" / "public_holdout.jsonl")
+    sets = {
+        "curated275": curated,
+        "old269": curated[:269],
+        "locked600": load_json(ML / "locked_eval" / "locked_cases.json"),
+        "publicHoldoutEnglish": [r for r in holdout if is_english(r["text"])],
+        "generatedTest": read_jsonl(ML / "data_v5_nodebias" / "test.jsonl"),
+        "val": read_jsonl(ML / "data_v5_nodebias" / "val.jsonl"),
+        "v54": read_jsonl(ML / "data" / "hard_cases_v54_20261224.jsonl"),
+        "v55": read_jsonl(ML / "data" / "hard_cases_v55_20261226.jsonl"),
+        "v56": read_jsonl(ML / "data" / "hard_cases_v56_20261226.jsonl"),
+    }
+    prev_path = ML / "artifacts" / "user_feedback_20261226" / "decoded" / "feedback_round.jsonl"
+    new_path = ML / "artifacts" / "user_feedback_20261226_b" / "decoded" / "feedback_round.jsonl"
+    if prev_path.exists():
+        sets["feedback_prev"] = read_jsonl(prev_path)
+    if new_path.exists():
+        sets["feedback_new"] = read_jsonl(new_path)
+    combined = find_feedback_rows()
+    if combined:
+        sets["feedback_combined"] = combined
+    metrics = {}
+    details = {}
+    for name, rows in sets.items():
+        probs = scorer.score_rows(rows)
+        m = summarize(rows, probs, threshold)
+        cm = compact_metrics(m)
+        metrics[name] = {
+            **cm,
+            "accuracy": round(m["accuracy"], 6),
+            "precision": round(m["precision"], 6),
+            "recall": round(m["recall"], 6),
+            "f1": round(m["f1"], 6),
+            "threshold": threshold,
+        }
+        print(
+            f"{name:22s} n={len(rows):4d} R={m['recall']:.4f} FPR={m['fpr']:.4f} "
+            f"AUC={m['auc']:.6f} TP{m['tp']} FP{m['fp']} TN{m['tn']} FN{m['fn']}"
+        )
+        if name in {"v55", "v56", "feedback_prev", "feedback_new", "feedback_combined"}:
+            details[name] = []
+            for row, prob in zip(rows, probs):
+                hit = int(prob >= threshold) == int(row["label"])
+                details[name].append(
+                    {
+                        "label": int(row["label"]),
+                        "p_ad": round(float(prob), 6),
+                        "pred": int(prob >= threshold),
+                        "hit": hit,
+                        "category": row.get("category"),
+                        "app": row.get("app"),
+                        "text": row["text"],
+                    }
+                )
+                if not hit:
+                    print(f"  MISS p={prob:.4f} label={row['label']} text={row['text']}")
+    sha = sha256_file(onnx)
+    report = {
+        "candidate": str(cand),
+        "onnxSha256": sha,
+        "sizeBytes": onnx.stat().st_size,
+        "threshold": threshold,
+        "sets": metrics,
+        "details": details,
+    }
+    out = cand / "v56_eval_report.json"
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"saved {out}; sha={sha}")
+
+
+if __name__ == "__main__":
+    main()

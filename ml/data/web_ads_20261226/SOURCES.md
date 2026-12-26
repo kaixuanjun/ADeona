@@ -51,3 +51,25 @@ training via `--feedback`.
   `ml/artifacts/` once evaluated.
 
 All rows have `split=train` and are never part of locked evaluation sets.
+
+## v5.6 supplement (2026-12-26, second feedback batch)
+
+Source: the local, encrypted feedback batch uploaded 2026-12-26 (5 envelopes,
+7 valid lines, 6 kept after duplicate merge; 3 false positives + 3 correct
+ads). The 3 new false positives were:
+
+- game system notice: 特勤处制造完成 物品已全部制造完成
+- QQ chat: 玄源 可以啊，这还原度，这就做出来了
+- QQ chat: 玄源 哈哈，先把思路理好，这些问题慢慢修复，慢工出细活
+
+The exact rows stay only in the gitignored encrypted feedback pipeline and
+are supplied to training via `--feedback`. `build_v56.py` writes 34 new
+training-only derivatives (12 game-progress / task-completion notices and
+22 sender-prefixed QQ-style casual chat messages); no positive rows are
+fabricated, and the builder rejects normalized collisions with existing
+datasets and both feedback batches.
+
+- Builder: `ml/data/web_ads_20261226/build_v56.py`
+- Dataset: `ml/data/hard_cases_v56_20261226.jsonl` (34 rows: 0 pos / 34 neg)
+- Manifest: `ml/data/hard_cases_v56_20261226.manifest.json`
+- Evaluation script: `ml/data/web_ads_20261226/eval_v56_onnx.py`

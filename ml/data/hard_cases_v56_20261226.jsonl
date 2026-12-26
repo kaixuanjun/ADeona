@@ -1,0 +1,34 @@
+{"text": "任务进度已更新，请查看作战简报", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "制造任务完成，请前往仓库查看", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "制造完成：战术头盔已入库", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "制造队列已完成，所需物品已备齐", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "探索任务已完成，奖励已发放至邮箱", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "日常任务已完成，可到任务面板查看", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "特勤处制造完成，物品已全部入库", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "特勤处升级完成，新设施已解锁", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "研究项目已完成，可前往实验室查看", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "行动结束，撤离成功，战利品已结算", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "装备打造完成，已放入背包", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "训练场维护完成，已恢复开放", "label": 0, "source": "feedback_derived_20261226", "category": "game_system_notice", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "小周 先按这个方案试试看", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "小林 晚点我把修改意见发你", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "小王 这版效果不错，继续加油", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 今天先到这，明天接着弄", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 代码跑通了，先休息会儿", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 你这个想法不错，可以试试", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 做出来了？发我看看", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 先把思路理清楚，再一点点改", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 别急，慢慢来，细节最重要", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 别熬太晚，注意休息", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 可以啊，这还原度真高", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 哈哈，这波操作我服了", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 慢慢打磨，成品肯定不差", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 我先去吃饭，回来再说", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 我这边试了一下，挺稳定的", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 手感还行，节奏再快点更好", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 文档我晚点补上", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 画面还原得挺像的", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 这个bug找到了，是缓存没清", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 这版比上一版顺眼多了", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "玄源 问题不大，明天再继续调", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}
+{"text": "阿哲 我刚看完，整体挺满意的", "label": 0, "source": "feedback_derived_20261226", "category": "qq_chat_normal", "group": "v56_qq_game_fp_20261226", "split": "train", "style": "feedback_blueprint_synthetic"}

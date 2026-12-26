@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-26T08:53:40.298229+00:00",
+  "script": "ml/data/web_ads_20261226/build_v56.py",
+  "dataset": "ml/data/hard_cases_v56_20261226.jsonl",
+  "datasetSha256": "7dbe8715319fa05413250b72089e40a5a61031c293ca35d9b1069d7332ee0f2c",
+  "total": 34,
+  "positive": 0,
+  "negative": 34,
+  "byCategory": {
+    "game_system_notice": 12,
+    "qq_chat_normal": 22
+  },
+  "sources": [
+    "2026-12-26 local user feedback blueprints (3 new false positives: game crafting notice + 2 QQ chat messages)"
+  ],
+  "notes": [
+    "All texts are newly written derivatives; the exact user feedback rows remain only in the local feedback pipeline.",
+    "Training-only; never included in locked/curated/public holdout evaluation sets."
+  ]
+}

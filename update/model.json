@@ -1,36 +1,36 @@
 {
-  "version": "5.4.1",
-  "publishedAt": "2026-12-25T18:04:02Z",
+  "version": "5.4.2",
+  "publishedAt": "2026-12-26T09:10:31Z",
   "files": {
     "ad_classifier.onnx": {
-      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.4.1/ad_classifier.onnx",
+      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.4.2/ad_classifier.onnx",
       "mirrors": [
-        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/ad_classifier.onnx",
-        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/ad_classifier.onnx",
-        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/ad_classifier.onnx"
+        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/ad_classifier.onnx",
+        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/ad_classifier.onnx",
+        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/ad_classifier.onnx"
       ],
-      "sha256": "4d1873b55e405292906beeda7d9f31b59b019ea0a0b4805cc3c43415c4be01aa",
+      "sha256": "d27986b740a6b71c9f6bbea6f97d44cfcaf8bb5da05b86f9774349ca1a219b5b",
       "sizeBytes": 2160544
     },
     "vocab.json": {
-      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.4.1/vocab.json",
+      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.4.2/vocab.json",
       "mirrors": [
-        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/vocab.json",
-        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/vocab.json",
-        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/vocab.json"
+        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/vocab.json",
+        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/vocab.json",
+        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/vocab.json"
       ],
       "sha256": "193b6479dea2525f9b0e740effc8ef49bb634237c04c2213149064bd9bc89b75",
       "sizeBytes": 14457
     },
     "model_meta.json": {
-      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.4.1/model_meta.json",
+      "url": "https://adeona-feedback.pages.dev/update/assets/model-v5.4.2/model_meta.json",
       "mirrors": [
-        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/model_meta.json",
-        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/model_meta.json",
-        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.1/model_meta.json"
+        "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/model_meta.json",
+        "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/model_meta.json",
+        "https://github.com/kaixuanjun/ADeona/releases/download/model-v5.4.2/model_meta.json"
       ],
-      "sha256": "76b165a53a39d01bbdedde4e69ff69ad98e3a5de5b5596f9a30f6c6e9813d49f",
-      "sizeBytes": 710
+      "sha256": "1d5482c35cfbfd7f757d1252c2541654934c0511abedf75c1926336af1b0b776",
+      "sizeBytes": 709
     }
   }
 }
