@@ -1,14 +1,14 @@
 {
-  "versionCode": 16,
-  "versionName": "1.5.7",
-  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.7/ADeona-v1.5.7.apk",
+  "versionCode": 17,
+  "versionName": "1.5.8",
+  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.8/ADeona-v1.5.8.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.7/ADeona-v1.5.7.apk",
-    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.7/ADeona-v1.5.7.apk",
-    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.7/ADeona-v1.5.7.apk"
+    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.8/ADeona-v1.5.8.apk",
+    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.8/ADeona-v1.5.8.apk",
+    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.8/ADeona-v1.5.8.apk"
   ],
-  "sha256": "f580f9559d4e2fc26a6f15933bbded48c19e1e971b3c09f8303bfae18ccde53a",
+  "sha256": "d3d64c24beb250b73217ec9898077ed4f93e13eced7fa4d9b105724403b0a42c",
   "sizeBytes": 63864893,
-  "notes": "修复一键清理内存时应用容易被一起杀掉的问题：默认保留最近任务卡片以便在多任务界面锁定，新增后台保活设置入口与按厂商显示的自启动/后台指引，电池优化白名单可直接弹系统确认框（无需 Shizuku）；设置页可恢复「离开后自动移出最近任务」旧行为。",
-  "publishedAt": "2026-12-26T02:37:18Z"
+  "notes": "设置页把隐藏最近任务开关明确为「隐藏多任务卡片（先上锁，再开启）」，按提示锁定后开启、离开即隐藏卡片；防护常驻服务继续运行。",
+  "publishedAt": "2026-12-26T03:14:37Z"
 }
