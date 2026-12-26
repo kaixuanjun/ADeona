@@ -16,9 +16,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.adeona.app.core.AppGraph
 import com.adeona.app.service.GuardService
 import com.adeona.app.ui.AppRoot
 import com.adeona.app.ui.AppViewModel
@@ -54,9 +56,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        excludeTaskFromRecents()
+        syncTaskRecentsPolicy()
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            LaunchedEffect(settings.removeFromRecentsOnLeave) {
+                syncTaskRecentsPolicy(settings.removeFromRecentsOnLeave)
+            }
             val darkTheme = when (settings.darkMode) {
                 1 -> false
                 2 -> true
@@ -108,16 +113,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 从 SAF 文件保存面板、Shizuku 授权弹窗等外部流程返回，解除保护并重新排除最近任务。
+        // 从 SAF 文件保存面板、Shizuku 授权弹窗等外部流程返回，解除保护并按设置同步最近任务策略。
         ExternalFlowGuard.reset()
-        excludeTaskFromRecents()
+        syncTaskRecentsPolicy()
         requestInitialNotificationPermission()
     }
 
     /**
      * 打开最近任务时，系统先把 Activity 从 top-resumed 状态切走；部分 ROM 此时不会立刻回调
-     * onPause/onStop，也不会回调 onUserLeaveHint。这里结束并移除任务，概览中就不会出现
-     * ADeona 的卡片。常驻前台服务与通知监听是独立组件，不随 Activity 结束而停止。
+     * onPause/onStop。开启「离开后自动移出最近任务」时这里结束并移除任务；默认保留卡片，
+     * 以便在厂商多任务里锁定 ADeona 防止一键清理同时杀掉后台进程。
      */
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
@@ -165,20 +170,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 运行时再把当前任务标记为不进入最近任务（与 Manifest 的 excludeFromRecents 双保险）。 */
-    private fun excludeTaskFromRecents() {
-        // Android 13+：不生成最近任务截图，避免部分 Quickstep 在任务已移除后仍短暂复用旧截图卡片。
+    private fun shouldRemoveFromRecents(): Boolean {
+        return AppGraph.isInitialized() && AppGraph.repository.settings.value.removeFromRecentsOnLeave
+    }
+
+    /**
+     * 按设置把当前任务标记为是否进入最近任务。默认保留任务卡片，用户可在厂商多任务界面
+     * 长按/点锁把 ADeona 加入清理白名单；只有用户明确开启「离开后自动移出」时才隐藏。
+     */
+    private fun syncTaskRecentsPolicy(remove: Boolean = shouldRemoveFromRecents()) {
+        // Android 13+：不生成最近任务截图，避免通知内容出现在多任务预览里。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { setRecentsScreenshotEnabled(false) }
         }
         runCatching {
             getSystemService(ActivityManager::class.java)
                 ?.appTasks
-                ?.forEach { task -> task.setExcludeFromRecents(true) }
+                ?.forEach { task -> task.setExcludeFromRecents(remove) }
         }
     }
 
     private fun removeTaskFromRecentsIfAllowed() {
+        // 默认保留最近任务卡片，便于厂商清理器识别锁定状态与用户手动保活。
+        if (!shouldRemoveFromRecents()) return
         // 分屏时保留界面；SAF 导出、授权弹窗等需要把结果回传给当前 Activity，也不能结束它。
         if (isFinishing || isChangingConfigurations || isInMultiWindowMode || ExternalFlowGuard.isActive()) {
             return

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +24,7 @@ import com.adeona.app.core.model.MissedDocumentState
 import com.adeona.app.core.model.ModelInfo
 import com.adeona.app.core.model.PassedNotification
 import com.adeona.app.core.model.ShizukuActionResult
+import com.adeona.app.core.system.OemBackgroundSettings
 import com.adeona.app.core.update.UpdateUiState
 import com.adeona.app.service.GuardService
 import com.adeona.app.service.ListenerConnection
@@ -237,6 +239,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .onFailure { _messages.trySend("无法打开电池优化设置，请在系统设置中手动关闭电池优化") }
     }
 
+    /** 不依赖 Shizuku 申请忽略电池优化：直接弹系统确认框；失败则回退到电池优化列表。 */
+    fun requestIgnoreBatteryOptimization() {
+        val context = getApplication<Application>()
+        val pm = context.getSystemService(PowerManager::class.java)
+        if (pm?.isIgnoringBatteryOptimizations(context.packageName) == true) {
+            repository.refreshSystemStatus()
+            _messages.trySend("已在电池优化白名单中")
+            return
+        }
+        val intent = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:${context.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launched = runCatching { context.startActivity(intent) }.isSuccess
+        if (!launched) {
+            openBatteryOptimizationSettings()
+        }
+    }
+
+    /** 打开厂商自启动/后台管理页（适配常见国产 ROM），失败时回退到应用详情。 */
+    fun openOemBackgroundSettings() {
+        val context = getApplication<Application>()
+        if (!OemBackgroundSettings.open(context)) {
+            _messages.trySend("打开后台管理页失败，请在系统设置 → 应用 → ADeona 中手动允许自启动并设为无限制")
+        }
+    }
+
+    /** 是否在离开应用后主动结束并移除最近任务卡片。 */
+    fun setRemoveFromRecentsOnLeave(remove: Boolean) {
+        repository.updateSettings { it.copy(removeFromRecentsOnLeave = remove) }
+    }
+
     /**
      * 一键修复：依次恢复通知运行时权限、通知总开关、通知使用权、敏感通知 app-op
      * 与电池白名单；随后 restart/sync 常驻服务并刷新状态，用 Snackbar 汇总结果。
@@ -274,15 +308,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** 仅将本应用加入电池优化白名单。 */
+    /** 将本应用加入电池优化白名单：Shizuku 就绪时直修，否则直接弹系统确认框。 */
     fun whitelistBattery() {
+        val context = getApplication<Application>()
+        val pm = context.getSystemService(PowerManager::class.java)
+        if (pm?.isIgnoringBatteryOptimizations(context.packageName) == true) {
+            repository.refreshSystemStatus()
+            _messages.trySend("已在电池优化白名单中")
+            return
+        }
+        val sz = repository.dashboard.value.shizuku
+        if (!sz.running || !sz.permission) {
+            requestIgnoreBatteryOptimization()
+            return
+        }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runStep { shizuku.whitelistBattery() } }
             repository.refreshSystemStatus()
-            _messages.trySend(
-                if (result.success) "已加入电池优化白名单"
-                else "加入电池白名单失败：${result.output.ifBlank { "请确认 Shizuku 正在运行并已授权" }}"
-            )
+            if (result.success) {
+                _messages.trySend("已加入电池优化白名单")
+            } else {
+                requestIgnoreBatteryOptimization()
+                _messages.trySend(
+                    "Shizuku 直修未成功：${result.output.ifBlank { "未知原因" }}；已改为请求系统弹窗授权"
+                )
+            }
         }
     }
 

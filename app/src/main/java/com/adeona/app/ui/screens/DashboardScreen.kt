@@ -85,6 +85,7 @@ fun DashboardScreen(
     onOpenNotificationSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onRepairAll: () -> Unit,
+    onOpenBackgroundSettings: () -> Unit,
     onWhitelistBattery: () -> Unit,
     onReloadModel: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -114,6 +115,7 @@ fun DashboardScreen(
                 onOpenNotificationSettings = onOpenNotificationSettings,
                 onOpenBatterySettings = onOpenBatterySettings,
                 onRepairAll = onRepairAll,
+                onOpenBackgroundSettings = onOpenBackgroundSettings,
                 onWhitelistBattery = onWhitelistBattery,
                 onReloadModel = onReloadModel,
                 onRefresh = onRefresh,
@@ -306,6 +308,7 @@ private fun ConditionsCard(
     onOpenNotificationSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onRepairAll: () -> Unit,
+    onOpenBackgroundSettings: () -> Unit,
     onWhitelistBattery: () -> Unit,
     onReloadModel: () -> Unit,
     onRefresh: () -> Unit,
@@ -480,6 +483,16 @@ private fun ConditionsCard(
                 text = "一键修复依赖 Shizuku 就绪，请先完成上方 Shizuku 步骤。",
                 style = MaterialTheme.typography.labelSmall,
                 color = brand.warning,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        TextButton(
+            onClick = onOpenBackgroundSettings,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "清理内存后被杀？打开后台保活设置",
+                style = MaterialTheme.typography.labelLarge,
             )
         }
     }

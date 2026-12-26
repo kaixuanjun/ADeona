@@ -94,6 +94,8 @@ data class AppSettings(
     val trustedSenders: Set<String> = emptySet(),
     val storeAllowedHistory: Boolean = false,
     val darkMode: Int = 0, // 0 跟随系统, 1 浅色, 2 深色
+    /** 离开应用后是否自动结束并移除最近任务卡片。默认保留卡片，便于在厂商最近任务里锁定以防一键清理。 */
+    val removeFromRecentsOnLeave: Boolean = false,
     val onboarded: Boolean = false
 )
 

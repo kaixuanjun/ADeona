@@ -981,6 +981,10 @@ class AppRepository(
                     ?: defaults.trustedSenders,
                 storeAllowedHistory = prefs.getBoolean(KEY_STORE_ALLOWED, defaults.storeAllowedHistory),
                 darkMode = prefs.getInt(KEY_DARK_MODE, defaults.darkMode).coerceIn(0, 2),
+                removeFromRecentsOnLeave = prefs.getBoolean(
+                    KEY_REMOVE_FROM_RECENTS_ON_LEAVE,
+                    defaults.removeFromRecentsOnLeave
+                ),
                 onboarded = prefs.getBoolean(KEY_ONBOARDED, defaults.onboarded)
             )
         } catch (t: Throwable) {
@@ -999,6 +1003,7 @@ class AppRepository(
             .putStringSet(KEY_TRUSTED, HashSet(s.trustedSenders))
             .putBoolean(KEY_STORE_ALLOWED, s.storeAllowedHistory)
             .putInt(KEY_DARK_MODE, s.darkMode)
+            .putBoolean(KEY_REMOVE_FROM_RECENTS_ON_LEAVE, s.removeFromRecentsOnLeave)
             .putBoolean(KEY_ONBOARDED, s.onboarded)
             .apply()
     }
@@ -1104,6 +1109,7 @@ class AppRepository(
         private const val KEY_TRUSTED = "trusted_senders"
         private const val KEY_STORE_ALLOWED = "store_allowed_history"
         private const val KEY_DARK_MODE = "dark_mode"
+        private const val KEY_REMOVE_FROM_RECENTS_ON_LEAVE = "remove_from_recents_on_leave"
         private const val KEY_ONBOARDED = "onboarded"
 
         private const val TABLE_HISTORY = "history"

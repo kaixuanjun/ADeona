@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudOff
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import com.adeona.app.BuildConfig
 import com.adeona.app.core.model.AppSettings
 import com.adeona.app.core.model.ModelInfo
+import com.adeona.app.core.system.OemBackgroundSettings
 import com.adeona.app.core.update.UpdatePhase
 import com.adeona.app.core.update.UpdateUiState
 import com.adeona.app.ui.InstalledApp
@@ -114,6 +116,9 @@ fun SettingsScreen(
     onDarkModeChange: (Int) -> Unit,
     onReloadApps: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenBackgroundSettings: () -> Unit,
+    onRequestIgnoreBatteryOptimization: () -> Unit,
+    onRemoveFromRecentsChange: (Boolean) -> Unit,
     updateState: UpdateUiState,
     onCheckUpdates: () -> Unit,
     onDownloadClientUpdate: () -> Unit,
@@ -201,7 +206,13 @@ fun SettingsScreen(
         }
 
         item(key = "guard") {
-            GuardCard(onOpenNotificationSettings = onOpenNotificationSettings)
+            GuardCard(
+                removeFromRecentsOnLeave = settings.removeFromRecentsOnLeave,
+                onRemoveFromRecentsChange = onRemoveFromRecentsChange,
+                onOpenNotificationSettings = onOpenNotificationSettings,
+                onOpenBackgroundSettings = onOpenBackgroundSettings,
+                onRequestIgnoreBatteryOptimization = onRequestIgnoreBatteryOptimization,
+            )
         }
 
         item(key = "privacy") {
@@ -600,12 +611,22 @@ private fun AppPickerRow(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun GuardCard(onOpenNotificationSettings: () -> Unit) {
+private fun GuardCard(
+    removeFromRecentsOnLeave: Boolean,
+    onRemoveFromRecentsChange: (Boolean) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenBackgroundSettings: () -> Unit,
+    onRequestIgnoreBatteryOptimization: () -> Unit,
+) {
     AppCard {
         CardHeader(
             icon = Icons.Rounded.NotificationsActive,
             title = "常驻状态与后台",
-            subtitle = "状态栏可见 · 离开后自动移出最近任务",
+            subtitle = if (removeFromRecentsOnLeave) {
+                "状态栏可见 · 离开后自动移出最近任务"
+            } else {
+                "状态栏可见 · 保留最近任务卡片（可锁定防清理）"
+            },
         )
         Spacer(Modifier.height(10.dp))
         Text(
@@ -615,25 +636,90 @@ private fun GuardCard(onOpenNotificationSettings: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "常驻前台服务会提高进程存活优先级，系统在极端内存压力下仍可能回收。按 Home、切到其它应用或打开最近任务时，应用任务会自动结束并从最近任务移除，常驻防护与通知监听继续运行；导出文件、Shizuku/通知授权等需要返回结果的系统流程以及分屏期间会暂时保留任务。Android 13+ 若关闭了通知权限，状态栏通知不会显示；Shizuku 运行并已授权时，GuardService 会每 60 秒检查一次，按需通过 Shizuku 恢复通知权限、通知总开关、通知使用权和电池白名单，并重发常驻通知。",
+            text = "常驻前台服务会提高进程存活优先级，但部分手机的一键清理仍会同时结束未锁定的后台应用和最近任务。建议保留最近任务卡片，并在系统多任务界面把 ADeona 锁定；同时允许自启动、将电池/后台设为「无限制」。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = removeFromRecentsOnLeave,
+                    role = Role.Switch,
+                    onValueChange = onRemoveFromRecentsChange,
+                )
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "离开后自动移出最近任务（旧行为）",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = if (removeFromRecentsOnLeave) {
+                        "关闭后保留最近任务卡片：清理前可在多任务里锁定 ADeona，减少被一键清理杀掉。"
+                    } else {
+                        "已保留最近任务卡片。请在多任务界面长按/点锁 ADeona；关闭系统清理器的后台限制后更稳。"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = removeFromRecentsOnLeave,
+                onCheckedChange = null,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "${OemBackgroundSettings.vendorLabel()}后台保活设置：${OemBackgroundSettings.guide()}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
-        TextButton(
-            onClick = onOpenNotificationSettings,
-            modifier = Modifier
-                .align(Alignment.End)
-                .heightIn(min = 48.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.NotificationsActive,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(text = "打开通知设置", style = MaterialTheme.typography.labelLarge)
+        Column(modifier = Modifier.align(Alignment.End)) {
+            TextButton(
+                onClick = onOpenBackgroundSettings,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Shield,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(text = "打开后台保活设置", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(
+                onClick = onRequestIgnoreBatteryOptimization,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.BatteryChargingFull,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(text = "忽略电池优化", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(
+                onClick = onOpenNotificationSettings,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsActive,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(text = "打开通知设置", style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
