@@ -1,14 +1,14 @@
 {
-  "versionCode": 15,
-  "versionName": "1.5.6",
-  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.6/ADeona-v1.5.6.apk",
+  "versionCode": 16,
+  "versionName": "1.5.7",
+  "apkUrl": "https://adeona-feedback.pages.dev/update/assets/client-v1.5.7/ADeona-v1.5.7.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.6/ADeona-v1.5.6.apk",
-    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.6/ADeona-v1.5.6.apk",
-    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.6/ADeona-v1.5.6.apk"
+    "https://gh-proxy.com/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.7/ADeona-v1.5.7.apk",
+    "https://ghproxy.net/https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.7/ADeona-v1.5.7.apk",
+    "https://github.com/kaixuanjun/ADeona/releases/download/client-v1.5.7/ADeona-v1.5.7.apk"
   ],
-  "sha256": "ca2ab74bab66e02a7f0c74793d0b4ecaa04bba8084a96944c50f3f4fb450bc9b",
-  "sizeBytes": 63864577,
-  "notes": "通知使用权加固：新增 WRITE_SECURE_SETTINGS 常驻直修通道（Shizuku 一键修复时自动预授予）；60 秒心跳要求监听实际连接成功，写回设置后未重连不会误报恢复；Shizuku 离线时持续显示恢复提醒，重新授权后自动清除；Shizuku 在线自动解除系统监听限制。",
-  "publishedAt": "2026-12-25T13:42:28Z"
+  "sha256": "f580f9559d4e2fc26a6f15933bbded48c19e1e971b3c09f8303bfae18ccde53a",
+  "sizeBytes": 63864893,
+  "notes": "修复一键清理内存时应用容易被一起杀掉的问题：默认保留最近任务卡片以便在多任务界面锁定，新增后台保活设置入口与按厂商显示的自启动/后台指引，电池优化白名单可直接弹系统确认框（无需 Shizuku）；设置页可恢复「离开后自动移出最近任务」旧行为。",
+  "publishedAt": "2026-12-26T02:37:18Z"
 }
