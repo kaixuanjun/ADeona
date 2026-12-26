@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-26T09:58:01.032118+00:00",
+  "script": "ml/data/web_ads_20261226/build_v58.py",
+  "dataset": "ml/data/hard_cases_v58_20261226.jsonl",
+  "datasetSha256": "c30ea466683a820ee3651b419f363cefe3f5fd801ff56a55b0246b4380ce13c3",
+  "total": 10,
+  "positive": 10,
+  "negative": 0,
+  "byCategory": {
+    "food_combo_ad": 10
+  },
+  "sources": [
+    "newest 2026-12-26 feedback envelope (3 valid label-1 lines, all McDonald's promo notifications uploaded after the earlier fetch)"
+  ],
+  "notes": [
+    "All texts are newly written derivatives; exact user feedback rows remain only in the local feedback pipeline.",
+    "Training-only; never included in locked/curated/public holdout evaluation sets."
+  ]
+}

@@ -86,3 +86,16 @@ debugging); the exact rows remain only in the local feedback pipeline.
 - Builder: `ml/data/web_ads_20261226/build_v57.py`
 - Dataset: `ml/data/hard_cases_v57_20261226.jsonl` (12 rows: 0 pos / 12 neg)
 - Manifest: `ml/data/hard_cases_v57_20261226.manifest.json`
+
+## v5.8 supplement (newest 2026-12-26 feedback envelope, 09:33 UTC)
+
+The newest envelope (`20261226-093317-ade137.json`, uploaded 09:33 UTC) has 3
+valid label-1 lines: McDonald's weekend combo/5-piece fried-chicken/Angus
+promo notifications. `build_v58.py` writes 10 newly written McDonald's-style
+promo variants (label 1) around the same combo/coupon themes; exact rows stay
+only in the local feedback pipeline.
+
+- Builder: `ml/data/web_ads_20261226/build_v58.py`
+- Dataset: `ml/data/hard_cases_v58_20261226.jsonl` (10 rows: 10 pos / 0 neg)
+- Manifest: `ml/data/hard_cases_v58_20261226.manifest.json`
+- SHA256: `c30ea466683a820ee3651b419f363cefe3f5fd801ff56a55b0246b4380ce13c3`

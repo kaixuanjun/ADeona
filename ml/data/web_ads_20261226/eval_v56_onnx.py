@@ -30,6 +30,7 @@ def find_feedback_rows() -> list[dict]:
         base / "user_feedback_20261226" / "decoded" / "feedback_round.jsonl",
         base / "user_feedback_20261226_b" / "decoded" / "feedback_round.jsonl",
         base / "user_feedback_20261226_b" / "late_decoded" / "feedback_round.jsonl",
+        base / "user_feedback_20261226_b" / "new2_decoded" / "feedback_round.jsonl",
     ]:
         if not path.exists():
             continue
@@ -59,16 +60,20 @@ def main() -> None:
         "v55": read_jsonl(ML / "data" / "hard_cases_v55_20261226.jsonl"),
         "v56": read_jsonl(ML / "data" / "hard_cases_v56_20261226.jsonl"),
         "v57": read_jsonl(ML / "data" / "hard_cases_v57_20261226.jsonl"),
+        "v58": read_jsonl(ML / "data" / "hard_cases_v58_20261226.jsonl"),
     }
     prev_path = ML / "artifacts" / "user_feedback_20261226" / "decoded" / "feedback_round.jsonl"
     new_path = ML / "artifacts" / "user_feedback_20261226_b" / "decoded" / "feedback_round.jsonl"
     late_path = ML / "artifacts" / "user_feedback_20261226_b" / "late_decoded" / "feedback_round.jsonl"
+    new2_path = ML / "artifacts" / "user_feedback_20261226_b" / "new2_decoded" / "feedback_round.jsonl"
     if prev_path.exists():
         sets["feedback_prev"] = read_jsonl(prev_path)
     if new_path.exists():
         sets["feedback_new"] = read_jsonl(new_path)
     if late_path.exists():
         sets["feedback_late"] = read_jsonl(late_path)
+    if new2_path.exists():
+        sets["feedback_new2"] = read_jsonl(new2_path)
     combined = find_feedback_rows()
     if combined:
         sets["feedback_combined"] = combined
@@ -90,7 +95,7 @@ def main() -> None:
             f"{name:22s} n={len(rows):4d} R={m['recall']:.4f} FPR={m['fpr']:.4f} "
             f"AUC={m['auc']:.6f} TP{m['tp']} FP{m['fp']} TN{m['tn']} FN{m['fn']}"
         )
-        if name in {"v55", "v56", "v57", "feedback_prev", "feedback_new", "feedback_late", "feedback_combined"}:
+        if name in {"v55", "v56", "v57", "v58", "feedback_prev", "feedback_new", "feedback_late", "feedback_new2", "feedback_combined"}:
             details[name] = []
             for row, prob in zip(rows, probs):
                 hit = int(prob >= threshold) == int(row["label"])
