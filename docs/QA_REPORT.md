@@ -1420,3 +1420,27 @@ pwsh -NoLogo -NoProfile -NonInteractive -File scripts/qa/smoke_emulator.ps1 `
 - 模拟器 AOSP 的 `kill -9`/`am force-stop` 仍会被系统以 start-requested/NMS 重绑拉起，不足以代表国产 ROM 清理器；v1.5.7 未改动 GuardService/看门狗逻辑。
 - 保留最近任务会使用户在最近任务里看到 ADeona（这是让系统清理器能识别锁定状态的代价）；希望隐藏卡片可手动打开「离开后自动移出最近任务（旧行为）」，但此时一键清理杀进程/卡片消失风险回到旧行为。
 - 发布版 OTA 走真实应用内检查、下载、SHA-256 校验与 PackageInstaller 更新；未在物理 OEM 设备上验证厂商页面跳转和「忽略电池优化」弹窗（AOSP 已实测）。
+
+## 27. ADeona v1.5.8：隐藏多任务卡片开关改为「先上锁，再开启」文案（Lead 自测，2026-12-26 +08）
+
+### 27.1 需求与定位
+
+- 用户反馈（2026-12-26）：「我还是希望隐藏多任务卡片，在设置里提供这个开关，这样我可以上锁厚再隐藏」。v1.5.7 已把默认行为改为保留最近任务卡片，并提供 `remove_from_recents_on_leave` 开关，但设置页仍叫「离开后自动移出最近任务（旧行为）」，既像旧版兼容项，也没有说明“先锁定、再开启隐藏”的操作顺序；本次仅调整开关名称与说明文案，不改变 v1.5.7 已验证的隐藏逻辑。
+- 推荐操作顺序：保持默认「保留最近任务卡片」→ 在系统多任务界面锁定 ADeona → 回到设置开启「隐藏多任务卡片（先上锁，再开启）」→ 离开应用即隐藏卡片，防护服务继续运行。之后若要重新锁定卡片，先关闭本开关，锁定后再开启。
+
+### 27.2 实现
+
+- `app/src/main/java/com/adeona/app/ui/screens/SettingsScreen.kt`（GuardCard）：开关标题改为「隐藏多任务卡片（先上锁，再开启）」；副标题默认（关闭）由「状态栏可见 · 保留最近任务卡片（可锁定防清理）」显示，开启后改为「状态栏可见 · 多任务卡片已隐藏」；关闭说明改为「先在多任务界面把 ADeona 锁定，再回来打开本开关；离开应用即隐藏卡片，防护继续运行。」；开启说明改为「已开启：离开应用后卡片会从最近任务隐藏，防护继续运行。下次要重新锁定时，先关闭本开关，锁好后再开启。」
+- `app/build.gradle.kts`：`versionCode = 17`、`versionName = "1.5.8"`；其余代码、Manifest、模型资产未变。提交 `fcca552 fix(settings): clarify hide-recents-card switch for post-lock flow`（2 files, +6/-6）。
+
+### 27.3 验证
+
+- 构建/单测：`.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain` → `BUILD SUCCESSFUL in 27s`（44 tasks，单测通过）。
+- 调试包（API 34 AVD `emulator-5554`，卸载旧 release 后装 debug 1.5.8、预授 POST_NOTIFICATIONS/监听）：设置页滚动到 Guard 卡片，标题与关闭说明显示正常（`scripts/qa/artifacts/model_web_20261226/ui158_guard_switch.xml`）；点开关（bounds `[94,1463][986,1626]`）后状态为 checked=true，副标题变为「状态栏可见 · 多任务卡片已隐藏」，开启说明显示（`ui158_guard_switch_on.xml`）；按 HOME 后 `dumpsys activity recents` 的 Recent 列表只有 launcher/settings，不含 `com.adeona.app` 任务；`dumpsys activity services com.adeona.app` 仍显示 `AdGuardListenerService` 与 `GuardService isForeground=true foregroundId=1001 types=40000000`。其他 UI 证据：`ui158_settings.xml`、`ui158_guard.xml`、`ui158_guard2.xml`。
+- 发布：`release-client.yml` run `51888520718`（run_number 16，head `fcca552`）成功，GitHub Release `client-v1.5.8`（Release id 497989346）资产 `ADeona-v1.5.8.apk` 63,864,893 B、SHA-256 `d3d64c24beb250b73217ec9898077ed4f93e13eced7fa4d9b105724403b0a42c`；Pages `/update/client.json` 返回 versionCode 17 / 1.5.8、同一 sha/size、apkUrl `https://adeona-feedback.pages.dev/update/assets/client-v1.5.8/ADeona-v1.5.8.apk` 与三镜像；工作流提交清单 `0a1ccff chore(release): publish client manifest for v1.5.8 [skip ci]`。在线清单存档 `scripts/qa/artifacts/model_web_20261226/client_online_158.json`。
+- 发布 APK 核对：从 Pages 下载 `ADeona-v1.5.8.apk` 到 `scripts/qa/artifacts/model_web_20261226/`，大小 63,864,893 B、SHA-256 `d3d64c24…a42c` 与 Release/清单一致；`aapt2 dump badging` 显示 versionCode 17 / versionName 1.5.8，`apksigner verify --print-certs` 证书 SHA-256 `24a492b3…9fa7f` 与固定 release 证书一致。卸载 debug 后安装 release 1.5.8（API 34 AVD），设置页同文案显示正常（`ui_release158_guard2.xml`）；开启开关后按 HOME，`dumpsys activity recents` 无 ADeona 任务，`GuardService isForeground=true foregroundId=1001 types=40000000` 保持（`ui_release158_on.xml`）。
+
+### 27.4 限制
+
+- v1.5.8 只改文案，不改变 v1.5.7 的宿主策略：默认保留卡片才能让用户在厂商多任务界面锁定；开启开关后卡片会被隐藏，如果需要再次锁定，必须按说明先关闭开关再锁定；卡片隐藏不等于进程不会被系统清理，厂商 ROM 的一键清理/强行停止策略仍需自启动、电池/后台「无限制」与锁卡配合。
+- 仅验证 AOSP API 34 AVD；厂商 ROM 的多任务锁卡交互、一键清理效果与不同厂商设置路径未逐机型实测。
