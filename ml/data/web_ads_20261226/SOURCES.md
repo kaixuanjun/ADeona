@@ -99,3 +99,19 @@ only in the local feedback pipeline.
 - Dataset: `ml/data/hard_cases_v58_20261226.jsonl` (10 rows: 10 pos / 0 neg)
 - Manifest: `ml/data/hard_cases_v58_20261226.manifest.json`
 - SHA256: `c30ea466683a820ee3651b419f363cefe3f5fd801ff56a55b0246b4380ce13c3`
+
+## v5.9 supplement (2026-12-27 feedback envelopes)
+
+Four anonymous envelopes uploaded on 2026-12-27 (client 1.5.8, model 5.4.4)
+produced 13 unique rows after within-round dedupe: 9 false-positive WeChat
+project-group technical chats, 1 missed_ad China Mobile AI-dou expiry reminder,
+and 3 correct_ad rows (China Mobile flow query, Telegram search bot, Google
+Play updates). `build_v59.py` writes 64 newly written derivatives: 30 negative
+WeChat-style project chats, 18 positive telecom service/points reminders,
+8 positive app-store update notices and 8 positive Telegram search promos.
+Exact uploaded rows stay only in the local feedback pipeline.
+
+- Builder: `ml/data/web_ads_20261226/build_v59.py`
+- Dataset: `ml/data/hard_cases_v59_20261227.jsonl` (64 rows: 34 pos / 30 neg)
+- Manifest: `ml/data/hard_cases_v59_20261227.manifest.json`
+- SHA256: `9cd4aa307455adad163676084a71bc8874e08581509e5d98a994d095717107f9`

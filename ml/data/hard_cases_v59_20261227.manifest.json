@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T12:01:48.760471+00:00",
+  "script": "ml/data/web_ads_20261226/build_v59.py",
+  "dataset": "ml/data/hard_cases_v59_20261227.jsonl",
+  "datasetSha256": "9cd4aa307455adad163676084a71bc8874e08581509e5d98a994d095717107f9",
+  "total": 64,
+  "labelCounts": {
+    "normal": 30,
+    "ad": 34
+  },
+  "byCategory": {
+    "app_update_notice_ad": 8,
+    "telecom_service_ad": 18,
+    "telegram_search_ad": 8,
+    "wechat_project_chat_normal": 30
+  },
+  "sources": [
+    "2026-12-27 four anonymous feedback envelopes: 13 unique valid rows (9 false_positive WeChat project-group chats, 1 missed_ad China Mobile AI-dou expiry reminder, 3 correct_ad rows: China Mobile flow query, Telegram search bot, Google Play updates)"
+  ],
+  "notes": [
+    "All texts are newly written derivatives; exact user feedback rows remain only in the local feedback pipeline.",
+    "Training-only; never included in locked/curated/public holdout evaluation sets.",
+    "Negative rows are WeChat project-group technical chats; positives cover telecom credit/usage reminders, app-store update notices and Telegram search-index promos."
+  ]
+}

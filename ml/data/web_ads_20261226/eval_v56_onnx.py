@@ -31,6 +31,8 @@ def find_feedback_rows() -> list[dict]:
         base / "user_feedback_20261226_b" / "decoded" / "feedback_round.jsonl",
         base / "user_feedback_20261226_b" / "late_decoded" / "feedback_round.jsonl",
         base / "user_feedback_20261226_b" / "new2_decoded" / "feedback_round.jsonl",
+        base / "user_feedback_20261226_c" / "decoded" / "feedback_round.jsonl",
+        base / "user_feedback_20261227" / "decoded" / "feedback_round.jsonl",
     ]:
         if not path.exists():
             continue
@@ -61,11 +63,15 @@ def main() -> None:
         "v56": read_jsonl(ML / "data" / "hard_cases_v56_20261226.jsonl"),
         "v57": read_jsonl(ML / "data" / "hard_cases_v57_20261226.jsonl"),
         "v58": read_jsonl(ML / "data" / "hard_cases_v58_20261226.jsonl"),
+        "v59": read_jsonl(ML / "data" / "hard_cases_v59_20261227.jsonl") if (ML / "data" / "hard_cases_v59_20261227.jsonl").exists() else [],
     }
     prev_path = ML / "artifacts" / "user_feedback_20261226" / "decoded" / "feedback_round.jsonl"
     new_path = ML / "artifacts" / "user_feedback_20261226_b" / "decoded" / "feedback_round.jsonl"
     late_path = ML / "artifacts" / "user_feedback_20261226_b" / "late_decoded" / "feedback_round.jsonl"
     new2_path = ML / "artifacts" / "user_feedback_20261226_b" / "new2_decoded" / "feedback_round.jsonl"
+    repeat_path = ML / "artifacts" / "user_feedback_20261226_c" / "decoded" / "feedback_round.jsonl"
+    new3_path = ML / "artifacts" / "user_feedback_20261227" / "decoded" / "feedback_round.jsonl"
+    combined16_path = ML / "artifacts" / "user_feedback_20261226_b" / "decoded" / "feedback_round_combined16.jsonl"
     if prev_path.exists():
         sets["feedback_prev"] = read_jsonl(prev_path)
     if new_path.exists():
@@ -74,9 +80,15 @@ def main() -> None:
         sets["feedback_late"] = read_jsonl(late_path)
     if new2_path.exists():
         sets["feedback_new2"] = read_jsonl(new2_path)
+    if repeat_path.exists():
+        sets["feedback_repeat"] = read_jsonl(repeat_path)
+    if new3_path.exists():
+        sets["feedback_new3"] = read_jsonl(new3_path)
+    if combined16_path.exists():
+        sets["feedback_combined16"] = read_jsonl(combined16_path)
     combined = find_feedback_rows()
     if combined:
-        sets["feedback_combined"] = combined
+        sets["feedback_all29"] = combined
     metrics = {}
     details = {}
     for name, rows in sets.items():
@@ -95,7 +107,7 @@ def main() -> None:
             f"{name:22s} n={len(rows):4d} R={m['recall']:.4f} FPR={m['fpr']:.4f} "
             f"AUC={m['auc']:.6f} TP{m['tp']} FP{m['fp']} TN{m['tn']} FN{m['fn']}"
         )
-        if name in {"v55", "v56", "v57", "v58", "feedback_prev", "feedback_new", "feedback_late", "feedback_new2", "feedback_combined"}:
+        if name in {"v55", "v56", "v57", "v58", "v59", "feedback_prev", "feedback_new", "feedback_late", "feedback_new2", "feedback_repeat", "feedback_new3", "feedback_combined16", "feedback_all29"}:
             details[name] = []
             for row, prob in zip(rows, probs):
                 hit = int(prob >= threshold) == int(row["label"])
