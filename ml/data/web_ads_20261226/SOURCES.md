@@ -115,3 +115,19 @@ Exact uploaded rows stay only in the local feedback pipeline.
 - Dataset: `ml/data/hard_cases_v59_20261227.jsonl` (64 rows: 34 pos / 30 neg)
 - Manifest: `ml/data/hard_cases_v59_20261227.manifest.json`
 - SHA256: `9cd4aa307455adad163676084a71bc8874e08581509e5d98a994d095717107f9`
+
+## v6.0 supplement (2026-12-29 feedback envelopes)
+
+Three anonymous envelopes uploaded on 2026-12-27/28 (client 1.5.8, model 5.4.5)
+produced 16 rows after within-round dedupe: 9 were repeated WeChat project-group
+chats already trained, and 7 were new. `build_v60.py` writes 54 newly written
+derivatives around those 7 topics: 36 negative rows (WeChat group notices,
+Alipay transaction notices, Meituan order-protection notices, telecom usage
+queries) and 18 positive rows (McDonald's price promos, Alipay credit /
+pay-later promotions). Exact uploaded rows stay only in the local feedback
+pipeline; the builder rejects normalized collisions with existing datasets.
+
+- Builder: `ml/data/web_ads_20261226/build_v60.py`
+- Dataset: `ml/data/hard_cases_v60_20261229.jsonl` (54 rows: 18 pos / 36 neg)
+- Manifest: `ml/data/hard_cases_v60_20261229.manifest.json`
+- SHA256: `187ba4abe6a1495a585575e0921c3ef0c44e11e1ea6a68d5c7ea260309a6e22e`

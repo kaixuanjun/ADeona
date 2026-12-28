@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-28T16:35:54.854378+00:00",
+  "script": "ml/data/web_ads_20261226/build_v60.py",
+  "dataset": "ml/data/hard_cases_v60_20261229.jsonl",
+  "datasetSha256": "187ba4abe6a1495a585575e0921c3ef0c44e11e1ea6a68d5c7ea260309a6e22e",
+  "total": 54,
+  "labelCounts": {
+    "normal": 36,
+    "ad": 18
+  },
+  "byCategory": {
+    "alipay_credit_paylater_ad": 8,
+    "alipay_transaction_notice_normal": 8,
+    "mcdonalds_price_promo_ad": 10,
+    "meituan_order_protection_normal": 8,
+    "telecom_usage_info_normal": 8,
+    "wechat_group_notice_normal": 12
+  },
+  "sources": [
+    "2026-12-29 three anonymous feedback envelopes: 21 valid lines, 16 kept within batch, 7 new unique after cross-round dedup (9 dup rows already in prior feedback); latest China Mobile flow-query row labeled false_positive supersedes two earlier correct_ad rows of the same template"
+  ],
+  "notes": [
+    "All texts are newly written derivatives; exact user feedback rows remain only in the local feedback pipeline.",
+    "Training-only; never included in locked/curated/public holdout evaluation sets.",
+    "Negative rows cover WeChat group notices, Alipay transaction notices, Meituan delivery-protection notices and telecom usage queries; positives cover McDonald's price promos and Alipay credit/pay-later service promos."
+  ]
+}
