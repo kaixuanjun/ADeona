@@ -65,6 +65,7 @@ def main() -> None:
         "v58": read_jsonl(ML / "data" / "hard_cases_v58_20261226.jsonl"),
         "v59": read_jsonl(ML / "data" / "hard_cases_v59_20261227.jsonl") if (ML / "data" / "hard_cases_v59_20261227.jsonl").exists() else [],
         "v60": read_jsonl(ML / "data" / "hard_cases_v60_20261229.jsonl") if (ML / "data" / "hard_cases_v60_20261229.jsonl").exists() else [],
+        "v61": read_jsonl(ML / "data" / "hard_cases_v61_20261230.jsonl") if (ML / "data" / "hard_cases_v61_20261230.jsonl").exists() else [],
     }
     prev_path = ML / "artifacts" / "user_feedback_20261226" / "decoded" / "feedback_round.jsonl"
     new_path = ML / "artifacts" / "user_feedback_20261226_b" / "decoded" / "feedback_round.jsonl"
@@ -75,6 +76,8 @@ def main() -> None:
     new4_path = ML / "artifacts" / "user_feedback_20261229" / "decoded" / "feedback_round.jsonl"
     combined16_path = ML / "artifacts" / "user_feedback_20261226_b" / "decoded" / "feedback_round_combined16.jsonl"
     combined34_path = ML / "artifacts" / "user_feedback_20261229" / "decoded" / "feedback_round_combined34.jsonl"
+    new5_path = ML / "artifacts" / "user_feedback_20261230b" / "decoded" / "feedback_round.jsonl"
+    combined40_path = ML / "artifacts" / "user_feedback_20261230b" / "decoded" / "feedback_round_combined40.jsonl"
     if prev_path.exists():
         sets["feedback_prev"] = read_jsonl(prev_path)
     if new_path.exists():
@@ -93,6 +96,10 @@ def main() -> None:
         sets["feedback_new4"] = read_jsonl(new4_path)
     if combined34_path.exists():
         sets["feedback_combined34"] = read_jsonl(combined34_path)
+    if new5_path.exists():
+        sets["feedback_new5"] = read_jsonl(new5_path)
+    if combined40_path.exists():
+        sets["feedback_combined40"] = read_jsonl(combined40_path)
     combined = find_feedback_rows()
     if combined:
         sets["feedback_all29"] = combined
@@ -114,7 +121,7 @@ def main() -> None:
             f"{name:22s} n={len(rows):4d} R={m['recall']:.4f} FPR={m['fpr']:.4f} "
             f"AUC={m['auc']:.6f} TP{m['tp']} FP{m['fp']} TN{m['tn']} FN{m['fn']}"
         )
-        if name in {"v55", "v56", "v57", "v58", "v59", "v60", "feedback_prev", "feedback_new", "feedback_late", "feedback_new2", "feedback_repeat", "feedback_new3", "feedback_combined16", "feedback_all29", "feedback_new4", "feedback_combined34"}:
+        if name in {"v55", "v56", "v57", "v58", "v59", "v60", "v61", "feedback_prev", "feedback_new", "feedback_late", "feedback_new2", "feedback_repeat", "feedback_new3", "feedback_combined16", "feedback_all29", "feedback_new4", "feedback_combined34", "feedback_new5", "feedback_combined40"}:
             details[name] = []
             for row, prob in zip(rows, probs):
                 hit = int(prob >= threshold) == int(row["label"])

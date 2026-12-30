@@ -131,3 +131,22 @@ pipeline; the builder rejects normalized collisions with existing datasets.
 - Dataset: `ml/data/hard_cases_v60_20261229.jsonl` (54 rows: 18 pos / 36 neg)
 - Manifest: `ml/data/hard_cases_v60_20261229.manifest.json`
 - SHA256: `187ba4abe6a1495a585575e0921c3ef0c44e11e1ea6a68d5c7ea260309a6e22e`
+
+## v6.1 supplement (2026-12-29/30 feedback envelopes)
+
+Four anonymous envelopes (client 1.5.8, model 5.4.6) contained 13 valid lines
+and 8 kept after within-batch dedupe. One was an exact
+same-label duplicate of prior feedback (`交易提醒 ...`), one exact row
+(`芝麻信用丨先用后付服务已使用 ...`) conflicted with the prior label and is
+updated to the latest `false_positive` label, and the remainder are new rows
+(insurance/惠民保 promo, civic-campaign SMS, telecom 5G survey, WeChat shared
+article, WeChat personal chat). `build_v61.py` writes 54 newly written
+derivatives: 30 negative rows (WeChat personal chats and shared articles,
+Alipay service-usage notices) and 24 positive rows (insurance promos, civic
+campaign SMS, telecom survey invitations). Exact rows stay in the local
+feedback pipeline only.
+
+- Builder: `ml/data/web_ads_20261226/build_v61.py`
+- Dataset: `ml/data/hard_cases_v61_20261230.jsonl` (54 rows: 24 pos / 30 neg)
+- Manifest: `ml/data/hard_cases_v61_20261230.manifest.json`
+- SHA256: `a22fc1a69fa954312dc564706501a1bad4dc21d294ce07237cc249933f43a4e7`

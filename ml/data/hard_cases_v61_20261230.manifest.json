@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-30T15:09:15.632397+00:00",
+  "script": "ml/data/web_ads_20261226/build_v61.py",
+  "dataset": "ml/data/hard_cases_v61_20261230.jsonl",
+  "datasetSha256": "a22fc1a69fa954312dc564706501a1bad4dc21d294ce07237cc249933f43a4e7",
+  "total": 54,
+  "labelCounts": {
+    "normal": 30,
+    "ad": 24
+  },
+  "byCategory": {
+    "alipay_service_usage_normal": 8,
+    "civic_campaign_sms_ad": 8,
+    "insurance_promo_ad": 8,
+    "telecom_survey_ad": 8,
+    "wechat_personal_chat_normal": 12,
+    "wechat_shared_article_normal": 10
+  },
+  "sources": [
+    "2026-12-29/30 four anonymous feedback envelopes (client 1.5.8 / model 5.4.6): 13 valid lines, 8 kept after within-batch dedupe; 1 same-label duplicate of prior feedback, 1 cross-round conflict updated to latest false_positive; 6 genuinely new rows plus the replacement"
+  ],
+  "notes": [
+    "All texts are newly written derivatives; exact user feedback rows remain only in the local feedback pipeline.",
+    "Training-only; never included in locked/curated/public holdout evaluation sets.",
+    "Negative rows cover WeChat personal chats/shared articles and Alipay service-usage notices; positives cover insurance promos, civic campaign SMS and telecom survey invitations."
+  ]
+}
